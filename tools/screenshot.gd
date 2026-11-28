@@ -12,6 +12,7 @@ var _shots := [
 	["sol_duvar", Vector3(-3.5, 0.05, 1.0), 75.0, -6.0, true],
 	["arka_duvar", Vector3(-1.0, 0.05, 2.6), 0.0, -4.0, true],
 	["kasa", Vector3(3.6, 0.05, 3.6), -90.0, -14.0, true],
+	["musteriler", Vector3(4.5, 0.05, 3.2), 70.0, -8.0, true, "musteri"],
 ]
 var _idx := 0
 var _out := "user://shots"
@@ -49,6 +50,11 @@ func _process(_d: float) -> bool:
 		_main.hud.close_panel()
 		var action: String = s[5] if s.size() > 5 else ""
 		match action:
+			"musteri":
+				for i in 5:
+					var c = _main.spawn_customer()
+					if c:
+						c.position = Vector3(-1.5 + i * 1.1, 0, 1.0 + (i % 2) * 1.2)
 			"kepce":
 				_main.hud._open_catch(null, 100, "", 0, {"neon": 2})
 			"telefon":

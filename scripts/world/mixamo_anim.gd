@@ -21,18 +21,28 @@ static func setup(model: Node3D, rng: RandomNumberGenerator) -> AnimationPlayer:
 		break
 	if sk == null:
 		return null
-	var prefix: String = sk.get_bone_name(0).trim_suffix("Hips")
+	# Kemik adı öneki: "mixamorig_" (Mixamo) ya da "rb_" (Rocketbox, Blender'da Mixamo adlarına çevrildi)
+	var prefix: String = ""
+	for b in sk.get_bone_count():
+		if sk.get_bone_name(b).ends_with("Hips"):
+			prefix = sk.get_bone_name(b).trim_suffix("Hips")
+			break
 	var skel_path: String = str(model.get_path_to(sk))
 	var lib := AnimationLibrary.new()
 	var style := {
 		"stride": rng.randf_range(0.85, 1.15),
 		"arm": rng.randf_range(0.8, 1.2),
 		"bounce": rng.randf_range(0.8, 1.2),
-		"lower": rng.randf_range(68.0, 76.0),
+		"lower": rng.randf_range(68.0, 76.0) - _rest_arm_drop(sk, prefix),
 	}
 	lib.add_animation("walk", _build(sk, prefix, skel_path, true, style))
 	lib.add_animation("idle", _build(sk, prefix, skel_path, false, style))
-	var phone := _retarget_phone(prefix, skel_path)
+	# Hazır telefon animasyonu Mixamo kemik eksenlerine göre kayıtlı: sadece Mixamo iskeletine uyar
+	var phone: Animation = _retarget_phone(prefix, skel_path) if prefix.begins_with("mixamorig") else null
+	if phone == null:
+		var ps: Dictionary = style.duplicate()
+		ps["phone"] = true
+		phone = _build(sk, prefix, skel_path, false, ps)
 	if phone:
 		lib.add_animation("phone", phone)
 	var ap := AnimationPlayer.new()
@@ -42,6 +52,16 @@ static func setup(model: Node3D, rng: RandomNumberGenerator) -> AnimationPlayer:
 	ap.play("idle")
 	ap.seek(rng.randf() * 3.0, true)
 	return ap
+
+
+## Dinlenme pozunda kolun yataydan kaç derece aşağı baktığı (T-poz 0, A-poz ~45)
+static func _rest_arm_drop(sk: Skeleton3D, prefix: String) -> float:
+	var a: int = sk.find_bone(prefix + "LeftArm")
+	var f: int = sk.find_bone(prefix + "LeftForeArm")
+	if a < 0 or f < 0:
+		return 0.0
+	var d: Vector3 = sk.get_bone_global_rest(f).origin - sk.get_bone_global_rest(a).origin
+	return rad_to_deg(atan2(-d.y, Vector2(d.x, d.z).length()))
 
 
 static func _retarget_phone(prefix: String, skel_path: String) -> Animation:
@@ -147,6 +167,13 @@ static func _knee(ph: float) -> float:
 	return 8.0 + 42.0 * max(0.0, c) * max(0.0, c)
 
 
+## Telefon pozu: kemik -> [çocuk kemik, model uzayında hedef yön] (model +Z'ye bakar, sağ kol -X tarafında)
+const PHONE_DIRS := {
+	"RightArm": ["RightForeArm", Vector3(-0.3, -0.62, 0.65)],
+	"RightForeArm": ["RightHand", Vector3(0.45, 0.85, -0.42)],
+}
+
+
 static func _build(sk: Skeleton3D, prefix: String, skel_path: String, walk: bool, st: Dictionary) -> Animation:
 	var a := Animation.new()
 	var length: float = WALK_LEN if walk else 6.0
@@ -183,7 +210,18 @@ static func _build(sk: Skeleton3D, prefix: String, skel_path: String, walk: bool
 			var parent_g: Quaternion = glob[parent] if parent >= 0 else Quaternion.IDENTITY
 			var rest_g: Quaternion = sk.get_bone_global_rest(b).basis.get_rotation_quaternion()
 			if tracks.has(bname):
-				var want_g: Quaternion = _pose(bname, ph, walk, st) * rest_g
+				var delta: Quaternion = _pose(bname, ph, walk, st)
+				if st.get("phone", false) and PHONE_DIRS.has(bname):
+					# Telefon: sağ kol kulağa; kemiğin dinlenme yönünü hedef yöne çevir
+					var child: int = sk.find_bone(prefix + PHONE_DIRS[bname][0])
+					if child >= 0:
+						var rest_dir: Vector3 = (sk.get_bone_global_rest(child).origin - sk.get_bone_global_rest(b).origin).normalized()
+						var tgt: Vector3 = PHONE_DIRS[bname][1]
+						delta = _q(Vector3.UP, 4.0 * sin(ph)) * Quaternion(rest_dir, tgt.normalized())
+						st["_phone_fore"] = delta
+				elif st.get("phone", false) and bname == "RightHand" and st.has("_phone_fore"):
+					delta = st["_phone_fore"]  # el ön kolla düz devam eder
+				var want_g: Quaternion = delta * rest_g
 				var local: Quaternion = parent_g.inverse() * want_g
 				a.rotation_track_insert_key(tracks[bname], tm, local.normalized())
 				glob[b] = want_g

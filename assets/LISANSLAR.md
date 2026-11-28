@@ -1,15 +1,14 @@
 # Model lisansları
 
 Karakterler dışındaki tüm 3D modeller **CC0 1.0 (kamu malı)** lisanslıdır.
-Müşteri/çalışan karakterleri **Adobe Mixamo** karakterleridir: Mixamo kullanım koşullarına göre
-oyunlarda ücretsiz kullanılabilir (modellerin kendisi tek başına dağıtılamaz/satılamaz).
+Müşteri ve çalışan karakterleri **Microsoft Rocketbox** (MIT) insanlarıdır; serbestçe kullanılabilir.
 
 | Klasör / dosya | Kaynak | Lisans |
 |---|---|---|
 | `modeller/balik/*.glb` | "3D Fish Pack" – polyy.ai (itch.io) | CC0 1.0 |
 | `modeller/akvaryum/akvaryum_dolabi.glb`, `kasa_tezgahi.glb`, `duvar_rafi.glb` | Innerscene Corp (innerscene.com) | CC0 1.0 |
 | `modeller/bitki/agave.glb`, `egrelti.glb`, `calilik.glb`, `modeller/dekor/*.glb` | tevy.dev | CC0 1.0 |
-| `modeller/karakter/musteri_*.glb`, `anim_telefon.res` | Adobe Mixamo (Ch02, Ch06, Ch21, Ch28, Ch33, Ch37, Ch38, Ch42; "Talking On Phone") – dokular küçültüldü | Mixamo koşulları |
+| `modeller/karakter/musteri_k*.glb`, `musteri_e*.glb` | "Microsoft Rocketbox Avatar Library" (github.com/microsoft/Microsoft-Rocketbox) – Blender'da Godot'ya çevrildi, kemik adları Mixamo düzenine göre değiştirildi, dokular 1024'e küçültüldü | MIT |
 | `modeller/akvaryum/akvaryum_rafi.glb`, `isikli_akvaryum.glb`, `modeller/urun/yem_tropikal.glb`, `yem_japon.glb` | Oyunun geliştiricisi (kendi tasarımı) – dokular küçültüldü | Proje sahibine ait |
 | `modeller/magaza/*`, `modeller/urun/cat_food_can.glb`, `dog_food_bag.glb`, `cat_litter_bag.glb`, `bird_seed_bag.glb` | "Retail Store Props — Corner Shop & Card Store" (itch.io, proje sahibi tarafından satın alındı) – ürünler ve market eşyaları çıkarıldı, dokular küçültüldü | Ücretli paket lisansı: oyunda kullanılabilir, ham dosyalar dağıtılamaz. **Repo gizli tutulmalı.** |
 | `modeller/hayvan/hamster.glb` | "Hamster – stylized animated" (Sketchfab) – proje sahibinin yüklediği dosya, animasyonlar azaltıldı | Kaynak lisansına bakılmalı |

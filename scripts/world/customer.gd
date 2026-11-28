@@ -3,12 +3,15 @@ extends Node3D
 ## Müşteri: içeri girer, tanklara bakar, balık/ürün seçer, sıraya girer, pazarlık eder, çıkar.
 ## Görünüm: assets/modeller/karakter/*.glb (yürüme/bekleme animasyonlu) yoksa prosedürel insan.
 
-## Mixamo karakterleri (yürüme/bekleme animasyonu MixamoAnim ile kodla üretilir)
+## Microsoft Rocketbox insanları (MIT): k = kadın, e = erkek
 const CHARACTERS := [
-	"res://assets/modeller/karakter/musteri_1.glb", "res://assets/modeller/karakter/musteri_2.glb",
-	"res://assets/modeller/karakter/musteri_3.glb", "res://assets/modeller/karakter/musteri_4.glb",
-	"res://assets/modeller/karakter/musteri_5.glb", "res://assets/modeller/karakter/musteri_6.glb",
-	"res://assets/modeller/karakter/musteri_7.glb", "res://assets/modeller/karakter/musteri_8.glb",
+	"res://assets/modeller/karakter/musteri_k01.glb", "res://assets/modeller/karakter/musteri_k02.glb",
+	"res://assets/modeller/karakter/musteri_k03.glb", "res://assets/modeller/karakter/musteri_k04.glb",
+	"res://assets/modeller/karakter/musteri_k05.glb", "res://assets/modeller/karakter/musteri_k06.glb",
+	"res://assets/modeller/karakter/musteri_k07.glb", "res://assets/modeller/karakter/musteri_e01.glb",
+	"res://assets/modeller/karakter/musteri_e02.glb", "res://assets/modeller/karakter/musteri_e03.glb",
+	"res://assets/modeller/karakter/musteri_e04.glb", "res://assets/modeller/karakter/musteri_e05.glb",
+	"res://assets/modeller/karakter/musteri_e06.glb", "res://assets/modeller/karakter/musteri_e07.glb",
 ]
 
 enum State { ENTER, BROWSE, LOOK, SHELF, QUEUE, REGISTER, LEAVE, GONE }
@@ -44,12 +47,12 @@ var _model: Node3D
 
 ## Müdavimlerin her gelişte aynı görünmesi için sabit modelleri (isim/cinsiyet uyumlu)
 const REGULAR_MODELS := {
-	"Hüseyin Amca": "res://assets/modeller/karakter/musteri_5.glb",
-	"Ayşe Hanım": "res://assets/modeller/karakter/musteri_2.glb",
-	"Mert": "res://assets/modeller/karakter/musteri_1.glb",
-	"Zeynep": "res://assets/modeller/karakter/musteri_3.glb",
-	"Kemal Usta": "res://assets/modeller/karakter/musteri_8.glb",
-	"Elif Teyze": "res://assets/modeller/karakter/musteri_7.glb",
+	"Hüseyin Amca": "res://assets/modeller/karakter/musteri_e03.glb",
+	"Ayşe Hanım": "res://assets/modeller/karakter/musteri_k04.glb",
+	"Mert": "res://assets/modeller/karakter/musteri_e01.glb",
+	"Zeynep": "res://assets/modeller/karakter/musteri_k07.glb",
+	"Kemal Usta": "res://assets/modeller/karakter/musteri_e02.glb",
+	"Elif Teyze": "res://assets/modeller/karakter/musteri_k02.glb",
 }
 var _idle_anim: String = ""
 var _bubble: Label3D
