@@ -1598,14 +1598,14 @@ func _toggle_staff(body: VBoxContainer, role: String) -> void:
 	Game.employees[role] = not Game.employees.get(role, false)
 	if main:
 		main.sync_employees()
-	toast(("%s işe alındı." if Game.employees[role] else "%s işten çıkarıldı.") % ("Kasiyer" if role == "kasiyer" else "Bakımcı"), "info")
+	toast(("%s işe alındı." if Game.employees[role] else "%s işten çıkarıldı.") % ("Kasiyer" if role == "kasiyer" else "Görevli"), "info")
 	_fill_phone(body, "staff", -1)
 
 
 func _fill_staff(body: VBoxContainer) -> void:
 	var roles := [
-		["kasiyer", "Kasiyer", "Kasada bekleyen müşteriye sen 6 saniye içinde bakmazsan, değerinin %5 üstüne satışı kendisi yapar. Kasa tezgâhı gerekir."],
-		["bakimci", "Bakımcı", "Tankları dolaşır: aç balıklara depodan yem verir, ölü balıkları çıkarır, kirli suyu değiştirir (depodan su düzenleyici kullanır)."],
+		["kasiyer", "Kasiyer", "Kasada bekleyen müşterinin ürünlerini sen 6 saniye içinde okutmazsan kendisi okutur, parayı alır, para üstünü verir. Kasa tezgâhı gerekir."],
+		["bakimci", "Dükkân Görevlisi", "Tanklara bakar (yem, ölü balık, su değişimi), bölmedeki kedi-köpekleri besleyip sever, kapıdaki kolileri depoya taşır, rafları depodan doldurur, biten ürünleri günlük bütçe içinde sipariş eder."],
 	]
 	for r in roles:
 		_section(body, "%s — günlük maaş %d ₺" % [r[1], Game.SALARY[r[0]]])
@@ -1615,6 +1615,20 @@ func _fill_staff(body: VBoxContainer) -> void:
 		body.add_child(d)
 		var hired: bool = Game.employees.get(r[0], false)
 		_btn(body, "İşten çıkar" if hired else "İşe al", _toggle_staff.bind(body, r[0]))
+		if r[0] == "bakimci":
+			var auto: bool = bool(Game.settings.get("auto_order", true))
+			var bud: int = int(Game.settings.get("staff_budget", 600))
+			body.add_child(_lbl("Otomatik sipariş: %s • Günlük bütçe: %d ₺ (bugün harcanan %d ₺)" % ["AÇIK" if auto else "KAPALI", bud, int(Game.staff_spent.get(str(Game.day), 0))], 18))
+			var rowb := _row(body)
+			_btn(rowb, "Otomatik siparişi %s" % ("kapat" if auto else "aç"), func():
+				Game.settings["auto_order"] = not auto
+				_clear(body)
+				_fill_staff(body))
+			for step_b in [-200, 200]:
+				_btn(rowb, "Bütçe %+d" % step_b, func():
+					Game.settings["staff_budget"] = clampi(bud + step_b, 0, 5000)
+					_clear(body)
+					_fill_staff(body))
 
 
 func _buy_products(body: VBoxContainer, pid: String, n: int, target_tank: int) -> void:

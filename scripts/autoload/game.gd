@@ -66,6 +66,7 @@ var _fuid: int = 1
 var settings: Dictionary = {"wall": 0, "floor": 0, "name": "AEGEAN PET SHOP", "catch_game": true}
 var shop_level: int = 0
 var employees: Dictionary = {"kasiyer": false, "bakimci": false}
+var staff_spent: Dictionary = {}   ## gün -> görevlinin otomatik siparişe harcadığı para
 var boxes: Array = []        ## Kapıya gelen koliler {"uid","pid","n"}
 var carrying: Dictionary = {}## Oyuncunun elindeki koli
 var _buid: int = 1

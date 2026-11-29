@@ -40,7 +40,7 @@ func setup(r: String, m: Node, s: Shop) -> void:
 	Shop.add_blob_shadow(self, Vector2(0.8, 0.8), 0.4)
 	_label = Label3D.new()
 	_label.visible = false
-	_label.text = "Kasiyer" if role == "kasiyer" else "Bakımcı"
+	_label.text = "Kasiyer" if role == "kasiyer" else "Görevli"
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 30
 	_label.pixel_size = 0.0028
@@ -105,6 +105,15 @@ func _cashier(dt: float, moving: bool) -> void:
 		Game.notify.emit("Kasiyer sattı: +%d ₺" % price, "good")
 
 
+## Dükkân görevlisi (eski bakımcı): sırayla iş seçer ve yerine yürüyüp yapar:
+##  1) tanklar: ölüleri çıkarır, aç balığı besler, kirli suyu değiştirir
+##  2) satılık bölmelerdeki kedi-köpekleri besler ve sever (günde bir)
+##  3) kapıya gelen ürün kolilerini depoya taşır
+##  4) azalan rafları depodan doldurur
+##  5) depoda biten ürünü (Game.settings.auto_order açıksa) günlük bütçe sınırı içinde sipariş eder
+var _job: Dictionary = {}        ## {"kind", "pos", "look", ...}
+
+
 func _keeper(dt: float, moving: bool) -> void:
 	if moving:
 		return
@@ -115,10 +124,19 @@ func _keeper(dt: float, moving: bool) -> void:
 			_care(_target)
 			_target = null
 		return
+	if not _job.is_empty():
+		_wait -= dt
+		if _job.has("look"):
+			_face(_job.look)
+		if _wait <= 0.0:
+			_do_job(_job)
+			_job = {}
+		return
 	_work_timer -= dt
 	if _work_timer > 0.0:
 		return
-	_work_timer = 8.0
+	_work_timer = 5.0
+	# 1) Tanklar
 	for aq in shop.aquariums:
 		var t: Dictionary = Game.tanks[aq.tank_id]
 		if TankSim.dead_count(t) > 0 or (not TankSim.living(t).is_empty() and t.food < 35.0) or t.dirt > 60.0:
@@ -127,6 +145,110 @@ func _keeper(dt: float, moving: bool) -> void:
 			var vp: Vector3 = aq.view_point()
 			_path = shop.path(global_position, Vector3(vp.x, 0, vp.z))
 			return
+	# 2) Kedi-köpek bölmeleri
+	if shop.kennels:
+		for i in Game.kennels.size():
+			var k: Dictionary = Game.kennels[i]
+			if not k.is_empty() and int(k.cared_day) != Game.day and float(k.care) < 85.0 and Game.money >= Game.ADOPT_CARE_COST * 2:
+				_start_job({"kind": "kennel", "slot": i, "look": shop.kennels.slot_center(i)}, shop.kennels.slot_front(i), 3.0)
+				return
+	# 3) Kapıdaki ürün kolileri
+	for b in Game.boxes:
+		if not Game.is_animal_box(b):
+			_start_job({"kind": "box", "uid": int(b.uid), "look": Shop.DELIVERY}, Shop.DELIVERY + Vector3(0, 0, -0.6), 1.2)
+			return
+	# 4) Raflar
+	for sh in shop.shelves:
+		var e: Dictionary = sh.entry()
+		if e.is_empty() or not e.has("shelf"):
+			continue
+		var cap: int = Game.shelf_capacity(e)
+		if cap > 0 and Game.shelf_total(e) < int(cap * 0.6) and not _restock_list(e).is_empty():
+			_start_job({"kind": "shelf", "uid": int(e.uid), "look": sh.look_target()}, sh.view_point(), 3.0)
+			return
+	# 5) Sipariş (saatte bir bakar)
+	if int(Game.minute) / 60 != _order_hour:
+		_order_hour = int(Game.minute) / 60
+		_auto_order()
+
+
+var _order_hour := -1
+
+
+func _start_job(job: Dictionary, at: Vector3, secs: float) -> void:
+	_job = job
+	_wait = secs
+	_path = shop.path(global_position, Vector3(at.x, 0, at.z))
+
+
+func _do_job(job: Dictionary) -> void:
+	match str(job.kind):
+		"kennel":
+			var i: int = int(job.slot)
+			if Game.care_kennel(i):
+				var k: Dictionary = Game.kennels[i]
+				var dog: bool = Game.KENNEL_KINDS[k.kind].dog
+				Sfx.play3d("kopek_mama" if dog else "kedi_mirlama", shop.kennels.slot_center(i), -8.0)
+				Game.notify.emit("Görevli %s'i besledi ve sevdi." % k.name, "info")
+		"box":
+			for b in Game.boxes:
+				if int(b.uid) == int(job.uid):
+					Game.boxes.erase(b)
+					Game.add_stock(str(b.pid), int(b.n))
+					Game.boxes_changed.emit()
+					Sfx.play3d("koli", global_position + Vector3(0, 1, 0), -10.0)
+					Game.notify.emit("Görevli koliyi depoya taşıdı: %d %s." % [int(b.n), ProductDB.get_product(b.pid).name], "info")
+					break
+		"shelf":
+			var e: Dictionary = Game.furniture_by_uid(int(job.uid))
+			var moved := 0
+			for pid in _restock_list(e):
+				moved += Game.stock_shelf(int(job.uid), pid, 6)
+			if moved > 0:
+				Game.notify.emit("Görevli rafa %d ürün dizdi." % moved, "info")
+
+
+## Rafa konabilecek, depoda olan ürünler (rafta az olandan başlayarak)
+func _restock_list(e: Dictionary) -> Array:
+	var out: Array = []
+	for pid in ProductDB.ids():
+		if int(Game.stock.get(pid, 0)) > 0 and FurnitureDB.shelf_accepts(e.type, pid):
+			out.append(pid)
+	out.sort_custom(func(a, b): return int(e.shelf.get(a, 0)) < int(e.shelf.get(b, 0)))
+	return out
+
+
+## Depoda ve rafta toplam 4'ün altına düşen, daha önce satılan ürünleri sipariş eder.
+## Günlük bütçe: Game.settings.staff_budget (varsayılan 600 ₺). Ödeme hemen, koli kapıya gelir.
+func _auto_order() -> void:
+	if not bool(Game.settings.get("auto_order", true)):
+		return
+	var budget: int = int(Game.settings.get("staff_budget", 600)) - int(Game.staff_spent.get(str(Game.day), 0))
+	if budget <= 0:
+		return
+	var on_shelf := {}
+	for f in Game.furniture:
+		for pid in f.get("shelf", {}):
+			on_shelf[pid] = int(on_shelf.get(pid, 0)) + int(f.shelf[pid])
+	var ordered: Array = []
+	for pid in ProductDB.ids():
+		var known: bool = Game.stock.has(pid) or on_shelf.has(pid)
+		if not known:
+			continue
+		var have: int = int(Game.stock.get(pid, 0)) + int(on_shelf.get(pid, 0))
+		if have >= 4:
+			continue
+		var qty := 10
+		var cost: int = Game.buy_price(pid) * qty
+		if cost > budget or Game.money - cost < 200:
+			continue
+		if Game.spend(cost):
+			budget -= cost
+			Game.staff_spent[str(Game.day)] = int(Game.staff_spent.get(str(Game.day), 0)) + cost
+			Game.add_delivery(pid, qty)
+			ordered.append(ProductDB.get_product(pid).name)
+	if not ordered.is_empty():
+		Game.notify.emit("Görevli stok siparişi verdi: %s (-%d ₺ bütçeden)." % [", ".join(ordered), int(Game.staff_spent.get(str(Game.day), 0))], "info")
 
 
 func _care(aq: Aquarium) -> void:
