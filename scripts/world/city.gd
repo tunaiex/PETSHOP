@@ -38,6 +38,10 @@ var _win_mat: ShaderMaterial
 var _signs: Array = []        ## StandardMaterial3D
 var _lamps: Array = []        ## [OmniLight3D, StandardMaterial3D or null]
 var _plaster: Dictionary = {}
+var _sign_i: int = 0
+## Komşu dükkânların tabelaları (Türk mahallesi esnafı)
+const SHOP_NAMES := ["FIRIN", "ECZANE", "BAKKAL", "KUAFÖR", "BÜFE", "KIRTASİYE", "MANAV", "TERZİ", "ÇİÇEKÇİ", "KASAP",
+	"TEKNOLOJİ", "OPTİK", "KURUYEMİŞ", "PASTANE", "EMLAK", "KAFE"]
 
 
 func build() -> void:
@@ -64,6 +68,12 @@ func build() -> void:
 		_apt(k, Vector3(x + WIDTH[k] / 2.0, 0, FAR_Z + DEPTH / 2.0), PI)
 		x += WIDTH[k] + 0.15
 		i += 1
+	# Sokağın iki ucu: yola dik apartmanlar görüşü kapatsın (boşluğa bakılmasın)
+	for sx in [-1.0, 1.0]:
+		var z := -3.0
+		for k in ["a", "d", "b", "c"]:
+			_apt(k, Vector3(sx * (50.0 + DEPTH / 2.0), 0, z + WIDTH[k] / 2.0), -sx * PI * 0.5)
+			z += WIDTH[k] + 0.15
 	_street_props()
 	Game.time_changed.connect(func(_m): update_night())
 	update_night()
@@ -95,6 +105,20 @@ func _apt(kind: String, pos: Vector3, rot: float) -> void:
 				t.emission_energy_multiplier = 0.0
 				m.set_surface_override_material(s, t)
 				_signs.append(t)
+	# Zemin kattaki dükkân tabelaları (Blender'daki tabela kutularının önü)
+	var nshop: int = max(1, int(WIDTH[kind] / 5.0))
+	var sw: float = WIDTH[kind] / nshop
+	for i in nshop:
+		var l := Label3D.new()
+		l.text = SHOP_NAMES[_sign_i % SHOP_NAMES.size()]
+		_sign_i += 1
+		l.font_size = 96
+		l.pixel_size = 0.0045
+		l.outline_size = 0
+		l.modulate = Color(1, 1, 1)
+		l.double_sided = false
+		l.position = Vector3(-WIDTH[kind] / 2.0 + sw * (i + 0.5), 3.0, DEPTH / 2.0 + 0.215)
+		n.add_child(l)
 	# Arka cephe çarpışması yok (oyuncu oraya gitmez); ön cepheye ince duvar
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
