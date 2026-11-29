@@ -1,0 +1,225 @@
+[
+  {
+    "id": "01_sedan",
+    "title": "Lacivert Sedan",
+    "length": 4.65,
+    "width": 1.86,
+    "height": 1.49,
+    "wheel_radius": 0.327,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 5652
+  },
+  {
+    "id": "02_taksi",
+    "title": "Sarı Taksi",
+    "length": 4.79,
+    "width": 1.86,
+    "height": 1.57,
+    "wheel_radius": 0.333,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 7332
+  },
+  {
+    "id": "03_hatchback",
+    "title": "Mercan Hatchback",
+    "length": 3.84,
+    "width": 1.71,
+    "height": 1.49,
+    "wheel_radius": 0.296,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 5652
+  },
+  {
+    "id": "04_spor_coupe",
+    "title": "Mor Spor Kupe",
+    "length": 4.43,
+    "width": 1.98,
+    "height": 1.25,
+    "wheel_radius": 0.311,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 5516
+  },
+  {
+    "id": "05_suv",
+    "title": "Zeytin Yeşili SUV",
+    "length": 4.76,
+    "width": 2.03,
+    "height": 1.83,
+    "wheel_radius": 0.386,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 5692
+  },
+  {
+    "id": "06_pickup",
+    "title": "Turuncu Pikap",
+    "length": 5.43,
+    "width": 2.07,
+    "height": 1.83,
+    "wheel_radius": 0.389,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 6252
+  },
+  {
+    "id": "07_kargo_panelvan",
+    "title": "Turkuaz Kargo Panelvanı",
+    "length": 5.57,
+    "width": 2.01,
+    "height": 2.6,
+    "wheel_radius": 0.366,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 6090
+  },
+  {
+    "id": "08_minibus",
+    "title": "Krem Minibüs",
+    "length": 5.81,
+    "width": 2.06,
+    "height": 2.69,
+    "wheel_radius": 0.37,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 6102
+  },
+  {
+    "id": "09_sehir_otobusu",
+    "title": "Yeşil Şehir Otobüsü",
+    "length": 10.6,
+    "width": 2.54,
+    "height": 3.22,
+    "wheel_radius": 0.468,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 7350
+  },
+  {
+    "id": "10_sehirlerarasi_otobus",
+    "title": "Mavi Şehirlerarası Otobüs",
+    "length": 11.88,
+    "width": 2.57,
+    "height": 3.68,
+    "wheel_radius": 0.495,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR",
+      "WheelTagL",
+      "WheelTagR"
+    ],
+    "triangles": 9630
+  },
+  {
+    "id": "11_kasa_kamyon",
+    "title": "Bordo Kasa Kamyonu",
+    "length": 7.52,
+    "width": 2.52,
+    "height": 3.49,
+    "wheel_radius": 0.477,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 6650
+  },
+  {
+    "id": "12_ambulans",
+    "title": "Beyaz Ambulans",
+    "length": 5.62,
+    "width": 2.05,
+    "height": 2.76,
+    "wheel_radius": 0.369,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 6630
+  },
+  {
+    "id": "13_scooter",
+    "title": "Mint Scooter",
+    "length": 2.01,
+    "width": 0.75,
+    "height": 1.47,
+    "wheel_radius": 0.249,
+    "wheels": [
+      "WheelFront",
+      "WheelRear"
+    ],
+    "triangles": 4758
+  },
+  {
+    "id": "14_motosiklet",
+    "title": "Kırmızı Yol Motosikleti",
+    "length": 2.21,
+    "width": 0.75,
+    "height": 1.46,
+    "wheel_radius": 0.304,
+    "wheels": [
+      "WheelFront",
+      "WheelRear"
+    ],
+    "triangles": 5062
+  },
+  {
+    "id": "15_arazi_araci",
+    "title": "Kum Rengi Arazi Aracı",
+    "length": 4.27,
+    "width": 1.95,
+    "height": 1.94,
+    "wheel_radius": 0.423,
+    "wheels": [
+      "WheelFrontL",
+      "WheelFrontR",
+      "WheelRearL",
+      "WheelRearR"
+    ],
+    "triangles": 6688
+  }
+]

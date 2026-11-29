@@ -209,7 +209,7 @@ func _street_props() -> void:
 		x += 7.0
 		i += 1
 	# Park etmiş arabalar (karşı kaldırım boyunca)
-	if car:
+	if car and not ResourceLoader.exists("res://assets/models/araclar/araclar.json"):   # yeni paket varsa Traffic park ettirir
 		for cx in [-30.0, -17.5, -6.0, 22.0, 34.5]:
 			var c: Node3D = car.instantiate()
 			c.position = Vector3(cx, 0, 17.3)

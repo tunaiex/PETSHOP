@@ -8,7 +8,7 @@ extends Node3D
 const MODEL := "res://assets/models/store/dis/aegeaneats_kargo.glb"
 const MODEL_FALLBACK := "res://assets/models/store/dis/kamyonet.glb"
 const WHEEL_R := 0.41
-const LANE_Z := 15.2
+const LANE_Z := 13.9
 const STOP_X := 2.2
 const START_X := -48.0
 const END_X := 48.0

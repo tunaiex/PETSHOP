@@ -110,6 +110,12 @@ func build() -> void:
 	var van := DeliveryVan.new()
 	van.name = "KargoKamyoneti"
 	_geo.add_child(van)
+	# Sokak trafiği (kullanıcının şehir araçları paketi)
+	var traffic := Traffic.new()
+	traffic.name = "Trafik"
+	_geo.add_child(traffic)
+	traffic.build()
+	traffic.van = van._van
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)
