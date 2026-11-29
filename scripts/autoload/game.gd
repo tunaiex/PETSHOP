@@ -74,6 +74,8 @@ var weather: String = "gunesli" ## gunesli | bulutlu | yagmurlu
 var power_out: bool = false
 var events_today: Dictionary = {}
 var price_mult: Dictionary = {}
+## Oyuncunun belirlediği satış fiyatı çarpanı: tür/ürün id -> 0.5..3.0 (1.0 = piyasa fiyatı)
+var markup: Dictionary = {}
 var campaign: Dictionary = {}    ## {"target": "fish"|"products", "pct": 20}
 var photos_today: Array = []
 # --- Müşteriler
@@ -146,6 +148,27 @@ func order_kennel_pet(slot: int, kind: String) -> bool:
 	kennels_changed.emit()
 	notify.emit("%s bölmesine yerleşti. Satış fiyatını bölmeye bakarak ayarlayabilirsin." % info.title, "good")
 	return true
+
+
+func get_markup(id: String) -> float:
+	return float(markup.get(id, 1.0))
+
+
+func set_markup(id: String, m: float) -> void:
+	m = snappedf(clampf(m, 0.5, 3.0), 0.05)
+	if is_equal_approx(m, 1.0):
+		markup.erase(id)
+	else:
+		markup[id] = m
+	stock_changed.emit()
+
+
+## Pahalı fiyata müşterinin vazgeçme olasılığı (ucuzsa negatif: daha kolay alır)
+func price_reject_chance(id: String) -> float:
+	var m := get_markup(id)
+	if m <= 1.0:
+		return -(1.0 - m) * 0.8
+	return clampf((m - 1.0) * 0.9, 0.0, 0.95)
 
 
 func set_kennel_price(slot: int, price: int) -> void:
@@ -281,6 +304,7 @@ func _adoption_new_day() -> void:
 
 func new_game() -> void:
 	money = START_MONEY
+	markup = {}
 	day = 1
 	minute = PREP_MINUTE
 	phase = "prep"
@@ -1000,7 +1024,7 @@ func to_dict() -> Dictionary:
 		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid,
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
-		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid,
+		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup,
 	}
 
 
@@ -1093,6 +1117,10 @@ func from_dict(d: Dictionary) -> bool:
 			kennels[i] = {"uid": int(k.uid), "kind": str(k.kind), "name": str(k.name), "age": str(k.get("age", "")),
 				"price": int(k.price), "care": float(k.get("care", 60.0)), "cared_day": int(k.get("cared_day", 0)), "day": int(k.get("day", 1))}
 	_kuid = int(d.get("kuid", 1))
+	markup = {}
+	var mk: Dictionary = d.get("markup", {})
+	for id in mk:
+		markup[str(id)] = clampf(float(mk[id]), 0.5, 3.0)
 	roll_day()
 	minute = PREP_MINUTE
 	phase = "prep"

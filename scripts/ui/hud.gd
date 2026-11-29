@@ -1320,7 +1320,8 @@ func _fill_dry(body: VBoxContainer, aq: Aquarium, t: Dictionary) -> void:
 		var hl := _lbl("Sağlık %d%%" % int(h), 20)
 		hl.add_theme_color_override("font_color", C_GOOD if h > 70 else (C_WARN if h > 40 else C_BAD))
 		row.add_child(hl)
-		row.add_child(_lbl("  Değer ~%d ₺/adet" % FishDB.market_value(sp, h), 20))
+		row.add_child(_lbl("  Satış ~%d ₺/adet" % int(FishDB.market_value(sp, h) * Game.get_markup(sp)), 20))
+		_btn(row, "Fiyat", open_prices.bind("hayvan"))
 		_btn(row, "Taşı →", _fill_move.bind(body, aq, sp))
 	_section(body, "Kafes" if hab != "kuru" else "Teraryum")
 	var mv := _flow(body)
@@ -1457,6 +1458,7 @@ func _fill_shelf(body: VBoxContainer, sh: Shelf) -> void:
 		_btn(row, "+1", _shelf_move.bind(body, sh, pid, 1), Game.stock.get(pid, 0) > 0)
 		_btn(row, "+5", _shelf_move.bind(body, sh, pid, 5), Game.stock.get(pid, 0) > 0)
 		_btn(row, "−1", _shelf_move.bind(body, sh, pid, -1), int(e.shelf.get(pid, 0)) > 0)
+	_btn(body, "Satış fiyatlarını ayarla", open_prices.bind("urun"))
 	var cfg: Dictionary = FurnitureDB.item(sh.kind).get("shelf", {})
 	if cfg.get("tanks", false):
 		_section(body, "Raf katlarına akvaryum")
@@ -2092,6 +2094,7 @@ func show_report(r: Dictionary) -> void:
 func open_menu() -> void:
 	var body := _open("Menü", 560)
 	_btn(body, "Devam et", close_panel)
+	_btn(body, "Fiyat listesi (satış fiyatları)", open_prices)
 	_btn(body, "Nasıl oynanır?", show_help)
 	_btn(body, "Kaydet", func(): Game.save_game(); toast("Kaydedildi.", "good"))
 	_btn(body, "Ana menü", func():
@@ -2280,3 +2283,66 @@ func open_cctv(single: int = -1) -> void:
 		for c in _cctv_clock:
 			if is_instance_valid(c):
 				c.text = stamp
+
+
+# ------------------------------------------------------------------ Fiyat listesi
+
+## Satış fiyatlarını ayarla: her tür/ürün için piyasa fiyatına göre -%50 .. +%200.
+## Pahalı fiyatta müşteriler vazgeçebilir; ucuzda daha kolay alır.
+func open_prices(tab: String = "hayvan") -> void:
+	var body := _open("Fiyat Listesi", 900)
+	var tabs := _row(body)
+	_btn(tabs, ("● " if tab == "hayvan" else "") + "Balık & hayvan", open_prices.bind("hayvan"))
+	_btn(tabs, ("● " if tab == "urun" else "") + "Ürünler", open_prices.bind("urun"))
+	var info := _lbl("Fiyatı artırırsan kâr artar ama pahalı bulan müşteri almaz. İndirim satışları hızlandırır.", 17, Color(0.75, 0.8, 0.84))
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = 860
+	body.add_child(info)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(860, 430)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var ids: Array = []
+	if tab == "hayvan":
+		# Dükkânda bulunan türler önce, sonra hepsi
+		var have := {}
+		for t in Game.tanks:
+			for f in t.get("fish", []):
+				have[str(f.species)] = true
+		ids = FishDB.ids().duplicate()
+		ids.sort_custom(func(a, b): return int(have.has(a)) > int(have.has(b)))
+	else:
+		ids = ProductDB.ids()
+	for id in ids:
+		_price_row(list, str(id), tab == "hayvan")
+
+
+func _price_row(list: VBoxContainer, id: String, fish: bool) -> void:
+	var title: String = FishDB.display_name(id) if fish else str(ProductDB.get_product(id).name)
+	var base: int = int(FishDB.get_species(id).value) if fish else int(ProductDB.get_product(id).price)
+	var row := _row(list)
+	var n := _lbl(title, 19)
+	n.custom_minimum_size.x = 250
+	row.add_child(n)
+	var b := _lbl("Piyasa %d ₺" % base, 17, Color(0.7, 0.75, 0.78))
+	b.custom_minimum_size.x = 140
+	row.add_child(b)
+	var m := Game.get_markup(id)
+	var pct := int(round((m - 1.0) * 100.0))
+	var col := C_GOOD if pct < 0 else (C_WARN if pct > 30 else Color(0.93, 0.95, 0.96))
+	var lbl := _lbl("%s%d%%  →  %d ₺" % ["+" if pct >= 0 else "", pct, int(round(base * m))], 19, col)
+	lbl.custom_minimum_size.x = 200
+	var change := func(d: float):
+		Game.set_markup(id, Game.get_markup(id) + d)
+		var m2 := Game.get_markup(id)
+		var p2 := int(round((m2 - 1.0) * 100.0))
+		lbl.text = "%s%d%%  →  %d ₺" % ["+" if p2 >= 0 else "", p2, int(round(base * m2))]
+		lbl.add_theme_color_override("font_color", C_GOOD if p2 < 0 else (C_WARN if p2 > 30 else Color(0.93, 0.95, 0.96)))
+	_btn(row, "−10%", change.bind(-0.1))
+	_btn(row, "−5%", change.bind(-0.05))
+	row.add_child(lbl)
+	_btn(row, "+5%", change.bind(0.05))
+	_btn(row, "+10%", change.bind(0.1))

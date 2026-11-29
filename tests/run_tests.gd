@@ -41,6 +41,7 @@ func _process(_delta: float) -> bool:
 			print("== Kayıt testi ==")
 			_test_save(game)
 			_test_adoption(game)
+			_test_markup(game)
 			print("== Dükkân sistemleri ==")
 			_test_shop_systems(game)
 			print("== Balık sistemleri ==")
@@ -677,3 +678,19 @@ func _test_customer_kinds(game: Node) -> void:
 	for tk in game.tanks:
 		for f in tk.fish:
 			f.health = 100.0
+
+
+func _test_markup(game: Node) -> void:
+	game.new_game()
+	check(is_equal_approx(game.get_markup("neon"), 1.0), "Varsayılan satış çarpanı 1")
+	game.set_markup("neon", 1.5)
+	check(is_equal_approx(game.get_markup("neon"), 1.5) and game.price_reject_chance("neon") > 0.4, "Pahalı fiyat vazgeçme olasılığını artırır")
+	game.set_markup("neon", 9.0)
+	check(is_equal_approx(game.get_markup("neon"), 3.0), "Çarpan en fazla 3")
+	game.set_markup("mama", 0.8)
+	check(game.price_reject_chance("mama") < 0.0, "İndirim alımı kolaylaştırır")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	game.from_dict(d)
+	check(is_equal_approx(game.get_markup("neon"), 3.0) and is_equal_approx(game.get_markup("mama"), 0.8), "Fiyatlar kayıtla saklanır")
+	game.new_game()

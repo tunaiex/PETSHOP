@@ -747,6 +747,9 @@ func _evaluate_tank(aq: Aquarium) -> void:
 	var rares: Array = choices.filter(func(f): return f.get("rare", false))
 	if not rares.is_empty() and _rng.randf() < 0.6:
 		var rf: Dictionary = rares[0]
+		if _rng.randf() < Game.price_reject_chance(str(rf.species)) * 0.6:
+			say("Nadir ama bu fiyat da fazla...")
+			return
 		basket.append({"type": "fish", "tank": aq.tank_id, "uid": int(rf.uid), "species": rf.species})
 		say("Vay! Şu %s %s'yı istiyorum, ne kadar?" % [rf.get("rare_name", "Nadir"), FishDB.display_name(rf.species)])
 		return
@@ -770,7 +773,11 @@ func _evaluate_tank(aq: Aquarium) -> void:
 		return
 	if regular_name != "" and float(Game.regular(regular_name).get("loyalty", 0)) > 70.0:
 		want = min(want + 1, same.size())
-	if _rng.randf() < clamp(0.3 + appeal * 0.0065 + _happy_bonus, 0.2, 0.97):
+	var rej: float = Game.price_reject_chance(sp) * (0.6 + float(profile.stingy) * 0.8)
+	if rej > 0.0 and _rng.randf() < rej:
+		say(["Bu fiyata çok pahalı.", "Fiyatlar uçmuş burada!", "Başka yerde daha ucuzu var."][_rng.randi_range(0, 2)], 3.0)
+		return
+	if _rng.randf() < clamp(0.3 + appeal * 0.0065 + _happy_bonus - min(rej, 0.0), 0.2, 0.97):
 		for i in want:
 			basket.append({"type": "fish", "tank": aq.tank_id, "uid": int(same[i].uid), "species": sp})
 		var special := {"palyaco": "Aaa Nemo! Bunu alıyorum!", "cerrah": "Dory'yi buldum!", "arowana": "Vay be, ejderha balığı!", "pirana": "Pirana mı bu? Harika!", "denizati": "Deniz atı! Çok narin..."}
@@ -814,6 +821,9 @@ func _evaluate_shelf(sh: Shelf) -> void:
 	ids.shuffle()
 	for i in min(_rng.randi_range(1, 2), ids.size()):
 		var pid: String = ids[i]
+		if _rng.randf() < Game.price_reject_chance(pid) * (0.6 + float(profile.stingy) * 0.8):
+			say("%s bu fiyata alınmaz." % ProductDB.get_product(pid).name, 2.5)
+			continue
 		e.shelf[pid] = int(e.shelf[pid]) - 1
 		if e.shelf[pid] <= 0:
 			e.shelf.erase(pid)
@@ -933,14 +943,14 @@ func basket_value() -> int:
 
 func item_value(item: Dictionary) -> int:
 	if item.type == "product":
-		var pv: int = int(ProductDB.get_product(item.id).price)
+		var pv: int = int(round(float(ProductDB.get_product(item.id).price) * Game.get_markup(str(item.id))))
 		if Game.campaign.get("target", "") == "products":
 			pv = int(pv * (1.0 - float(Game.campaign.pct) / 100.0))
 		return pv
 	var f: Dictionary = main.find_fish(int(item.tank), int(item.uid))
 	if f.is_empty() or not f.alive:
 		return 0
-	var v: float = FishDB.fish_value(f) * float(item.get("mult", 1.0))
+	var v: float = FishDB.fish_value(f) * float(item.get("mult", 1.0)) * Game.get_markup(str(f.species))
 	if Game.campaign.get("target", "") == "fish":
 		v *= 1.0 - float(Game.campaign.pct) / 100.0
 	return int(v)
