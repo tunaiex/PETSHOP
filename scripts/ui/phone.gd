@@ -39,6 +39,7 @@ const TABS := [
 	["staff", "Personel", "draw:staff"],
 	["customers", "Müşteri", "draw:users"],
 	["finance", "Finans", "draw:wallet"],
+	["social", "PatiGram", "draw:heart"],
 ]
 
 ## Kart üstündeki görsel zemini: yaşam alanına göre renk
@@ -472,6 +473,8 @@ func show_tab(t: String) -> void:
 	_cart_col.visible = t in ["fish", "products"]
 	if store:
 		_build_store()
+	elif t == "social":
+		_build_social()
 	else:
 		_build_legacy()
 	_refresh_cart()
@@ -1214,3 +1217,183 @@ func _build_legacy() -> void:
 			hud._fill_shop_settings(_legacy_body)
 		"staff":
 			hud._fill_staff(_legacy_body)
+
+
+# ------------------------------------------------------------------ PatiGram (sosyal medya)
+## Dikey kaydırılan akış: oyuncunun paylaştığı tank fotoğrafları, müşterilerin dükkân hakkındaki
+## gönderileri, sahiplendirilen hayvanların fotoğrafları. Beğeni ve yorumlar Game.social'da saklanır.
+
+const PG_PINK := Color("e1306c")
+var _img_cache: Dictionary = {}
+
+
+func _pg_texture(path: String) -> Texture2D:
+	if path == "":
+		return null
+	if _img_cache.has(path):
+		return _img_cache[path]
+	var tex: Texture2D = null
+	if path.begins_with("res://"):
+		if ResourceLoader.exists(path):
+			tex = load(path)
+	elif FileAccess.file_exists(path):
+		var img := Image.load_from_file(path)
+		if img:
+			tex = ImageTexture.create_from_image(img)
+	_img_cache[path] = tex
+	return tex
+
+
+func _avatar(user: String, sz: int) -> Control:
+	var hue: float = float(hash(user) % 360) / 360.0
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(sz, sz)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.from_hsv(hue, 0.45, 0.85)
+	sb.set_corner_radius_all(sz / 2)
+	sb.border_color = PG_PINK
+	sb.set_border_width_all(2)
+	p.add_theme_stylebox_override("panel", sb)
+	var l := _lbl(user.substr(0, 1).to_upper(), int(sz * 0.45), Color.WHITE, true)
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return p
+
+
+func _build_social() -> void:
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.add_child(vb)
+	# Başlık: uygulama adı, takipçi, paylaş düğmesi
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	vb.add_child(head)
+	var title := _lbl("PatiGram", 30, C_INK, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_lbl("%s takipçi" % Aquarium._fmt(Game.followers), 18, C_MUTED, true))
+	var info := _lbl("Paylaşmak için bir tanka/kafese bak > Fotoğraf çek ve paylaş.", 15, C_MUTED)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(info)
+	# Hikâyeler: sahiplendirme parkı ve satılık bölmelerdeki hayvanlar
+	var stories := HBoxContainer.new()
+	stories.add_theme_constant_override("separation", 12)
+	var ss := ScrollContainer.new()
+	ss.custom_minimum_size.y = 96
+	ss.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ss.add_child(stories)
+	vb.add_child(ss)
+	var pets: Array = []
+	for a in Game.adoption:
+		pets.append([str(a.name), str(a.kind)])
+	for k in Game.kennels:
+		if not k.is_empty():
+			pets.append([str(k.name), str(k.kind)])
+	for pt in pets:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		var ring := Panel.new()
+		ring.custom_minimum_size = Vector2(64, 64)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color.WHITE
+		sb.set_corner_radius_all(32)
+		sb.border_color = PG_PINK
+		sb.set_border_width_all(3)
+		ring.add_theme_stylebox_override("panel", sb)
+		ring.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		var tex := _pg_texture(Game.portrait(pt[1]))
+		if tex:
+			var tr := TextureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+			tr.offset_left = 4; tr.offset_top = 4; tr.offset_right = -4; tr.offset_bottom = -4
+			ring.add_child(tr)
+		col.add_child(ring)
+		var nl := _lbl(pt[0], 13, C_INK)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(nl)
+		stories.add_child(col)
+	# Akış
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(scroll)
+	var feed := VBoxContainer.new()
+	feed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	feed.add_theme_constant_override("separation", 14)
+	scroll.add_child(feed)
+	if Game.social.is_empty():
+		feed.add_child(_lbl("Henüz gönderi yok.", 18, C_MUTED))
+	for i in Game.social.size():
+		feed.add_child(_post_card(Game.social[i]))
+
+
+func _post_card(p: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(C_CARD, 18, 12, C_LINE, 4.0))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	card.add_child(vb)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	vb.add_child(top)
+	var user: String = str(Game.settings.get("name", "")).to_lower().replace(" ", "") if p.get("mine", false) else str(p.user)
+	top.add_child(_avatar(user, 40))
+	var who := _lbl(user, 17, C_INK, true)
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(who)
+	var ago: int = Game.day - int(p.get("day", Game.day))
+	top.add_child(_lbl("bugün" if ago <= 0 else "%d gün önce" % ago, 14, C_MUTED))
+	var tex := _pg_texture(str(p.get("img", "")))
+	if tex:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.custom_minimum_size = Vector2(0, 380)
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_child(tr)
+	# Beğeni: kalbe dokununca dolar ve sayı artar
+	var acts := HBoxContainer.new()
+	acts.add_theme_constant_override("separation", 10)
+	vb.add_child(acts)
+	var liked: bool = p.get("liked", false)
+	var hb := Button.new()
+	hb.flat = true
+	hb.focus_mode = Control.FOCUS_NONE
+	hb.custom_minimum_size = Vector2(40, 40)
+	var hi := PhoneIcon.make("heart_full" if liked else "heart", PG_PINK if liked else C_INK, 30)
+	hi.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.add_child(hi)
+	acts.add_child(hb)
+	var ci := PhoneIcon.make("comment", C_INK, 30)
+	acts.add_child(ci)
+	var likes := _lbl("%d beğeni" % int(p.likes), 16, C_INK, true)
+	vb.add_child(likes)
+	hb.pressed.connect(func():
+		var on: bool = not p.get("liked", false)
+		p["liked"] = on
+		p.likes = int(p.likes) + (1 if on else -1)
+		hi.kind = "heart_full" if on else "heart"
+		hi.color = PG_PINK if on else C_INK
+		hi.queue_redraw()
+		likes.text = "%d beğeni" % int(p.likes)
+		var tw := hi.create_tween()
+		hi.pivot_offset = hi.size * 0.5
+		tw.tween_property(hi, "scale", Vector2(1.35, 1.35), 0.08)
+		tw.tween_property(hi, "scale", Vector2.ONE, 0.12))
+	var cap := _lbl("%s  %s" % [user, str(p.get("text", ""))], 16, C_INK)
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(cap)
+	for c in p.get("comments", []):
+		if c is Array and c.size() >= 2:
+			var cl := _lbl("%s  %s" % [str(c[0]), str(c[1])], 15, C_MUTED)
+			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			vb.add_child(cl)
+	return card

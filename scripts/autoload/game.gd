@@ -74,6 +74,17 @@ var weather: String = "gunesli" ## gunesli | bulutlu | yagmurlu
 var power_out: bool = false
 var events_today: Dictionary = {}
 var price_mult: Dictionary = {}
+## PatiGram (oyun içi sosyal medya) akışı: en yeni başta.
+## {"user","text","img","likes","day","mine","comments":[[user, text], ...]}
+var social: Array = []
+signal social_changed()
+const SOCIAL_MAX := 40
+const SOCIAL_USERS := ["ayse.kaya", "mert_34", "zeynep.pati", "can.akvaryum", "elif_ve_pamuk", "burak.dogsofizmir",
+	"selin.kedileri", "emre.balikci", "deniz_ve_karabas", "gizem.meow", "onur.aquascape", "ipek_bulut", "kaan.retriever", "melis.minnos"]
+const PORTRAITS := {"alman_kurdu": "kopek_alman_kurdu", "shiba": "kopek_shiba", "labrador": "labrador", "yavru": "labrador",
+	"munchkin": "kedi_munchkin", "sfenks": "kedi_sfenks", "kedi": "kedi_sfenks", "kopek": "kopek_melez",
+	"cennet_papagani": "cennet_papagani", "hamster": "hamster"}
+
 ## Oyuncunun belirlediği satış fiyatı çarpanı: tür/ürün id -> 0.5..3.0 (1.0 = piyasa fiyatı)
 var markup: Dictionary = {}
 var campaign: Dictionary = {}    ## {"target": "fish"|"products", "pct": 20}
@@ -150,6 +161,59 @@ func order_kennel_pet(slot: int, kind: String) -> bool:
 	return true
 
 
+func social_post(user: String, text: String, img: String, likes: int, mine: bool = false, comments: Array = []) -> void:
+	social.push_front({"user": user, "text": text, "img": img, "likes": likes, "day": day, "mine": mine, "comments": comments})
+	while social.size() > SOCIAL_MAX:
+		social.pop_back()
+	social_changed.emit()
+
+
+static func portrait(kind: String) -> String:
+	var p := "res://assets/ui/sosyal/%s.jpg" % str(PORTRAITS.get(kind, kind))
+	return p if ResourceLoader.exists(p) else ""
+
+
+func _social_user() -> String:
+	return SOCIAL_USERS[rng.randi_range(0, SOCIAL_USERS.size() - 1)]
+
+
+## Her sabah: dünkü güne göre müşterilerin paylaşımları, oyuncunun gönderilerine yeni beğeniler
+func _social_new_day() -> void:
+	for p in social:
+		if p.get("mine", false) and int(p.day) >= day - 3:
+			p.likes = int(p.likes) + rng.randi_range(3, 25) + followers / 200
+	var shop: String = str(settings.get("name", "AEGEAN PET SHOP"))
+	var tag := "@" + shop.to_lower().replace(" ", "")
+	var good: bool = reputation >= 45.0
+	var pool: Array = []
+	if good:
+		pool += [["%s'tan aldığım balıklar bir haftadır çok sağlıklı. Akvaryum pırıl pırıl!" % tag, "neon"],
+			["Mahallenin en temiz pet shop'u %s. Personel çok ilgili." % tag, "hamster"],
+			["Kızım hamsterına bayıldı! Teşekkürler %s" % tag, "hamster"],
+			["Papağanımız konuşmaya başladı galiba :) %s" % tag, "cennet_papagani"]]
+	else:
+		pool += [["%s'ta tanklar biraz bakımsızdı, umarım düzelir." % tag, ""],
+			["Kasada çok bekledik. %s daha hızlı olmalı." % tag, ""]]
+	pool += [["Sabah yürüyüşü tamam, şimdi mama vakti!", "kopek"], ["Pazar keyfi: koltuk bizim.", "kedi"],
+		["Yeni tasmasıyla parkın yıldızı oldu.", "shiba"], ["Uykucu prensesimiz.", "munchkin"]]
+	pool.shuffle()
+	for i in rng.randi_range(1, 2):
+		var it: Array = pool[i]
+		var img: String = portrait(it[1]) if it[1] != "" else ""
+		if it[1] in FishDB.ids() and img == "":
+			img = "res://assets/ui/icons/fish_%s.png" % it[1]
+		social_post(_social_user(), it[0], img, rng.randi_range(12, 240), false,
+			[[_social_user(), ["Çok tatlı!", "Maşallah", "Ben de oradan aldım", "Adres neresi?", "Bayıldım"][rng.randi_range(0, 4)]]])
+
+
+## Yeni oyunda akış boş kalmasın: açılış duyurusu ve mahalleden birkaç gönderi
+func _social_seed() -> void:
+	social_post(_social_user(), "Sabah parkta yeni arkadaşlar edindik.", portrait("labrador"), rng.randi_range(40, 140), false, [[_social_user(), "Çok tatlı!"]])
+	social_post(_social_user(), "Bizim hanım yine koltuğu kaptı.", portrait("munchkin"), rng.randi_range(60, 220), false, [[_social_user(), "Bacaklarına bayıldım"]])
+	social_post("", "Kapılarımızı açtık! Akvaryum, kedi, köpek, kuş... Hepsi mahallenin yeni pet shop'unda. Bekleriz!",
+		"res://assets/ui/baslangic_poster.jpg", rng.randi_range(20, 60), true, [[_social_user(), "Hayırlı olsun!"], [_social_user(), "Yarın uğrarım"]])
+
+
 func get_markup(id: String) -> float:
 	return float(markup.get(id, 1.0))
 
@@ -203,6 +267,8 @@ func sell_kennel_pet(slot: int) -> int:
 	if k.is_empty():
 		return 0
 	var price: int = int(k.price)
+	social_post(_social_user(), "Ailemizin yeni üyesi %s! İlk günden evi sahiplendi." % k.name, portrait(str(k.kind)), rng.randi_range(60, 320), false,
+		[[_social_user(), "Ne kadar güzel!"]])
 	kennels[slot] = {}
 	add_money(price)
 	stats.sales += 1
@@ -284,6 +350,8 @@ func adopt(uid: int) -> int:
 		return 0
 	var fee: int = adoption_fee(pet)
 	adoption.erase(pet)
+	social_post(_social_user(), "Bugün %s'yi sahiplendik! Yeni ailemize hoş geldin. %s sayesinde." % [pet.name, "@" + str(settings.get("name", "")).to_lower().replace(" ", "")],
+		portrait(str(pet.kind)), rng.randi_range(80, 400), false, [[_social_user(), "Çok şanslı bir hayvan!"], [_social_user(), "Sahiplenmek en güzeli"]])
 	add_money(fee)
 	stats.sales += 1
 	stats.revenue += fee
@@ -305,6 +373,7 @@ func _adoption_new_day() -> void:
 func new_game() -> void:
 	money = START_MONEY
 	markup = {}
+	social = []
 	day = 1
 	minute = PREP_MINUTE
 	phase = "prep"
@@ -335,6 +404,7 @@ func new_game() -> void:
 	_kuid = 1
 	_reset_stats()
 	roll_day()
+	_social_seed()
 
 
 # ---------------------------------------------------------------- Mobilya
@@ -1005,6 +1075,7 @@ func next_day() -> void:
 	day += 1
 	_adoption_new_day()
 	_kennels_new_day()
+	_social_new_day()
 	minute = PREP_MINUTE
 	_reset_stats()
 	roll_day()
@@ -1024,7 +1095,7 @@ func to_dict() -> Dictionary:
 		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid,
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
-		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup,
+		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social,
 	}
 
 
@@ -1117,6 +1188,11 @@ func from_dict(d: Dictionary) -> bool:
 			kennels[i] = {"uid": int(k.uid), "kind": str(k.kind), "name": str(k.name), "age": str(k.get("age", "")),
 				"price": int(k.price), "care": float(k.get("care", 60.0)), "cared_day": int(k.get("cared_day", 0)), "day": int(k.get("day", 1))}
 	_kuid = int(d.get("kuid", 1))
+	social = []
+	for p in d.get("social", []):
+		if p is Dictionary and p.has("user"):
+			social.append({"user": str(p.user), "text": str(p.get("text", "")), "img": str(p.get("img", "")), "likes": int(p.get("likes", 0)),
+				"day": int(p.get("day", 1)), "mine": bool(p.get("mine", false)), "comments": p.get("comments", [])})
 	markup = {}
 	var mk: Dictionary = d.get("markup", {})
 	for id in mk:

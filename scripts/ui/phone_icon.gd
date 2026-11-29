@@ -127,6 +127,28 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([P.call(0.68, 0.38), P.call(0.9, 0.28), P.call(0.9, 0.64), P.call(0.68, 0.54)]), color)
 			draw_line(P.call(0.3, 0.62), P.call(0.3, 0.86), color, w, true)
 			draw_circle(P.call(0.22, 0.42), 0.05 * s, Color(1, 0.3, 0.3))
+		"heart", "heart_full":
+			var pts := PackedVector2Array()
+			for i in 40:
+				var t: float = TAU * float(i) / 40.0
+				var x: float = 16.0 * pow(sin(t), 3)
+				var y: float = 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)
+				pts.append(P.call(0.5 + x / 38.0, 0.47 - y / 38.0))
+			if kind == "heart_full":
+				draw_colored_polygon(pts, color)
+			else:
+				pts.append(pts[0])
+				draw_polyline(pts, color, w, true)
+		"comment":
+			_round_rect(Rect2(P.call(0.14, 0.18), Vector2(0.72, 0.52) * s), 0.18 * s, color, false, w)
+			draw_line(P.call(0.3, 0.68), P.call(0.22, 0.86), color, w, true)
+			draw_line(P.call(0.22, 0.86), P.call(0.44, 0.7), color, w, true)
+		"camera":
+			_round_rect(Rect2(P.call(0.12, 0.3), Vector2(0.76, 0.52) * s), 0.08 * s, color, false, w)
+			draw_arc(P.call(0.5, 0.56), 0.14 * s, 0, TAU, 24, color, w, true)
+			draw_line(P.call(0.36, 0.3), P.call(0.42, 0.2), color, w, true)
+			draw_line(P.call(0.42, 0.2), P.call(0.58, 0.2), color, w, true)
+			draw_line(P.call(0.58, 0.2), P.call(0.64, 0.3), color, w, true)
 		"info":
 			draw_arc(P.call(0.5, 0.5), 0.38 * s, 0, TAU, 32, color, w, true)
 			draw_line(P.call(0.5, 0.44), P.call(0.5, 0.72), color, w * 1.2, true)

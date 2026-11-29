@@ -28,6 +28,7 @@ var _shots := [
 	["cadde_gece", Vector3(3.0, 0.05, 17.5), -10.0, 6.0, true, "gece"],
 	["kus", Vector3(-2.4, 0.05, 3.6), 0.0, -12.0, true],
 	["fiyat", Vector3(1.4, 0.05, 2.0), 0.0, -4.0, true, "fiyat"],
+	["patigram", Vector3(1.4, 0.05, 2.0), 0.0, -4.0, true, "patigram"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
@@ -93,6 +94,8 @@ func _process(_d: float) -> bool:
 				_game.set_markup("neon", 1.25)
 				_game.set_markup("melek", 0.85)
 				_main.hud.open_prices()
+			"patigram":
+				_main.hud.open_phone("social")
 			"kepce":
 				_main.hud._open_catch(null, 100, "", 0, {"neon": 2})
 			"telefon":

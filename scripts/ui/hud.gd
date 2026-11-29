@@ -2014,6 +2014,7 @@ func _photo(body: VBoxContainer, aq: Aquarium) -> void:
 	Game.followers += gain
 	Game.change_reputation(appeal / 80.0)
 	Sfx.play("shutter")
+	_share_photo(aq, gain)
 	if player:
 		player.hands.hold_phone()
 	toast("Fotoğraf paylaşıldı: +%d takipçi (toplam %s)" % [gain, Aquarium._fmt(Game.followers)], "good" if gain > 30 else "info")
@@ -2346,3 +2347,27 @@ func _price_row(list: VBoxContainer, id: String, fish: bool) -> void:
 	row.add_child(lbl)
 	_btn(row, "+5%", change.bind(0.05))
 	_btn(row, "+10%", change.bind(0.1))
+
+
+## Tankın fotoğrafını çeker (arayüz bir kareliğine gizlenir), kare kırpar ve PatiGram'a koyar.
+func _share_photo(aq: Aquarium, gain: int) -> void:
+	var was := visible
+	visible = false
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	visible = was
+	if img == null:
+		return
+	var s: int = mini(img.get_width(), img.get_height())
+	img = img.get_region(Rect2i((img.get_width() - s) / 2, (img.get_height() - s) / 2, s, s))
+	img.resize(480, 480, Image.INTERPOLATE_BILINEAR)
+	DirAccess.make_dir_recursive_absolute("user://patigram")
+	var path := "user://patigram/g%d_t%d_%d.jpg" % [Game.day, aq.tank_id, Time.get_ticks_msec() % 100000]
+	img.save_jpg(path, 0.85)
+	var t: Dictionary = Game.tanks[aq.tank_id]
+	var names: Array = []
+	for sp in TankSim.species_in(t):
+		names.append(FishDB.display_name(sp))
+	var text := "Bugün vitrinimiz böyle! %s. Bekleriz." % ", ".join(names.slice(0, 3)) if not names.is_empty() else "Yeni tankımız hazırlanıyor, yakında!"
+	Game.social_post("", text, path, gain * 3 + Game.rng.randi_range(5, 30), true,
+		[["ayse.kaya", "Çok güzel olmuş!"], ["emre.balikci", "Hangi kumu kullanıyorsunuz?"]].slice(0, 1 + Game.rng.randi_range(0, 1)))
