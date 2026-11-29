@@ -32,6 +32,7 @@ var _shots := [
 	["noel", Vector3(-0.5, 0.05, 11.5), 28.0, 6.0, true],
 	["noel_gece", Vector3(-0.5, 0.05, 11.5), 28.0, 6.0, true, "gece"],
 	["yagmur", Vector3(1.2, 0.05, 2.0), 180.0, 0.0, true, "yagmur"],
+	["kasa_pos", Vector3(3.6, 0.05, 3.6), -90.0, -14.0, true, "kasa_pos"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
@@ -103,6 +104,20 @@ func _process(_d: float) -> bool:
 			"yagmur":
 				_game.weather = "yagmurlu"
 				_game.time_changed.emit(int(_game.minute))
+			"kasa_pos":
+				# Kasiyerin gözünden tezgâh (POS ekranı ve sepet)
+				var ctr: Node3D = _main.shop.counter
+				var cam := Camera3D.new()
+				ctr.add_child(cam)
+				cam.position = Vector3(-0.3, 1.75, -1.15)
+				cam.fov = 62
+				cam.look_at(ctr.to_global(Vector3(-0.9, 1.0, -0.3)))
+				cam.make_current()
+				ctr.pos.begin()
+				ctr.pos.add_line("Kedi Maması 1,5 kg", 180)
+				ctr.pos.add_line("Paslanmaz Mama Kabı", 65)
+				ctr.pos.add_line("Neon Tetra", 25)
+				ctr.pos.show_payment(270, 300, false)
 			"kepce":
 				_main.hud._open_catch(null, 100, "", 0, {"neon": 2})
 			"telefon":
@@ -143,6 +158,7 @@ func _build() -> void:
 	var hk: Dictionary = g.add_furniture("hamster_kafesi", 0.4, -0.2, 0.0)
 	var ck: Dictionary = g.add_furniture("civciv_kafesi", 0.5, 2.2, 0.0)
 	g.add_furniture("kedi_agaci", -0.4, 3.9, 0.0)
+	g.add_furniture("kasa", 5.6, 3.3, -90.0)
 	var kk: Dictionary = g.add_furniture("kus_kafesi_yesil", -2.4, 2.4, 0.0)
 	g.employees = {"kasiyer": true, "bakimci": false}
 	var t: Dictionary = g.tanks[int(a.tank)]

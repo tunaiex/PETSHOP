@@ -81,7 +81,7 @@ func _cashier(dt: float, moving: bool) -> void:
 	if not moving and shop.counter:
 		_face(shop.counter.register_point())
 	var c: Customer = main.customer_at_register()
-	if c == null or c.haggle != null or (main.hud and main.hud.is_blocking()):
+	if c == null or (main.hud and main.hud.is_blocking()):
 		_wait = 0.0
 		return
 	# Oyuncuya önce bir şans tanır, sonra kendisi satar.
@@ -92,11 +92,15 @@ func _cashier(dt: float, moving: bool) -> void:
 			main.resolve_complaint(c, true)
 			Game.notify.emit("Kasiyer şikâyetçi müşteriye para iadesi yaptı.", "info")
 			return
+		# Tezgâhtaki satışı kasiyer kendisi okutur, parayı alır, para üstünü verir
+		if is_instance_valid(main.checkout):
+			main.checkout.autoplay = true
+			return
 		c.validate_basket()
 		if c.basket.is_empty():
 			c.walk_out_angry()
 			return
-		var price: int = int(round(c.basket_value() * 1.05))
+		var price: int = c.basket_value()
 		main.complete_sale(c, price)
 		Game.notify.emit("Kasiyer sattı: +%d ₺" % price, "good")
 

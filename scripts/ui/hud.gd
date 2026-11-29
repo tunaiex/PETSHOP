@@ -1710,6 +1710,10 @@ func open_register() -> void:
 	if c.kind == "complainer":
 		_open_complaint(c)
 		return
+	# Pazarlık kaldırıldı: satış tezgâhta, ürünlere dokunarak (scripts/world/checkout.gd)
+	if is_instance_valid(main.checkout):
+		toast("Tezgâhtaki ürünlere dokunarak okut.", "info")
+		return
 	var h: Haggle = c.haggle if c.haggle else c.start_haggle()
 	if h == null:
 		c.say("Aldıklarım kalmamış...")

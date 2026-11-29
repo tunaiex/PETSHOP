@@ -69,6 +69,7 @@ func _prop(id: String) -> Node3D:
 
 ## Kasa üstü cihazlar (tezgâha göre yerel konum, Y dönüşü) — mağaza paketinin yerleşiminden
 var _sale_display: Label3D
+var pos: PosScreen        ## yazar kasa ekranı (okutulan ürünler, toplam, para üstü)
 
 
 func _build_counter() -> void:
@@ -77,14 +78,15 @@ func _build_counter() -> void:
 	var rack := model.find_child("BagRack",true,false) as Node3D
 	if rack:
 		rack.position.x += 1.16
-	_sale_display = Label3D.new()
-	_sale_display.position = Vector3(-1.30,1.18,-.41)
-	_sale_display.rotation.y = PI
-	_sale_display.pixel_size = .0014
-	_sale_display.font_size = 22
-	_sale_display.modulate = Color("b8fbdd")
-	add_child(_sale_display)
-	set_sale_display("AEGEAN\nKasa hazır")
+	# Yazar kasa ekranı: monitörün ekran yüzeyine canlı POS görüntüsü
+	pos = PosScreen.new()
+	add_child(pos)
+	var scr := model.find_child("PC_Screen", true, false) as MeshInstance3D
+	if scr:
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.albedo_texture = pos.get_texture()
+		scr.material_override = sm
 	Interactable.create(self,Vector3(.50,.36,.40),Vector3(1.3,1.10,-.67),
 		func(): return "Laptop · AkvaPazar",
 		func(player): player.hud.open_laptop_market())
@@ -93,6 +95,8 @@ func _build_counter() -> void:
 func set_sale_display(message: String) -> void:
 	if _sale_display:
 		_sale_display.text = message
+	elif pos:
+		pos.message(message.replace("\n", "  "))
 
 
 func _build_generator() -> void:
@@ -174,14 +178,18 @@ func queue_point(i: int) -> Vector3:
 
 func get_prompt() -> String:
 	if type == "kasa":
-		if main and main.customer_at_register():
-			return "Kasa: Müşteriyle pazarlık yap"
+		var wc: Customer = main.customer_at_register() if main else null
+		if wc and wc.kind == "complainer":
+			return "Kasa: Şikâyeti dinle"
+		if wc:
+			return "Müşteri kasada: tezgâhtaki ürünlere dokunarak okut"
 		return "Kasa tezgâhı (bekleyen müşteri yok)"
 	return FurnitureDB.item(type).name
 
 
 func interact(player: Node) -> void:
 	if type == "kasa" and main and main.customer_at_register():
-		player.hud.open_register()
+		if main.customer_at_register().kind == "complainer":
+			player.hud.open_register()
 	else:
 		player.hud.open_furniture(self)

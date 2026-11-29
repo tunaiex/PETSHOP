@@ -61,7 +61,35 @@ func _on_phase(p: String) -> void:
 		_morning_news()
 
 
+var checkout: Checkout     ## kasadaki aktif satış (pazarlıksız)
+
+
+## Müşteri sepetini tezgâha bırakınca ürünler dizilir; oyuncu dokunarak okutur
+func _update_checkout() -> void:
+	if is_instance_valid(checkout) or shop == null or shop.counter == null:
+		return
+	var c: Customer = customer_at_register()
+	if c == null or c.kind == "complainer" or c.carry.paid:
+		return
+	c.validate_basket()
+	if c.basket.is_empty():
+		c.say("Aldıklarım kalmamış...")
+		c.walk_out_angry()
+		return
+	checkout = Checkout.new()
+	shop.counter.add_child(checkout)
+	checkout.setup(shop.counter, c)
+	var wc: WeakRef = weakref(c)
+	checkout.finished.connect(func(price: int):
+		var cc := wc.get_ref() as Customer
+		if cc:
+			complete_sale(cc, price)
+			if hud:
+				hud.toast("Satış: +%d ₺" % price, "good"))
+
+
 func _process(delta: float) -> void:
+	_update_checkout()
 	if Game.phase == "open" and not _inspector_spawned and Game.events_today.has("inspector_at") and Game.minute >= int(Game.events_today.inspector_at):
 		_inspector_spawned = true
 		var ins := spawn_customer()
