@@ -17,22 +17,22 @@ const INNER := 0.78           ## hayvanların dolaştığı iç yarıçap
 const HEIGHT := 0.9
 ## Hayvan türü -> model, baş yönü, uzunluk (m), yürüme, bekleme, ara sıra oynanan animasyonlar
 const PETS := {
-	"kopek": {"model": "res://assets/models/animals/kopek_melez.glb", "fwd": Vector3(1, 0, 0), "length": 0.78,
+	"kopek": {"model": "res://assets/models/animals/kopek_melez.glb", "fwd": Vector3(1, 0, 0), "length": 0.9, "scale": 0.45, "offset": Vector2(0.027, -0.007),
 		"walk": "Take 001", "idle": "", "extra": []},
-	"yavru": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.5,
+	"yavru": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.55, "scale": 0.28, "offset": Vector2(0.001, -0.036),
 		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"]},
-	"kedi": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.46,
+	"kedi": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.5, "scale": 0.52, "offset": Vector2(0.0, 0.014),
 		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"]},
 	# Satılık bölme hayvanları (pet_kennels.gd)
-	"alman_kurdu": {"model": "res://assets/models/animals/kopek_alman_kurdu.glb", "fwd": Vector3(0, 0, 1), "length": 0.82,
+	"alman_kurdu": {"model": "res://assets/models/animals/kopek_alman_kurdu.glb", "fwd": Vector3(0, 0, 1), "length": 0.95, "scale": 0.84, "offset": Vector2(0.0, -0.153),
 		"walk": "Walk", "idle": "Idle", "extra": ["Play"], "sound": "kopek_buyuk_havlama"},
-	"shiba": {"model": "res://assets/models/animals/kopek_shiba.glb", "fwd": Vector3(0, 0, 1), "length": 0.62,
+	"shiba": {"model": "res://assets/models/animals/kopek_shiba.glb", "fwd": Vector3(0, 0, 1), "length": 0.62, "scale": 0.77, "offset": Vector2(-0.008, 0.127),
 		"walk": "", "idle": "standing_skeletal_3", "extra": ["sitting_skeletal_3", "shake_skeletal_3", "rollover_skeletal_3"], "static": true, "sound": "kopek_kucuk_havlama"},
-	"labrador": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.62,
+	"labrador": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.62, "scale": 0.32, "offset": Vector2(0.001, -0.036),
 		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"], "sound": "yavru_havlama"},
-	"munchkin": {"model": "res://assets/models/animals/kedi_munchkin.glb", "fwd": Vector3(0, 0, 1), "length": 0.42,
+	"munchkin": {"model": "res://assets/models/animals/kedi_munchkin.glb", "fwd": Vector3(0, 0, 1), "length": 0.48, "scale": 0.6, "offset": Vector2(-0.002, -0.093),
 		"walk": "", "idle": "", "extra": [], "static": true, "sound": "kedi_miyav"},
-	"sfenks": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.46,
+	"sfenks": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.55, "scale": 0.56, "offset": Vector2(0.0, 0.014),
 		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"], "sound": "kedi_miyav"},
 }
 
@@ -257,6 +257,17 @@ class PenPet:
 			holder.rotation.y = PI * 0.5
 		elif fwd.is_equal_approx(Vector3(-1, 0, 0)):
 			holder.rotation.y = -PI * 0.5
+		if _cfg.has("scale"):
+			# Ölçek Blender'da ölçülen gerçek boydan (tools: hayvan boyları): köpek ve kedi doğru oranda
+			var k0: float = float(_cfg.scale)
+			var off: Vector2 = _cfg.get("offset", Vector2.ZERO)
+			m.scale = Vector3.ONE * k0
+			m.position = -Vector3(off.x, 0, off.y) * k0
+			holder.add_child(m)
+			add_child(holder)
+			_holder = holder
+			_finish_setup(m)
+			return
 		var box: AABB = MeshKit.model_aabb(m)
 		# Deri giydirilmiş modelde mesh kutusu yanıltabilir: iskeletin dinlenme pozundan ölç
 		for skn in m.find_children("*", "Skeleton3D", true, false):
@@ -280,6 +291,9 @@ class PenPet:
 		holder.add_child(m)
 		add_child(holder)
 		_holder = holder
+		_finish_setup(m)
+
+	func _finish_setup(m: Node3D) -> void:
 		for c in m.find_children("*", "MeshInstance3D", true, false):
 			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for a in m.find_children("*", "AnimationPlayer", true, false):

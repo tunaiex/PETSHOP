@@ -41,7 +41,7 @@ FRONT = -D / 2
 steel = mat("Paslanmaz", (0.78, 0.79, 0.8), 0.28, 1.0)
 panel = mat("BeyazPanel", (0.9, 0.91, 0.9), 0.45)
 floor = mat("EpoksiZemin", (0.62, 0.66, 0.68), 0.35)
-glass = mat("Cam", (0.86, 0.93, 0.95), 0.03, 0.0, 0.16)
+glass = mat("Cam", (0.7, 0.8, 0.84), 0.02, 0.0, 0.1)
 rubber = mat("Lastik", (0.05, 0.05, 0.05), 0.8)
 plate = mat("Etiket", (0.97, 0.97, 0.95), 0.6)
 # Zemin (5 cm yükseltilmiş) ve yan bölmeler
@@ -65,8 +65,8 @@ for i in range(n):
 box("OrtaCubuk", (W - 0.06, 0.012, 0.012), (0, FRONT + 0.02, 1.48), steel, 0.002)
 # Kapı kolu ve sürgü, isim/fiyat etiketi plakası (yazıyı oyun koyar)
 box("Kol", (0.02, 0.03, 0.16), (0.19, FRONT - 0.005, 1.15), rubber, 0.006)
-box("Plaka", (0.42, 0.008, 0.12), (0, FRONT - 0.002, 1.72), plate, 0.003)
-box("PlakaCerceve", (0.44, 0.006, 0.14), (0, FRONT + 0.003, 1.72), steel, 0.002)
+box("Plaka", (0.9, 0.008, 0.24), (0, FRONT - 0.002, 1.745), plate, 0.004)
+box("PlakaCerceve", (0.92, 0.006, 0.26), (0, FRONT + 0.003, 1.745), steel, 0.002)
 # Tavanda küçük LED panel
 box("Led", (W * 0.5, D * 0.4, 0.015), (0, 0, H - 0.01), mat("Led", (1, 1, 1), 0.3), 0.003)
 join_export("KediKopekBolme", OUT)

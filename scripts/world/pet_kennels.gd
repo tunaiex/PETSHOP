@@ -35,15 +35,21 @@ func setup(s: Shop) -> void:
 			add_child(m)
 		_build_colliders(x)
 		_build_props(x)
-		var plate := Label3D.new()
-		plate.position = Vector3(x, 1.72, D * 0.5 + 0.0075)
-		plate.font_size = 40
-		plate.pixel_size = 0.0011
-		plate.modulate = Color(0.12, 0.14, 0.16)
-		plate.outline_size = 0
-		plate.double_sided = false
-		add_child(plate)
-		_plates.append(plate)
+		# Plaka (0,9 x 0,24 m): üstte isim, ortada tür, altta fiyat
+		var lines: Array = []
+		for spec in [[1.81, 52, Color(0.1, 0.12, 0.14)], [1.75, 30, Color(0.35, 0.38, 0.42)], [1.685, 50, Color(0.05, 0.42, 0.25)]]:
+			var l := Label3D.new()
+			l.position = Vector3(x, spec[0], D * 0.5 + 0.0075)
+			l.font_size = spec[1]
+			l.pixel_size = 0.00105
+			l.modulate = spec[2]
+			l.outline_size = 0
+			l.double_sided = false
+			l.width = 820.0
+			l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			add_child(l)
+			lines.append(l)
+		_plates.append(lines)
 		var slot := i
 		Interactable.create(self, Vector3(W - 0.1, 1.8, 0.14), Vector3(x, 0.95, D * 0.5 + 0.09),
 			func(): return _prompt(slot), func(_p): _interact(slot))
@@ -122,7 +128,15 @@ func sync() -> void:
 		if _pets.has(i):
 			(_pets[i] as AdoptionPen.PenPet).data = k
 			(_pets[i] as AdoptionPen.PenPet).toy = toy
-		_plates[i].text = "BOŞ BÖLME" if k.is_empty() else "%s  ·  %s\n%d ₺" % [k.name, Game.KENNEL_KINDS[k.kind].title, int(k.price)]
+		var pl: Array = _plates[i]
+		if k.is_empty():
+			pl[0].text = "BOŞ BÖLME"
+			pl[1].text = "Hayvan getirmek için bak"
+			pl[2].text = ""
+		else:
+			pl[0].text = str(k.name).to_upper()
+			pl[1].text = "%s · %s" % [Game.KENNEL_KINDS[k.kind].title, k.age]
+			pl[2].text = "%s ₺" % Aquarium._fmt(int(k.price))
 
 
 func _prompt(i: int) -> String:

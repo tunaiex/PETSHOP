@@ -63,7 +63,7 @@ var furniture: Array = []    ## {"uid","type","x","z","rot", "tank"?, "shelf"?}
 var _fuid: int = 1
 
 # --- Dükkân
-var settings: Dictionary = {"wall": 0, "floor": 0, "name": "PETSHOP", "catch_game": true}
+var settings: Dictionary = {"wall": 0, "floor": 0, "name": "AEGEAN PET SHOP", "catch_game": true}
 var shop_level: int = 0
 var employees: Dictionary = {"kasiyer": false, "bakimci": false}
 var boxes: Array = []        ## Kapıya gelen koliler {"uid","pid","n"}
@@ -290,7 +290,7 @@ func new_game() -> void:
 	tanks.clear()
 	furniture.clear()
 	_fuid = 1
-	settings = {"wall": 0, "floor": 0, "name": "PETSHOP", "catch_game": true}
+	settings = {"wall": 0, "floor": 0, "name": "AEGEAN PET SHOP", "catch_game": true}
 	shop_level = 0
 	employees = {"kasiyer": false, "bakimci": false}
 	boxes = []

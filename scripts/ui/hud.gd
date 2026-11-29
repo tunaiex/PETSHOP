@@ -363,7 +363,7 @@ func _build_center() -> void:
 	_root.add_child(_prompt)
 	_toasts = VBoxContainer.new()
 	_toasts.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_toasts.offset_left = -440
+	_toasts.offset_left = -350
 	_toasts.offset_right = -14
 	_toasts.offset_top = 84
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -422,7 +422,7 @@ func _build_build_bar() -> void:
 	vb.add_child(_build_lbl)
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 12)
+	hb.add_theme_constant_override("separation", 9)
 	vb.add_child(hb)
 	for spec in [["⟲ 15°", func(): builder.rotate_by(Builder.ROT_STEP)], ["⟳ 15°", func(): builder.rotate_by(-Builder.ROT_STEP)], ["⟲ 90°", func(): builder.rotate_by(90.0)], ["YERLEŞTİR", func(): builder.confirm()], ["İptal", func(): builder.cancel()]]:
 		var b := Button.new()
@@ -595,9 +595,10 @@ func toast(text: String, kind: String = "info") -> void:
 	var sb := _chip_style(Color(col, 0.35), 14)
 	sb.border_width_left = 4
 	sb.border_color = Color(col, 0.9)
-	sb.content_margin_left = 12
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 12
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
 	card.add_theme_stylebox_override("panel", sb)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(card)
@@ -615,24 +616,24 @@ func toast(text: String, kind: String = "info") -> void:
 	cs.set_content_margin_all(6)
 	circle.add_theme_stylebox_override("panel", cs)
 	circle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	circle.add_child(PhoneIcon.make(icon, col.lightened(0.2), 22))
+	circle.add_child(PhoneIcon.make(icon, col.lightened(0.2), 16))
 	hb.add_child(circle)
-	var l := _lbl(text, 18, Color(0.93, 0.96, 0.97))
+	var l := _lbl(text, 15, Color(0.93, 0.96, 0.97))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 320
+	l.custom_minimum_size.x = 250
 	hb.add_child(l)
 	# Süre çizgisi (gittikçe kısalır)
 	var line := ColorRect.new()
 	line.color = Color(col, 0.7)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	line.custom_minimum_size = Vector2(364, 3)
+	line.custom_minimum_size = Vector2(286, 2)
 	vb.add_child(line)
 	_toasts.add_child(holder)
 	var sz: Vector2 = card.get_combined_minimum_size()
 	holder.custom_minimum_size = sz
 	card.size = sz
-	while _toasts.get_child_count() > 4:
+	while _toasts.get_child_count() > 3:
 		var old: Node = _toasts.get_child(0)
 		_toasts.remove_child(old)
 		old.queue_free()

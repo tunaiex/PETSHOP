@@ -410,7 +410,11 @@ func _street_backdrop() -> void:
 
 
 func _finish_surface(piece: Node3D, base: String) -> void:
-	if base != "floor_store_120" and not base.begins_with("ceiling_") and not base.begins_with("wall_"):
+	if base != "floor_store_120" and base != "floor_concrete_120" and not base.begins_with("ceiling_") and not base.begins_with("wall_") and not base.begins_with("shopfront"):
+		return
+	# Kedi & köpek odası (eski depo) zemini: parlak epoksi (beton/sarı çizgi yerine)
+	var in_pet_room: bool = base == "floor_concrete_120" and piece.global_position.z < -3.5 and piece.global_position.z > -7.4
+	if base == "floor_concrete_120" and not in_pet_room:
 		return
 	if not _mat_cache.has("shop_floor"):
 		_mat_cache["shop_floor"] = MeshKit.shader_mat("res://shaders/stone_floor.gdshader", {
@@ -421,15 +425,38 @@ func _finish_surface(piece: Node3D, base: String) -> void:
 		_mat_cache["plaster"] = MeshKit.shader_mat("res://shaders/wall.gdshader", {
 			"plaster_tex": load("res://assets/textures/plaster_color.jpg"),
 			"plaster_nrm": load("res://assets/textures/plaster_normal.png"),
-			"plaster_rgh": load("res://assets/textures/plaster_rough.jpg")})
+			"plaster_rgh": load("res://assets/textures/plaster_rough.jpg"),
+			"wood_tex": load("res://assets/textures/ahsap_lambri_color.jpg"),
+			"wood_nrm": load("res://assets/textures/ahsap_lambri_normal.png"),
+			"wood_rgh": load("res://assets/textures/ahsap_lambri_rough.jpg"),
+			"use_wood": true})
+		_mat_cache["glass"] = MeshKit.shader_mat("res://shaders/cam.gdshader", {})
+		var ep := StandardMaterial3D.new()
+		ep.albedo_texture = load("res://assets/textures/epoksi_color.jpg")
+		ep.normal_enabled = true
+		ep.normal_texture = load("res://assets/textures/epoksi_normal.png")
+		ep.normal_scale = 0.6
+		ep.roughness_texture = load("res://assets/textures/epoksi_rough.jpg")
+		ep.roughness = 1.0
+		ep.clearcoat_enabled = true
+		ep.clearcoat = 0.7
+		ep.clearcoat_roughness = 0.08
+		ep.uv1_triplanar = true
+		ep.uv1_world_triplanar = true
+		ep.uv1_scale = Vector3.ONE / 1.2
+		_mat_cache["epoxy"] = ep
 	for surface: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 		for slot in surface.mesh.get_surface_count():
 			var mat := surface.get_active_material(slot)
 			if not mat:
 				continue
 			var id := mat.resource_name.to_lower()
-			if base == "floor_store_120":
+			if in_pet_room:
+				surface.set_surface_override_material(slot, _mat_cache["epoxy"])
+			elif base == "floor_store_120":
 				surface.set_surface_override_material(slot, _mat_cache["shop_floor"])
+			elif "glass" in id:
+				surface.set_surface_override_material(slot, _mat_cache["glass"])
 			elif "ceiling tile" in id:
 				surface.set_surface_override_material(slot, _mat_cache["acoustic"])
 			elif "paint_plaster" in id:
@@ -482,16 +509,33 @@ func _store_sign() -> void:
 		band.position = Vector3(DOOR.x, 2.4, DOOR.z)
 		band.rotation_degrees.y = 180
 		add_child(band)
+	# Işıklı kutu tabela: koyu petrol mavisi zemin, beyaz harfler, altında ince turkuaz şerit
+	var board_mat := MeshKit.mat(Color(0.03, 0.17, 0.2), 0.35, 0.0)
+	MeshKit.box(self, Vector3(3.1, 0.66, 0.05), Vector3(DOOR.x, 2.63, DOOR.z + 0.3), board_mat)
+	var strip := StandardMaterial3D.new()
+	strip.albedo_color = Color(0.25, 0.85, 0.85)
+	strip.emission_enabled = true
+	strip.emission = Color(0.25, 0.85, 0.85)
+	strip.emission_energy_multiplier = 2.0
+	MeshKit.box(self, Vector3(3.0, 0.025, 0.012), Vector3(DOOR.x, 2.355, DOOR.z + 0.33), strip)
 	var lbl := Label3D.new()
 	_sign_lbl = lbl
 	lbl.text = str(Game.settings.name)
-	lbl.font_size = 64
-	lbl.pixel_size = 0.0035
-	lbl.modulate = Color(1.6, 1.7, 1.8)
+	lbl.font_size = 96
+	lbl.pixel_size = 0.0026
+	lbl.modulate = Color(1.5, 1.5, 1.45)
 	lbl.outline_size = 0
-	lbl.position = Vector3(DOOR.x, 2.62, DOOR.z + 0.2)
-	lbl.width = 600
+	lbl.position = Vector3(DOOR.x, 2.69, DOOR.z + 0.33)
+	lbl.width = 1150
 	add_child(lbl)
+	var sub := Label3D.new()
+	sub.text = "AKVARYUM · KEDİ · KÖPEK · MAMA"
+	sub.font_size = 40
+	sub.pixel_size = 0.0026
+	sub.modulate = Color(0.45, 0.95, 0.95)
+	sub.outline_size = 0
+	sub.position = Vector3(DOOR.x, 2.47, DOOR.z + 0.33)
+	add_child(sub)
 	# Kapıda AÇIK/KAPALI tabelası ve dükkânı açma etkileşimi
 	var door_h := 2.25
 	var sign_lbl := Label3D.new()
