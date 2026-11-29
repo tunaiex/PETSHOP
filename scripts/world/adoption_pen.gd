@@ -1,0 +1,448 @@
+class_name AdoptionPen
+extends Node3D
+## Dükkânın önündeki sahiplendirme köşesi: tel örgü oyun parkı, içinde yuva bekleyen 3 hayvan.
+##
+## - Hayvanların verisi Game.adoption'da (isim, yaş, bakım). Bu düğüm sadece görüntü ve davranış.
+## - Oyuncu parka bakıp etkileşince bütün hayvanları besler ve sever (günde bir, hayvan başı küçük ücret).
+## - Dükkân açıkken arada kaldırımdan bir müşteri gelir, bir hayvanı beğenir.
+##   Oyuncu onunla konuşup onaylarsa hayvanı sahiplenir, ücreti öder ve birlikte giderler.
+## - Bakımlı hayvanlar daha çabuk yuva bulur ve ücretleri daha yüksektir.
+##
+## Modeller: assets/models/props/oyun_parki.glb ve pet_minder.glb (Blender, tools/blender/oyun_parki.py)
+
+const PARK_MODEL := "res://assets/models/props/oyun_parki.glb"
+const BED_MODEL := "res://assets/models/props/pet_minder.glb"
+const RADIUS := 1.24          ## parkın dış yarıçapı (sekizgen köşeleri)
+const INNER := 0.78           ## hayvanların dolaştığı iç yarıçap
+const HEIGHT := 0.9
+## Hayvan türü -> model, baş yönü, uzunluk (m), yürüme, bekleme, ara sıra oynanan animasyonlar
+const PETS := {
+	"kopek": {"model": "res://assets/models/animals/kopek_melez.glb", "fwd": Vector3(1, 0, 0), "length": 0.78,
+		"walk": "Take 001", "idle": "", "extra": []},
+	"yavru": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.5,
+		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"]},
+	"kedi": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.46,
+		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"]},
+}
+
+var shop: Shop
+var _pets: Dictionary = {}       ## uid -> PenPet
+var _adopter: Adopter
+var _adopter_timer: float = 25.0
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(s: Shop) -> void:
+	shop = s
+	_rng.randomize()
+	if ResourceLoader.exists(PARK_MODEL):
+		var m: Node3D = (load(PARK_MODEL) as PackedScene).instantiate()
+		add_child(m)
+		for c in m.find_children("*", "MeshInstance3D", true, false):
+			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_build_walls()
+	_build_props()
+	_build_sign()
+	# Parkın tamamı tek etkileşim alanı (tellerin önünde, ışın önce buna çarpsın)
+	Interactable.create(self, Vector3(RADIUS * 2.1, HEIGHT + 0.15, RADIUS * 2.1), Vector3(0, (HEIGHT + 0.15) * 0.5, 0), _prompt, _care_all)
+	Game.adoption_changed.connect(sync)
+	sync()
+
+
+## 8 tel panel: yürünmez duvar (navigasyon bunların etrafından dolaşır)
+func _build_walls() -> void:
+	var body := StaticBody3D.new()
+	add_child(body)
+	var w: float = 2.0 * RADIUS * sin(PI / 8.0)
+	var apo: float = RADIUS * cos(PI / 8.0)
+	for i in 8:
+		var a: float = TAU * float(i) / 8.0
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(w + 0.04, HEIGHT, 0.06)
+		cs.shape = sh
+		cs.position = Vector3(sin(a) * apo, HEIGHT * 0.5, cos(a) * apo)
+		cs.rotation.y = a
+		body.add_child(cs)
+
+
+## Minder, mama ve su kabı, oyuncak (oyundaki aksesuar modelleri)
+func _build_props() -> void:
+	if ResourceLoader.exists(BED_MODEL):
+		var bed: Node3D = (load(BED_MODEL) as PackedScene).instantiate()
+		bed.position = Vector3(-0.45, 0.013, -0.42)
+		add_child(bed)
+	var items := [["bowl_food", Vector3(0.5, 0.013, -0.5), 0.07], ["bowl_water", Vector3(0.68, 0.013, -0.22), 0.07],
+		["toy_busybuddy", Vector3(0.15, 0.013, 0.45), 0.08]]
+	for it in items:
+		var n: Node3D = ProductDB.instance_path("pet_aksesuar", it[0], it[2])
+		if n:
+			n.position = it[1]
+			add_child(n)
+
+
+func _build_sign() -> void:
+	var lbl := Label3D.new()
+	lbl.text = "SAHİPLENDİRME KÖŞESİ"
+	lbl.font_size = 64
+	lbl.pixel_size = 0.0021
+	lbl.modulate = Color(0.98, 0.95, 0.88)
+	lbl.outline_size = 12
+	lbl.outline_modulate = Color(0.18, 0.1, 0.04)
+	lbl.position = Vector3(0, HEIGHT + 0.2, RADIUS * cos(PI / 8.0) + 0.045)
+	add_child(lbl)
+	var sub := Label3D.new()
+	sub.text = "Yuva arıyoruz"
+	sub.font_size = 44
+	sub.pixel_size = 0.0021
+	sub.modulate = Color(1.0, 0.82, 0.55)
+	sub.outline_size = 10
+	sub.outline_modulate = Color(0.18, 0.1, 0.04)
+	sub.position = lbl.position + Vector3(0, -0.09, 0)
+	add_child(sub)
+
+
+## Game.adoption ile parktaki hayvanları eşitle
+func sync() -> void:
+	var want := {}
+	for a in Game.adoption:
+		want[int(a.uid)] = a
+	for uid in _pets.keys():
+		var p: PenPet = _pets[uid]
+		if not want.has(uid) and not p.leaving:
+			p.queue_free()
+			_pets.erase(uid)
+	for uid in want:
+		if not _pets.has(uid):
+			var p := PenPet.new()
+			add_child(p)
+			p.setup(self, want[uid])
+			_pets[uid] = p
+		_pets[uid].data = want[uid]
+
+
+func _prompt() -> String:
+	if Game.adoption.is_empty():
+		return "Sahiplendirme köşesi: şu an yuva bekleyen yok"
+	var hungry: Array = Game.adoption.filter(func(a): return int(a.cared_day) != Game.day)
+	var names: String = ", ".join(PackedStringArray(Game.adoption.map(func(a): return "%s (%s, bakım %%%d)" % [a.name, a.age, int(a.care)])))
+	if hungry.is_empty():
+		return "%s · Bugün beslendiler" % names
+	return "%s · Besle ve sev (%d ₺)" % [names, hungry.size() * Game.ADOPT_CARE_COST]
+
+
+func _care_all(_p: Node) -> void:
+	var any := false
+	for a in Game.adoption.duplicate():
+		if int(a.cared_day) != Game.day:
+			any = Game.care_adoption(int(a.uid)) or any
+	if any:
+		Sfx.play("good")
+		for uid in _pets:
+			(_pets[uid] as PenPet).cheer()
+
+
+# ------------------------------------------------------------------ Sahiplenmeye gelen müşteri
+
+func _process(delta: float) -> void:
+	if shop == null or Game.phase != "open" or Game.adoption.is_empty():
+		return
+	if _adopter and is_instance_valid(_adopter):
+		return
+	_adopter_timer -= delta * clamp(Game.time_scale, 1.0, 3.0)
+	if _adopter_timer > 0.0:
+		return
+	# Bakım ortalaması yüksekse daha sık gelirler (kabaca 1,5 - 4 dakikada bir)
+	var care: float = 0.0
+	for a in Game.adoption:
+		care += float(a.care)
+	care /= Game.adoption.size()
+	_adopter_timer = _rng.randf_range(90.0, 240.0) * (1.4 - care / 100.0 * 0.7)
+	_spawn_adopter()
+
+
+func _spawn_adopter() -> void:
+	# En bakımlı hayvanı seçme şansı daha yüksek
+	var pick: Dictionary = Game.adoption[0]
+	var best: float = -1.0
+	for a in Game.adoption:
+		var score: float = float(a.care) + _rng.randf_range(0.0, 60.0)
+		if score > best:
+			best = score
+			pick = a
+	_adopter = Adopter.new()
+	get_parent().add_child(_adopter)
+	var from_right: bool = _rng.randf() < 0.5
+	var street_z: float = position.z + RADIUS + 0.55
+	_adopter.position = Vector3(position.x + (7.0 if from_right else -7.0), 0, street_z)
+	_adopter.setup(self, int(pick.uid), Vector3(position.x, 0, street_z), from_right, _rng)
+
+
+func pet_node(uid: int) -> PenPet:
+	return _pets.get(uid, null)
+
+
+## Sahiplenilen hayvan parktan çıkıp yeni sahibinin peşinden gider
+func release_pet(uid: int, owner_node: Node3D) -> void:
+	var p: PenPet = _pets.get(uid, null)
+	if p == null:
+		return
+	_pets.erase(uid)
+	p.leaving = true
+	var gp: Vector3 = p.global_position
+	remove_child(p)
+	owner_node.get_parent().add_child(p)
+	p.global_position = gp
+	p.follow(owner_node)
+
+
+# ================================================================== Parktaki hayvan
+class PenPet:
+	extends Node3D
+	var data: Dictionary
+	var pen: AdoptionPen
+	var leaving: bool = false
+	var _cfg: Dictionary
+	var _ap: AnimationPlayer
+	var _target: Vector3
+	var _timer: float = 0.0
+	var _state: String = "idle"
+	var _follow: Node3D
+	var _rng := RandomNumberGenerator.new()
+	var _speed: float = 0.35
+	var _tag: Label3D
+
+	func setup(p: AdoptionPen, d: Dictionary) -> void:
+		pen = p
+		data = d
+		_rng.seed = int(d.uid) * 3571 + Time.get_ticks_msec()
+		_cfg = AdoptionPen.PETS[d.kind]
+		var m: Node3D = (load(_cfg.model) as PackedScene).instantiate()
+		var holder := Node3D.new()
+		var fwd: Vector3 = _cfg.fwd
+		# Başı -Z'ye (bu düğümün ileri yönü) çevir
+		if fwd.is_equal_approx(Vector3(0, 0, 1)):
+			holder.rotation.y = PI
+		elif fwd.is_equal_approx(Vector3(1, 0, 0)):
+			holder.rotation.y = PI * 0.5
+		elif fwd.is_equal_approx(Vector3(-1, 0, 0)):
+			holder.rotation.y = -PI * 0.5
+		var box: AABB = MeshKit.model_aabb(m)
+		var along: float = abs(box.size.dot(fwd.abs()))
+		var k: float = float(_cfg.length) / max(along, 0.001)
+		m.scale = Vector3.ONE * k
+		m.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z) * k
+		holder.add_child(m)
+		add_child(holder)
+		for c in m.find_children("*", "MeshInstance3D", true, false):
+			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for a in m.find_children("*", "AnimationPlayer", true, false):
+			_ap = a
+			break
+		if _ap:
+			for n in [_cfg.walk, _cfg.idle] + Array(_cfg.extra):
+				if n != "" and _ap.has_animation(n):
+					_ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		_speed = 0.3 + float(_cfg.length) * 0.35
+		position = _random_spot()
+		rotation.y = _rng.randf() * TAU
+		_set_idle()
+		Shop.add_blob_shadow(self, Vector2(float(_cfg.length) * 0.45, float(_cfg.length)), 0.35)
+		_tag = Label3D.new()
+		_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_tag.font_size = 40
+		_tag.pixel_size = 0.0018
+		_tag.outline_size = 10
+		_tag.outline_modulate = Color(0.05, 0.05, 0.06)
+		_tag.position = Vector3(0, float(_cfg.length) * 0.75 + 0.12, 0)
+		add_child(_tag)
+		_update_tag()
+
+	func _update_tag() -> void:
+		if _tag:
+			_tag.text = "%s · %s" % [data.name, data.age]
+			_tag.modulate = Color(1, 1, 1) if float(data.care) >= 50.0 else Color(1.0, 0.75, 0.6)
+
+	func _random_spot() -> Vector3:
+		var a: float = _rng.randf() * TAU
+		var r: float = sqrt(_rng.randf()) * AdoptionPen.INNER
+		return Vector3(cos(a) * r, 0, sin(a) * r)
+
+	func _play(n: String, blend: float = 0.25) -> void:
+		if _ap == null:
+			return
+		if n == "":
+			# Bekleme animasyonu olmayan modelde (tek yürüyüş kaydı) yerinde dur
+			_ap.pause()
+			return
+		if _ap.has_animation(n):
+			if _ap.current_animation != n or not _ap.is_playing():
+				_ap.play(n, blend)
+
+	func _set_idle() -> void:
+		_state = "idle"
+		_timer = _rng.randf_range(2.0, 7.0)
+		var extra: Array = _cfg.extra
+		if not extra.is_empty() and _rng.randf() < 0.35:
+			_play(extra[_rng.randi_range(0, extra.size() - 1)])
+			_timer += 4.0
+		else:
+			_play(_cfg.idle)
+
+	func cheer() -> void:
+		_update_tag()
+		_state = "walk"
+		_target = Vector3(_rng.randf_range(-0.3, 0.3), 0, AdoptionPen.INNER * 0.8)  # öne, oyuncuya doğru koşar
+		_play(_cfg.walk)
+
+	func follow(n: Node3D) -> void:
+		_follow = n
+		_state = "follow"
+		if _tag:
+			_tag.queue_free()
+			_tag = null
+
+	func _process(delta: float) -> void:
+		var dt: float = delta * clamp(Game.time_scale, 1.0, 3.0)
+		if _state == "follow":
+			if not is_instance_valid(_follow):
+				queue_free()
+				return
+			var behind: Vector3 = _follow.global_position + _follow.global_transform.basis.z * 0.7
+			_move_to(behind, dt, 1.25, 0.25)
+			return
+		if _state == "idle":
+			_timer -= dt
+			if _timer <= 0.0:
+				_state = "walk"
+				_target = _random_spot()
+				_play(_cfg.walk)
+			return
+		if _move_to(_target, dt, _speed, 0.05):
+			_set_idle()
+
+	## Hedefe yürür; vardıysa true
+	func _move_to(target: Vector3, dt: float, spd: float, stop: float) -> bool:
+		var to: Vector3 = target - (global_position if _state == "follow" else position)
+		to.y = 0.0
+		var d: float = to.length()
+		if d < stop:
+			if _state == "follow":
+				_play(_cfg.idle)
+			return true
+		var step: Vector3 = to / d * min(d, spd * dt)
+		if _state == "follow":
+			global_position += step
+		else:
+			position += step
+		var want := Basis.looking_at(to / d, Vector3.UP)
+		transform.basis = transform.basis.orthonormalized().slerp(want, clamp(dt * 6.0, 0.0, 1.0))
+		_play(_cfg.walk)
+		if _ap:
+			_ap.speed_scale = clamp(spd / (0.3 + float(_cfg.length) * 0.35), 0.7, 2.2)
+		return false
+
+
+# ================================================================== Sahiplenmeye gelen müşteri
+class Adopter:
+	extends Node3D
+	var pen: AdoptionPen
+	var pet_uid: int
+	var _stand: Vector3
+	var _exit: Vector3
+	var _state: String = "come"   ## come | wait | leave
+	var _wait: float = 45.0
+	var _ap: AnimationPlayer
+	var _bubble: Label3D
+	var _rng: RandomNumberGenerator
+	var _happy: bool = false
+
+	func setup(p: AdoptionPen, uid: int, stand: Vector3, from_right: bool, rng: RandomNumberGenerator) -> void:
+		pen = p
+		pet_uid = uid
+		_rng = rng
+		_stand = stand
+		_exit = Vector3(stand.x + (-8.0 if from_right else 8.0), 0, stand.z)
+		var pool: Array = []
+		for i in range(1, 11):
+			pool.append(Customer.CHAR_DIR + "musteri_%s_%02d.glb" % ["kadin" if rng.randf() < 0.5 else "erkek", i])
+		pool = pool.filter(func(x): return ResourceLoader.exists(x))
+		if not pool.is_empty():
+			var m: Node3D = (load(pool[rng.randi_range(0, pool.size() - 1)]) as PackedScene).instantiate()
+			m.rotation.y = PI   # modeller +Z'ye bakar, bu düğüm -Z'ye yürür
+			add_child(m)
+			_ap = RocketboxAnim.setup(m, rng)
+		_bubble = Label3D.new()
+		_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_bubble.font_size = 36
+		_bubble.pixel_size = 0.0028
+		_bubble.outline_size = 10
+		_bubble.outline_modulate = Color(0.05, 0.08, 0.1)
+		_bubble.position = Vector3(0, 2.05, 0)
+		add_child(_bubble)
+		Interactable.create(self, Vector3(0.6, 1.8, 0.6), Vector3(0, 0.9, 0), _prompt, _interact)
+		_play("walk")
+
+	func _pet() -> Dictionary:
+		return Game.adoption_pet(pet_uid)
+
+	func _prompt() -> String:
+		var pet: Dictionary = _pet()
+		if _state != "wait" or pet.is_empty():
+			return ""
+		return "%s'i sahiplendir (+%d ₺)" % [pet.name, Game.adoption_fee(pet)]
+
+	func _interact(_p: Node) -> void:
+		var pet: Dictionary = _pet()
+		if _state != "wait" or pet.is_empty():
+			return
+		var name: String = str(pet.name)
+		Game.adopt(pet_uid)
+		Sfx.play("good")
+		_happy = true
+		_bubble.text = "Teşekkürler! %s artık ailemizden biri." % name
+		pen.release_pet(pet_uid, self)
+		_state = "leave"
+		_play("walk")
+
+	func _play(n: String) -> void:
+		if _ap and _ap.has_animation(n) and _ap.current_animation != n:
+			_ap.play(n, 0.3)
+
+	func _process(delta: float) -> void:
+		var dt: float = delta * clamp(Game.time_scale, 1.0, 3.0)
+		match _state:
+			"come":
+				if _walk_to(_stand, dt):
+					_state = "wait"
+					_play("bak_alt")
+					look_at(Vector3(pen.position.x, global_position.y, pen.position.z), Vector3.UP)
+					var pet: Dictionary = _pet()
+					if pet.is_empty():
+						_state = "leave"
+					else:
+						_bubble.text = "Ne tatlı! %s'i sahiplenebilir miyim?" % pet.name
+						Game.notify.emit("Sahiplendirme köşesinde bir müşteri %s ile ilgileniyor. Yanına git!" % pet.name, "info")
+			"wait":
+				_wait -= dt
+				if _pet().is_empty() or _wait <= 0.0:
+					_bubble.text = "Belki başka zaman..."
+					_state = "leave"
+					_play("walk")
+			"leave":
+				if _walk_to(_exit, dt):
+					queue_free()
+
+	func _walk_to(target: Vector3, dt: float) -> bool:
+		var to: Vector3 = target - global_position
+		to.y = 0.0
+		var d: float = to.length()
+		if d < 0.06:
+			return true
+		global_position += to / d * min(d, RocketboxAnim.WALK_SPEED * dt)
+		var want := Basis.looking_at(to / d, Vector3.UP)
+		transform.basis = transform.basis.orthonormalized().slerp(want, clamp(dt * 6.0, 0.0, 1.0))
+		_play("walk")
+		if _ap:
+			_ap.speed_scale = clamp(Game.time_scale, 1.0, 3.0)
+		return false

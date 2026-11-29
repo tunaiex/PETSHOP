@@ -219,6 +219,27 @@ const SPECIES := {
 		"aggression": 0.0, "long_fins": false, "small": true, "schooling": 0.6, "speed": 0.45,
 		"desc": "Cıvıl cıvıl. Civciv kafesinde toplu yaşar, ucuzdur ama çok satar.",
 	},
+	"yengec": {
+		"name": "Kemancı Yengeç", "latin": "Uca mjoebergi",
+		"buy": 45, "value": 120, "length": 0.07,
+		"temp_min": 22.0, "temp_max": 28.0, "dirt_rate": 0.6, "hardiness": 0.85,
+		"aggression": 0.3, "long_fins": false, "small": true, "schooling": 0.0, "speed": 0.4,
+		"desc": "Tek büyük kıskacını sallayarak dans eder. Akvaryumun dibinde yürür, yemin artığını temizler.",
+	},
+	"aksolotl": {
+		"name": "Aksolotl", "latin": "Ambystoma mexicanum",
+		"buy": 180, "value": 450, "length": 0.2,
+		"temp_min": 14.0, "temp_max": 20.0, "dirt_rate": 1.6, "hardiness": 0.5,
+		"aggression": 0.4, "long_fins": false, "small": false, "schooling": 0.0, "speed": 0.2,
+		"desc": "Gülümseyen su ejderhası! Soğuk su ister, ısıtıcı kapalı olmalı. Ağzına sığan küçük balıkları yer.",
+	},
+	"mamba": {
+		"name": "Kara Mamba", "latin": "Dendroaspis polylepis", "habitat": "kuru",
+		"buy": 900, "value": 2200, "length": 0.9,
+		"temp_min": 24.0, "temp_max": 32.0, "dirt_rate": 0.4, "hardiness": 0.8,
+		"aggression": 0.95, "long_fins": false, "small": false, "schooling": 0.0, "speed": 0.5,
+		"desc": "Çok zehirli ve çok hızlı. Kuru teraryumda tek başına yaşar; sadece deneyimli koleksiyoncular alır.",
+	},
 	"kedi": {
 		"name": "Kedi Balığı", "latin": "Ictalurus punctatus",
 		"buy": 60, "value": 150, "length": 0.18,
@@ -275,6 +296,10 @@ const LAND_MODELS := {
 	"hamster": ["res://assets/models/animals/hamster.glb", Vector3(-1, 0, 0), "HamsterALL_Walk", "HamsterALL_Idle"],
 	"civciv": ["res://assets/models/animals/civciv.glb", Vector3(0, 0, 1), "Take 001", "Take 001"],
 	"orumcek": ["res://assets/models/animals/orumcek.glb", Vector3(0, 0, 1), "Spider_Armature|walk_ani_vor", "Spider_Armature|warte_pose"],
+	# Suda dipte yürüyenler (habitat "su") de burada: yüzmek yerine zeminde yürürler
+	"yengec": ["res://assets/models/animals/yengec.glb", Vector3(0, 0, 1), "Dance", "Dance"],
+	"aksolotl": ["res://assets/models/animals/aksolotl.glb", Vector3(0, 0, 1), "Axolotl_Walk", "Axolotl_Idle_Breathe"],
+	"mamba": ["res://assets/models/animals/mamba.glb", Vector3(0, 0, -1), "04_Move_Slow", "06_Coiled_Rest"],
 }
 
 
@@ -312,7 +337,7 @@ static func food_type(id: String) -> String:
 			return "kafes"
 		"kus":
 			return "kus"
-	return "soguk" if id in ["japon", "koi", "alabalik"] else "tropikal"
+	return "soguk" if id in ["japon", "koi", "alabalik", "aksolotl"] else "tropikal"
 
 
 static func is_turtle(id: String) -> bool:

@@ -13,6 +13,7 @@ signal boxes_changed()
 signal carry_changed()
 signal settings_changed()
 signal power_changed(on: bool)
+signal adoption_changed()
 
 const SAVE_PATH := "user://kayit.json"
 const OPEN_MINUTE := 9 * 60
@@ -95,6 +96,102 @@ func _ready() -> void:
 		new_game()
 
 
+# ---------------------------------------------------------------- Sahiplendirme köşesi
+## Dükkânın önündeki oyun parkında yuva bekleyen hayvanlar.
+## Her biri: {"uid", "kind" (kopek|yavru|kedi), "name", "age", "care" (0-100), "cared_day"}
+var adoption: Array = []
+var _auid: int = 1
+const ADOPT_MAX := 3
+const ADOPT_KINDS := {
+	"kopek": {"title": "Köpek", "fee": 600, "names": ["Karabaş", "Zeytin", "Paşa", "Duman", "Fındık", "Boncuk"], "ages": ["1 yaşında", "2 yaşında", "3 yaşında"]},
+	"yavru": {"title": "Köpek yavrusu", "fee": 900, "names": ["Bal", "Pofuduk", "Tarçın", "Kurabiye", "Cookie"], "ages": ["2 aylık", "3 aylık", "4 aylık"]},
+	"kedi": {"title": "Kedi", "fee": 750, "names": ["Pamuk", "Sütlaç", "Mırmır", "Lokum", "Pembe"], "ages": ["6 aylık", "1 yaşında", "2 yaşında"]},
+}
+const ADOPT_CARE_COST := 15   ## Günlük mama ve bakım
+
+
+func new_adoption_pet(kind: String = "") -> Dictionary:
+	var kinds: Array = ADOPT_KINDS.keys()
+	if kind == "":
+		kind = kinds[randi() % kinds.size()]
+	var info: Dictionary = ADOPT_KINDS[kind]
+	var used: Array = adoption.map(func(a): return a.name)
+	var names: Array = (info.names as Array).filter(func(n): return not used.has(n))
+	if names.is_empty():
+		names = info.names
+	var pet := {"uid": _auid, "kind": kind, "name": names[randi() % names.size()],
+		"age": info.ages[randi() % info.ages.size()], "care": 60.0, "cared_day": 0}
+	_auid += 1
+	return pet
+
+
+## Park eksikse yeni hayvan gelir (yeni oyunda 3'ü birden, sonra günde en fazla 1).
+func refill_adoption(all: bool = false) -> void:
+	var start: Array = ["yavru", "kopek", "kedi"]
+	while adoption.size() < ADOPT_MAX:
+		var k: String = start[adoption.size()] if all else ""
+		adoption.append(new_adoption_pet(k))
+		if not all:
+			notify.emit("Barınaktan yeni bir dost geldi: %s. Sahiplendirme köşesinde yuva bekliyor." % adoption[-1].name, "good")
+			break
+	adoption_changed.emit()
+
+
+func adoption_pet(uid: int) -> Dictionary:
+	for a in adoption:
+		if int(a.uid) == uid:
+			return a
+	return {}
+
+
+## Sahiplendirme ücreti: bakımlı hayvan daha değerli.
+func adoption_fee(pet: Dictionary) -> int:
+	var base: int = int(ADOPT_KINDS[pet.kind].fee)
+	return int(round(base * (0.6 + float(pet.care) / 100.0 * 0.6) / 10.0)) * 10
+
+
+## Besle, sev, tımarla: günde bir kez, küçük bir mama masrafı.
+func care_adoption(uid: int) -> bool:
+	var pet: Dictionary = adoption_pet(uid)
+	if pet.is_empty():
+		return false
+	if int(pet.cared_day) == day:
+		notify.emit("%s bugün zaten beslendi ve sevildi. Yarın yine gel." % pet.name, "info")
+		return false
+	if not spend(ADOPT_CARE_COST):
+		return false
+	pet.care = min(100.0, float(pet.care) + 35.0)
+	pet.cared_day = day
+	adoption_changed.emit()
+	notify.emit("%s karnını doyurdu, kuyruğunu sallıyor! (bakım %%%d)" % [pet.name, int(pet.care)], "good")
+	return true
+
+
+## Müşteri hayvanı sahiplenir: ücret kasaya, itibar artar.
+func adopt(uid: int) -> int:
+	var pet: Dictionary = adoption_pet(uid)
+	if pet.is_empty():
+		return 0
+	var fee: int = adoption_fee(pet)
+	adoption.erase(pet)
+	add_money(fee)
+	stats.sales += 1
+	stats.revenue += fee
+	stats.happy += 1
+	change_reputation(2.0)
+	adoption_changed.emit()
+	notify.emit("%s yeni yuvasına gitti! +%d ₺, itibar arttı." % [pet.name, fee], "good")
+	return fee
+
+
+func _adoption_new_day() -> void:
+	for a in adoption:
+		if int(a.cared_day) < day - 1:
+			a.care = max(0.0, float(a.care) - 20.0)
+	if adoption.size() < ADOPT_MAX:
+		refill_adoption()
+
+
 func new_game() -> void:
 	money = START_MONEY
 	day = 1
@@ -120,6 +217,9 @@ func new_game() -> void:
 	followers = 0
 	loan = {}
 	branches = 0
+	adoption = []
+	_auid = 1
+	refill_adoption(true)
 	_reset_stats()
 	roll_day()
 
@@ -789,6 +889,7 @@ func run_contest() -> Dictionary:
 
 func next_day() -> void:
 	day += 1
+	_adoption_new_day()
 	minute = PREP_MINUTE
 	_reset_stats()
 	roll_day()
@@ -808,6 +909,7 @@ func to_dict() -> Dictionary:
 		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid,
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
+		"adoption": adoption, "auid": _auid,
 	}
 
 
@@ -884,6 +986,14 @@ func from_dict(d: Dictionary) -> bool:
 	followers = int(d.get("followers", 0))
 	loan = d.get("loan", {})
 	branches = int(d.get("branches", 0))
+	adoption = []
+	for a in d.get("adoption", []):
+		if ADOPT_KINDS.has(str(a.get("kind", ""))):
+			adoption.append({"uid": int(a.uid), "kind": str(a.kind), "name": str(a.name), "age": str(a.get("age", "")),
+				"care": float(a.get("care", 60.0)), "cared_day": int(a.get("cared_day", 0))})
+	_auid = int(d.get("auid", adoption.size() + 1))
+	if not d.has("adoption"):
+		refill_adoption(true)
 	roll_day()
 	minute = PREP_MINUTE
 	phase = "prep"

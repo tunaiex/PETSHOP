@@ -53,7 +53,7 @@ func _build_visual() -> void:
 	if FishDB.is_turtle(species):
 		_build_turtle()
 		return
-	if FishDB.is_land(species) and FishDB.LAND_MODELS.has(species):
+	if FishDB.LAND_MODELS.has(species):
 		_build_walker()
 		return
 	var model: Dictionary = _model_template(species)
@@ -185,6 +185,7 @@ func _build_walker() -> void:
 		holder.rotation.y = -PI * 0.5
 	elif fwd.is_equal_approx(Vector3(1, 0, 0)):
 		holder.rotation.y = PI * 0.5
+	# Vector3(0, 0, -1): zaten -Z'ye bakıyor, döndürme yok
 	var center := Vector3(box.get_center().x, box.position.y, box.get_center().z)
 	# Deri giydirilmiş modellerde mesh kutusu bacakları kapsamayabilir (örümcek):
 	# zemine oturtmak için kemiklerin en alt noktasını da hesaba kat.

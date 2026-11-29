@@ -58,3 +58,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Sahiplendirme köşesi ve yeni hayvanlar (CC-BY 4.0: yapanın adı oyunda belirtilmeli)
+
+| Dosya | Kaynak | Lisans |
+|---|---|---|
+| `models/animals/kedi_sfenks.glb` | "Sphynx Cat (Rigged, Animated 10 anims)" – Animal Animator (sketchfab.com/animalanimator) – hafifletildi | CC-BY 4.0 |
+| `models/animals/kopek_melez.glb` | "Dog animated" – MAXDESIGN-3D (sketchfab.com/MAXDESIGN) – dokular küçültüldü | CC-BY 4.0 |
+| `models/animals/yengec.glb` | "Dancing Crab – Uca mjoebergi" – Bohdan Lvov (sketchfab.com/ostapblendercg) – zemin plakası çıkarıldı | CC-BY 4.0 |
+| `models/animals/aksolotl.glb` | "Pink Axolotl (Ambystoma mexicanum)" – Sketchfab, proje sahibinin yüklediği dosya – solungaç telleri azaltıldı | **Lisansı doğrulanmalı** |
+| `models/animals/mamba.glb` | "Black Mamba – Rigged Snake (6 anims)" – Sketchfab, proje sahibinin yüklediği dosya – hafifletildi | **Lisansı doğrulanmalı** |
+| `models/props/oyun_parki.glb`, `pet_minder.glb` | Bu proje için Blender'da yapıldı (`tools/blender/oyun_parki.py`) | Proje sahibine ait |

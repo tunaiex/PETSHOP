@@ -75,6 +75,12 @@ func build() -> void:
 	dog.rotation.y = PI * 0.5
 	add_child(dog)
 	dog.setup(self)
+	# Dükkânın önündeki sahiplendirme köşesi (yeri: magaza.tscn > SahiplendirmeKosesi)
+	adoption_pen = AdoptionPen.new()
+	adoption_pen.position = ADOPTION_POS
+	_geo.add_child(adoption_pen)
+	adoption_pen.setup(self)
+	request_bake()
 
 
 # ------------------------------------------------------------------ Ortam
@@ -214,6 +220,8 @@ static var DOOR := Vector3(1.2, 0, 4.8)
 static var DELIVERY := Vector3(-1.45, 0, 5.4)
 static var PLAYER_START := Vector3(1.2, 0.05, 8.0)
 static var DOG_START := Vector3(3.0, 0, 3.6)
+static var ADOPTION_POS := Vector3(4.4, 0, 6.5)
+var adoption_pen: AdoptionPen
 
 ## Mağaza paketindeki parçalara dosya adına göre verilen çarpışma
 const NO_COLLIDE := ["floor_", "ceiling", "roof_", "parapet", "sidewalk", "decal", "light", "speaker", "smoke", "exit_sign", "wall_clock", "poster", "bunting", "balloon", "convex_mirror", "security_camera", "wall_ac", "neon", "open_sign", "parking_space", "parking_curb", "speed_bump", "awning", "rooftop", "roof_hatch", "doormat", "a_frame", "shipping_box", "hand_truck", "pallet"]
@@ -237,7 +245,7 @@ func _store_shell() -> void:
 	var alan = _magaza.get_node_or_null("SatisAlani")
 	if alan and alan.has_method("alan"):
 		ROOM = alan.alan()
-	for pair in [["Kapi", "DOOR"], ["KoliAlani", "DELIVERY"], ["OyuncuBaslangic", "PLAYER_START"], ["KopekBaslangic", "DOG_START"]]:
+	for pair in [["Kapi", "DOOR"], ["KoliAlani", "DELIVERY"], ["OyuncuBaslangic", "PLAYER_START"], ["KopekBaslangic", "DOG_START"], ["SahiplendirmeKosesi", "ADOPTION_POS"]]:
 		var m: Node3D = _magaza.get_node_or_null(pair[0])
 		if m:
 			set(pair[1], m.global_position)

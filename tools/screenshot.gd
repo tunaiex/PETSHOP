@@ -12,6 +12,9 @@ var _shots := [
 	["sol_duvar", Vector3(-3.5, 0.05, 1.0), 75.0, -6.0, true],
 	["arka_duvar", Vector3(-1.0, 0.05, 2.6), 0.0, -4.0, true],
 	["kasa", Vector3(3.6, 0.05, 3.6), -90.0, -14.0, true],
+	["sahiplendirme", Vector3(1.4, 0.05, 9.8), -42.0, -16.0, true, "sahiplen"],
+	["raf_alt", Vector3(4.3, 0.05, -0.6), 0.0, -32.0, true],
+	["raf_ust", Vector3(4.3, 0.05, -0.4), 0.0, 4.0, true],
 ]
 var _idx := 0
 var _out := "user://shots"
@@ -49,6 +52,10 @@ func _process(_d: float) -> bool:
 		_main.hud.close_panel()
 		var action: String = s[5] if s.size() > 5 else ""
 		match action:
+			"sahiplen":
+				var pen: AdoptionPen = _main.shop.adoption_pen
+				pen._spawn_adopter()
+				pen._adopter.global_position = pen._adopter._stand + Vector3(0.4, 0, 0)
 			"kepce":
 				_main.hud._open_catch(null, 100, "", 0, {"neon": 2})
 			"telefon":
@@ -97,7 +104,7 @@ func _build() -> void:
 	for sp in {"neon": 6, "lepistes": 4, "melek": 2}:
 		for i in {"neon": 6, "lepistes": 4, "melek": 2}[sp]:
 			t.fish.append(TankSim.new_fish(sp, 0.85))
-	var rack_fish := [{"japon": 3}, {"palyaco": 2}, {"orumcek": 2}]
+	var rack_fish := [{"japon": 2, "aksolotl": 1, "yengec": 2}, {"palyaco": 2}, {"mamba": 1}]
 	for lv in 3:
 		g.buy_rack_tank(int(rk.uid), lv)
 		var rt: Dictionary = g.tanks[int(rk.tanks[lv])]

@@ -40,6 +40,7 @@ func _process(_delta: float) -> bool:
 				return false
 			print("== Kayıt testi ==")
 			_test_save(game)
+			_test_adoption(game)
 			print("== Dükkân sistemleri ==")
 			_test_shop_systems(game)
 			print("== Balık sistemleri ==")
@@ -278,6 +279,26 @@ func _test_meshes() -> void:
 	for prop in ["props/akvaryum_dolabi", "props/kasa_tezgahi", "props/duvar_rafi", "props/agave", "decor/resif_kayasi", "decor/amfora"]:
 		check(ResourceLoader.exists("res://assets/models/%s.glb" % prop), "%s modeli var" % prop)
 	check(MeshKit.grass_clump(1, 6, 0.3).get_surface_count() == 1, "Bitki modeli üretildi")
+
+
+func _test_adoption(game: Node) -> void:
+	game.new_game()
+	check(game.adoption.size() == 3, "Yeni oyunda sahiplendirme parkında 3 hayvan var")
+	var pet: Dictionary = game.adoption[0]
+	var m0: int = game.money
+	check(game.care_adoption(int(pet.uid)) and game.money == m0 - game.ADOPT_CARE_COST, "Besleme mama parası düşer")
+	check(not game.care_adoption(int(pet.uid)), "Aynı gün ikinci kez beslenmez")
+	var fee: int = game.adoption_fee(pet)
+	var m1: int = game.money
+	check(game.adopt(int(pet.uid)) == fee and game.money == m1 + fee and game.adoption.size() == 2, "Sahiplendirme ücreti kasaya girer")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.adoption.size() == 2, "Sahiplendirme kayda girer")
+	game._adoption_new_day()
+	check(game.adoption.size() == 3, "Ertesi gün parka yeni hayvan gelir")
+	for sp in ["yengec", "aksolotl", "mamba"]:
+		check(FishDB.LAND_MODELS.has(sp) and ResourceLoader.exists(FishDB.LAND_MODELS[sp][0]), "%s modeli var" % sp)
+	check(FishDB.habitat("mamba") == "kuru" and FishDB.habitat("aksolotl") == "su", "Mamba kuru, aksolotl sulu teraryumda")
 
 
 func _test_save(game: Node) -> void:
