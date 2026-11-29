@@ -67,7 +67,8 @@ func build() -> void:
 	# Kapanışta hayvanlar huzursuzlanır: uzaktan havlama
 	Game.phase_changed.connect(func(p):
 		if p == "closing":
-			Sfx.play3d("gece_havlama", ADOPTION_POS + Vector3(0, 0.5, 0), -10.0))
+			Sfx.play3d("gece_havlama", ADOPTION_POS + Vector3(0, 0.5, 0), -10.0)
+			get_tree().create_timer(9.0).timeout.connect(func(): Sfx.play3d("kopek_uluma", ADOPTION_POS + Vector3(0, 0.5, 0), -14.0)))
 	_boxes_root = Node3D.new()
 	add_child(_boxes_root)
 	sync_boxes()

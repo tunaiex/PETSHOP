@@ -23,7 +23,9 @@ const DIR := "res://assets/sesler/"
 ## Kayıt dosyaları (assets/sesler/<ad>.ogg)
 const FILES := ["akvaryum_fokurtu", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
 	"kus_civilti", "civciv", "hamster_carki", "kedi_mirlama", "kopek_nefes", "ayak_sesi", "gece_havlama", "kapi_zili",
-	"kedi_miyav", "koli", "kopek_havlama", "kopek_sizlanma", "otomatik_kapi", "poset", "su_sicrama", "yazar_kasa"]
+	"kedi_miyav", "koli", "kopek_havlama", "kopek_sizlanma", "otomatik_kapi", "poset", "su_sicrama", "yazar_kasa",
+	"kedi_tislama", "kopek_buyuk_havlama", "kopek_esneme", "kopek_hapsirma", "kopek_hirlama", "kopek_kasinma",
+	"kopek_kucuk_havlama", "kopek_mama", "kopek_oyuncak", "kopek_su", "kopek_uluma", "yavru_havlama"]
 const LOOPS := ["akvaryum_fokurtu", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
 	"kus_civilti", "civciv", "hamster_carki", "kedi_mirlama", "kopek_nefes"]
 ## Eski sentez adı -> gerçek kayıt

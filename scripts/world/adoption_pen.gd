@@ -295,17 +295,31 @@ class PenPet:
 
 	var _sound_timer: float = 0.0
 
+	## Türüne göre rastgele bir ses (havlama, kaşınma, hapşırma, esneme, oyuncak...)
+	const SOUNDS := {
+		"kopek": [["kopek_havlama", -12.0], ["kopek_kasinma", -14.0], ["kopek_hapsirma", -14.0], ["kopek_esneme", -14.0],
+			["kopek_oyuncak", -16.0], ["kopek_nefes", -16.0], ["kopek_hirlama", -18.0]],
+		"yavru": [["yavru_havlama", -12.0], ["kopek_sizlanma", -14.0], ["kopek_oyuncak", -16.0], ["kopek_esneme", -14.0], ["kopek_hapsirma", -14.0]],
+		"kedi": [["kedi_miyav", -10.0], ["kedi_miyav", -10.0], ["kedi_mirlama", -14.0], ["kedi_tislama", -16.0]],
+	}
+
 	func _random_sound() -> void:
-		var kind: String = str(data.kind)
-		if kind == "kedi":
-			Sfx.play3d("kedi_miyav", global_position + Vector3(0, 0.3, 0), -10.0, _rng.randf_range(0.95, 1.1))
-		elif kind == "yavru":
-			Sfx.play3d("kopek_sizlanma", global_position + Vector3(0, 0.3, 0), -14.0, 1.15)
-		else:
-			Sfx.play3d("kopek_havlama", global_position + Vector3(0, 0.4, 0), -12.0)
+		var list: Array = SOUNDS.get(str(data.kind), [])
+		if list.is_empty():
+			return
+		var s: Array = list[_rng.randi_range(0, list.size() - 1)]
+		Sfx.play3d(s[0], global_position + Vector3(0, 0.3, 0), s[1], _rng.randf_range(0.95, 1.08))
 
 	func cheer() -> void:
-		Sfx.play3d("kedi_mirlama" if str(data.kind) == "kedi" else "kopek_nefes", global_position + Vector3(0, 0.3, 0), -8.0)
+		# Mama kabına koşar: önce yer, sonra su içer
+		var kedi: bool = str(data.kind) == "kedi"
+		Sfx.play3d("kedi_mirlama" if kedi else "kopek_mama", global_position + Vector3(0, 0.3, 0), -8.0)
+		if not kedi:
+			var wr: WeakRef = weakref(self)
+			get_tree().create_timer(7.5).timeout.connect(func():
+				var me := wr.get_ref() as Node3D
+				if me:
+					Sfx.play3d("kopek_su", me.global_position + Vector3(0, 0.3, 0), -10.0))
 		_update_tag()
 		_state = "walk"
 		_target = Vector3(_rng.randf_range(-0.3, 0.3), 0, AdoptionPen.INNER * 0.8)  # öne, oyuncuya doğru koşar
@@ -377,6 +391,21 @@ class Adopter:
 	var _bubble: Label3D
 	var _rng: RandomNumberGenerator
 	var _happy: bool = false
+	var _voice: String = ""
+	var _ask_timer: float = 0.0
+
+	## 27 Bu köpek kaç aylık? 28 Aşıları yapıldı mı? 29 Çok uysal görünüyor. 30 Bunu sevebilir miyim?
+	## 31 Büyüyünce ne kadar olur? 32 Kediler tuvalet eğitimli mi? 33 Hangi mamayı öneriyorsunuz? 34 Tamam, onu alıyorum!
+	func _say_line(n: int) -> float:
+		if _voice == "":
+			return 0.0
+		return Sfx.voice(_voice, n, global_position + Vector3(0, 1.6, 0))
+
+	func _ask() -> void:
+		var pet: Dictionary = _pet()
+		var kedi: bool = not pet.is_empty() and str(pet.kind) == "kedi"
+		var opts: Array = [29, 30, 33, 28, 32] if kedi else [27, 28, 29, 30, 31, 33]
+		_say_line(opts[_rng.randi_range(0, opts.size() - 1)])
 
 	func setup(p: AdoptionPen, uid: int, stand: Vector3, from_right: bool, rng: RandomNumberGenerator) -> void:
 		pen = p
@@ -389,7 +418,10 @@ class Adopter:
 			pool.append(Customer.CHAR_DIR + "musteri_%s_%02d.glb" % ["kadin" if rng.randf() < 0.5 else "erkek", i])
 		pool = pool.filter(func(x): return ResourceLoader.exists(x))
 		if not pool.is_empty():
-			var m: Node3D = (load(pool[rng.randi_range(0, pool.size() - 1)]) as PackedScene).instantiate()
+			var path: String = pool[rng.randi_range(0, pool.size() - 1)]
+			var female: bool = path.get_file().contains("kadin")
+			_voice = (["kadin_genc", "kadin_orta"] if female else ["erkek_genc", "erkek_orta"])[rng.randi_range(0, 1)]
+			var m: Node3D = (load(path) as PackedScene).instantiate()
 			m.rotation.y = PI   # modeller +Z'ye bakar, bu düğüm -Z'ye yürür
 			add_child(m)
 			_ap = RocketboxAnim.setup(m, rng)
@@ -421,6 +453,7 @@ class Adopter:
 		var name: String = str(pet.name)
 		Game.adopt(pet_uid)
 		Sfx.play("good")
+		_say_line(34)
 		_happy = true
 		_bubble.text = "Teşekkürler! %s artık ailemizden biri." % name
 		pen.release_pet(pet_uid, self)
@@ -446,6 +479,10 @@ class Adopter:
 						_bubble.text = "Ne tatlı! %s'i sahiplenebilir miyim?" % pet.name
 						Game.notify.emit("Sahiplendirme köşesinde bir müşteri %s ile ilgileniyor. Yanına git!" % pet.name, "info")
 			"wait":
+				_ask_timer -= delta
+				if _ask_timer <= 0.0:
+					_ask_timer = _rng.randf_range(7.0, 12.0)
+					_ask()
 				_wait -= dt
 				if _pet().is_empty() or _wait <= 0.0:
 					_bubble.text = "Belki başka zaman..."

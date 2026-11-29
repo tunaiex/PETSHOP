@@ -68,6 +68,8 @@ func _on_anim_done(n: StringName) -> void:
 			_play("Sit_Idle", 0.0)
 		"Lie_Down":
 			_play("Lie_Idle", 0.0)
+			if _rng.randf() < 0.5:
+				Sfx.play3d("kopek_esneme", global_position + Vector3(0, 0.3, 0), -12.0)
 		"Shake", "Play_Bow":
 			_state = "idle"
 			_timer = _rng.randf_range(1.0, 3.0)
@@ -125,6 +127,11 @@ func _next() -> void:
 		_state = "sit"
 		_timer = _rng.randf_range(6.0, 12.0)
 		_play("Sit")
+		var r: float = _rng.randf()
+		if r < 0.25:
+			Sfx.play3d("kopek_kasinma", global_position + Vector3(0, 0.3, 0), -14.0)
+		elif r < 0.35:
+			Sfx.play3d("kopek_hapsirma", global_position + Vector3(0, 0.3, 0), -14.0)
 	elif roll < 0.9:
 		_state = "lie"
 		_timer = _rng.randf_range(10.0, 20.0)

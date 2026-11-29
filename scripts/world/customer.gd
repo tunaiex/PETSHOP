@@ -523,6 +523,29 @@ func _speak_for(text: String) -> void:
 			return
 
 
+## Kasada beklerken arada bir seslenir; sabrı azaldıkça sesi değişir.
+## 21 Bakar mısınız? 22 Pardon, kasada kimse yok mu? 23 Hesabı alabilir miyiz? 24 Biraz acele edebilir misiniz?
+## 25 Kartla ödeyebilir miyim? 26 Poşet alabilir miyim?
+var _call_timer: float = -1.0
+
+
+func _register_call(delta: float, frac: float) -> void:
+	if _call_timer < 0.0:
+		_call_timer = _rng.randf_range(2.0, 4.0)
+	_call_timer -= delta
+	if _call_timer > 0.0:
+		return
+	_call_timer = _rng.randf_range(8.0, 15.0)
+	var opts: Array
+	if frac < 0.3:
+		opts = [24, 22]
+	elif frac < 0.6:
+		opts = [21, 22, 21]
+	else:
+		opts = [23, 21, 25, 26]
+	voice_line(opts[_rng.randi_range(0, opts.size() - 1)])
+
+
 ## Kayıtlı cümleyi sesli söyler; süresini döndürür (konuşuyorsa 0)
 func voice_line(n: int) -> float:
 	if voice_key == "" and appearance_path != "":
@@ -627,6 +650,7 @@ func _process(delta: float) -> void:
 				if haggle == null:
 					wait_time -= delta * Game.time_scale
 					var frac: float = wait_time / wait_max
+					_register_call(delta, frac)
 					if frac < 0.3:
 						_bubble.text = "Hadi ama!"
 					elif frac < 0.6:

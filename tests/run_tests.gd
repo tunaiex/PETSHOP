@@ -303,10 +303,11 @@ func _test_adoption(game: Node) -> void:
 	check(sfx._streams.has("kapi_zili") and sfx._streams.has("akvaryum_fokurtu") and sfx._streams.has("kopek_havlama"), "Ses kayıtları yüklendi")
 	var n_voice := 0
 	for v in ["kadin_genc", "kadin_orta", "erkek_genc", "erkek_orta", "erkek_yasli"]:
-		for i in range(1, 21):
+		for i in range(1, 35):
 			if ResourceLoader.exists("res://assets/sesler/konusma/%s_%02d.ogg" % [v, i]):
 				n_voice += 1
-	check(n_voice == 100, "100 Türkçe müşteri cümlesi var (%d)" % n_voice)
+	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
+	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
 
 
 func _test_save(game: Node) -> void:
