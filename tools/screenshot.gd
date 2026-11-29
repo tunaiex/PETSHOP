@@ -38,6 +38,9 @@ var _shots := [
 	["baslangic", Vector3(5.2, 0.05, 4.2), 52.0, -9.0, false, "starter"],
 	["baslangic2", Vector3(2.0, 0.05, 3.0), 120.0, -6.0, false, "starter"],
 	["mama_rafi", Vector3(2.55, 0.05, -1.6), 0.0, -8.0, false, "starter"],
+	["cephe", Vector3(1.2, 0.05, 12.0), 0.0, 8.0, false, "starter"],
+	["cephe_gece", Vector3(1.2, 0.05, 12.0), 0.0, 8.0, false, "gece"],
+	["on_alan", Vector3(-1.0, 0.05, 8.6), 20.0, -18.0, false, "starter"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0

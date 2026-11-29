@@ -101,6 +101,11 @@ func build() -> void:
 	xmas.name = "Yilbasi"
 	_geo.add_child(xmas)
 	xmas.build()
+	# Cephe: tenteler, akşam ışıkları, kampanya panosu, sokak dostları istasyonu
+	var fc := Facade.new()
+	fc.name = "Cephe"
+	_geo.add_child(fc)
+	fc.build(self)
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)
