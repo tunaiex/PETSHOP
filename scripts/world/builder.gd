@@ -78,6 +78,7 @@ func _begin() -> void:
 	var arrow := MeshKit.box(_ghost, Vector3(0.12, 0.02, 0.35), Vector3(0, 0.02, info.size.y * 0.5 + 0.22), _foot_mat)
 	arrow.name = "Arrow"
 	var lbl := Label3D.new()
+	lbl.visible = false
 	lbl.text = "%s\nön yüz ↓" % info.name
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.font_size = 32

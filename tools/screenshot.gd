@@ -13,8 +13,10 @@ var _shots := [
 	["arka_duvar", Vector3(-1.0, 0.05, 2.6), 0.0, -4.0, true],
 	["kasa", Vector3(3.6, 0.05, 3.6), -90.0, -14.0, true],
 	["sahiplendirme", Vector3(1.4, 0.05, 9.8), -42.0, -16.0, true, "sahiplen"],
+	["tabela", Vector3(4.4, 0.05, 9.4), 0.0, -12.0, true],
 	["raf_alt", Vector3(4.3, 0.05, -0.6), 0.0, -32.0, true],
 	["raf_ust", Vector3(4.3, 0.05, -0.4), 0.0, 4.0, true],
+	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
 var _out := "user://shots"
@@ -53,7 +55,7 @@ func _process(_d: float) -> bool:
 		var action: String = s[5] if s.size() > 5 else ""
 		match action:
 			"sahiplen":
-				var pen: AdoptionPen = _main.shop.adoption_pen
+				var pen = _main.shop.adoption_pen
 				pen._spawn_adopter()
 				pen._adopter.global_position = pen._adopter._stand + Vector3(0.4, 0, 0)
 			"kepce":

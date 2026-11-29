@@ -145,6 +145,7 @@ func setup(m: Node, s: Shop, seed_value: int) -> void:
 	_build_body()
 	carry.bind_model(_model)
 	_bubble = Label3D.new()
+	_bubble.visible = false   # havada yazı yok (kullanıcı isteği)
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_bubble.font_size = 36
 	_bubble.pixel_size = 0.0028

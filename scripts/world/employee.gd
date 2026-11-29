@@ -39,6 +39,7 @@ func setup(r: String, m: Node, s: Shop) -> void:
 			_idle = "idle"
 	Shop.add_blob_shadow(self, Vector2(0.8, 0.8), 0.4)
 	_label = Label3D.new()
+	_label.visible = false
 	_label.text = "Kasiyer" if role == "kasiyer" else "Bakımcı"
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 30

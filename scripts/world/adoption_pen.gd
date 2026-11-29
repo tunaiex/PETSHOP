@@ -85,20 +85,23 @@ func _build_sign() -> void:
 	var lbl := Label3D.new()
 	lbl.text = "SAHİPLENDİRME KÖŞESİ"
 	lbl.font_size = 64
-	lbl.pixel_size = 0.0021
+	lbl.pixel_size = 0.00075
 	lbl.modulate = Color(0.98, 0.95, 0.88)
-	lbl.outline_size = 12
+	lbl.outline_size = 8
 	lbl.outline_modulate = Color(0.18, 0.1, 0.04)
-	lbl.position = Vector3(0, HEIGHT + 0.2, RADIUS * cos(PI / 8.0) + 0.045)
+	# Tahtanın ön yüzüne yapışık (tahta: merkez z 1.207, kalınlık 2,5 cm, y 0.96-1.16)
+	lbl.position = Vector3(0, HEIGHT + 0.19, 1.196)
+	lbl.double_sided = false
 	add_child(lbl)
 	var sub := Label3D.new()
 	sub.text = "Yuva arıyoruz"
 	sub.font_size = 44
-	sub.pixel_size = 0.0021
+	sub.pixel_size = 0.00075
 	sub.modulate = Color(1.0, 0.82, 0.55)
-	sub.outline_size = 10
+	sub.outline_size = 6
 	sub.outline_modulate = Color(0.18, 0.1, 0.04)
-	sub.position = lbl.position + Vector3(0, -0.09, 0)
+	sub.position = lbl.position + Vector3(0, -0.06, 0)
+	sub.double_sided = false
 	add_child(sub)
 
 
@@ -249,6 +252,7 @@ class PenPet:
 		_set_idle()
 		Shop.add_blob_shadow(self, Vector2(float(_cfg.length) * 0.45, float(_cfg.length)), 0.35)
 		_tag = Label3D.new()
+		_tag.visible = false
 		_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_tag.font_size = 40
 		_tag.pixel_size = 0.0018
@@ -373,6 +377,7 @@ class Adopter:
 			add_child(m)
 			_ap = RocketboxAnim.setup(m, rng)
 		_bubble = Label3D.new()
+		_bubble.visible = false
 		_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_bubble.font_size = 36
 		_bubble.pixel_size = 0.0028

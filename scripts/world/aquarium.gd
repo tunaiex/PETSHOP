@@ -162,6 +162,7 @@ func _build_static() -> void:
 		add_child(cage)
 		_label = Label3D.new()
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_label.visible = false
 		_label.pixel_size = .002
 		_label.font_size = 23
 		_label.position = Vector3.UP*.83
@@ -431,6 +432,7 @@ func _build_bird_cage() -> void:
 	_label.outline_size = 5
 	_label.outline_modulate = Color(0, 0, 0, 0.8)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.visible = false
 	_label.position = Vector3(0, y_lo + top_h + 0.15, 0)
 	add_child(_label)
 	var body := StaticBody3D.new()
@@ -495,6 +497,7 @@ func _build_chick_cage() -> void:
 	_label.outline_size = 5
 	_label.outline_modulate = Color(0, 0, 0, 0.8)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.visible = false
 	_label.position = Vector3(0, h + 0.12, 0)
 	add_child(_label)
 	var body := StaticBody3D.new()
