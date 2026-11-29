@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Akvaryum Dükkânı"
 config/description="Birinci şahıs akvaryum dükkânı yönetim oyunu"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/baslangic.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
 config/icon="res://icon.svg"
 

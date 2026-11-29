@@ -52,6 +52,7 @@ func _on_carry() -> void:
 
 
 func look(delta_px: Vector2, sens: float) -> void:
+	sens *= GameSettings.sensitivity
 	_yaw -= delta_px.x * sens
 	_pitch = clamp(_pitch - delta_px.y * sens, deg_to_rad(-80), deg_to_rad(80))
 

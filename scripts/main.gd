@@ -17,6 +17,7 @@ var _inspector_spawned := false
 
 
 func _ready() -> void:
+	GameSettings.apply(get_tree())
 	shop = Shop.new()
 	shop.main = self
 	add_child(shop)

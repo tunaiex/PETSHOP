@@ -57,6 +57,15 @@ const COUNTER_SALE = preload("res://scripts/world/counter_sale.gd")
 
 func _ready() -> void:
 	layer = 10
+	# Oyuna geçiş: siyahtan açılır
+	var fade := ColorRect.new()
+	fade.color = Color.BLACK
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fade)
+	var ftw := fade.create_tween()
+	ftw.tween_property(fade, "color:a", 0.0, 0.9)
+	ftw.tween_callback(fade.queue_free)
 	_touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	_theme = _make_theme()
 	_root = Control.new()
@@ -2081,6 +2090,9 @@ func open_menu() -> void:
 	_btn(body, "Devam et", close_panel)
 	_btn(body, "Nasıl oynanır?", show_help)
 	_btn(body, "Kaydet", func(): Game.save_game(); toast("Kaydedildi.", "good"))
+	_btn(body, "Ana menü", func():
+		Game.save_game()
+		get_tree().change_scene_to_file.call_deferred("res://scenes/baslangic.tscn"))
 	_btn(body, "Yeni oyun (kayıt silinir)", func():
 		Game.delete_save()
 		Game.new_game()
