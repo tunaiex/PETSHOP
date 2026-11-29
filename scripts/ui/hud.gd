@@ -303,6 +303,7 @@ func _build_topbar() -> void:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(sp)
+	_icon_button(bar, "cctv", open_cctv)
 	_phone_btn = _icon_button(bar, "phone", func(): open_phone("shop"))
 	_speed_btn = _icon_button(bar, "fast", _cycle_speed, "×1")
 	_menu_btn = _icon_button(bar, "menu", open_menu)
@@ -673,6 +674,8 @@ func is_blocking() -> bool:
 
 func close_panel() -> void:
 	_close_counter_sale()
+	if main and main.shop and main.shop.cctv:
+		main.shop.cctv.set_active(false)
 	if _panel and is_instance_valid(_panel):
 		_panel.queue_free()
 	_panel = null
@@ -2177,3 +2180,102 @@ func _fill_kennel(body: VBoxContainer, room: PetKennels, slot: int) -> void:
 	_btn(row2, "Tasma tak, gezdir", func():
 		room.leash(slot, main.player)
 		close_panel(), not room.is_leashed())
+
+
+# ------------------------------------------------------------------ Güvenlik kameraları
+
+const CCTV_SHADER := """
+shader_type canvas_item;
+// Güvenlik kamerası görüntüsü: hafif yeşil-gri renk, tarama çizgileri, kenar kararması, kumlanma
+uniform float t = 0.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float g = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+	vec3 col = mix(c.rgb, vec3(g) * vec3(0.92, 1.0, 0.95), 0.55);
+	col *= 0.92 + 0.08 * sin(UV.y * 700.0);
+	col += (hash(UV * 512.0 + t) - 0.5) * 0.06;
+	vec2 d = UV - 0.5;
+	col *= 1.0 - dot(d, d) * 1.1;
+	COLOR = vec4(col, 1.0);
+}
+"""
+var _cctv_mat: ShaderMaterial
+var _cctv_clock: Array = []
+
+
+func _cctv_tile(parent: Control, i: int, big: bool) -> Control:
+	var cctv: CCTV = main.shop.cctv
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(880, 495) if big else Vector2(288, 162)
+	parent.add_child(holder)
+	var tr := TextureRect.new()
+	tr.texture = cctv.texture(i)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.material = _cctv_mat
+	holder.add_child(tr)
+	var lbl := _lbl("CAM %d · %s" % [i + 1, cctv.names[i]], 15 if not big else 22, Color(0.9, 1.0, 0.92))
+	lbl.position = Vector2(10, 6)
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	holder.add_child(lbl)
+	var rec := _lbl("● REC", 15 if not big else 22, Color(1, 0.25, 0.25))
+	rec.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	rec.position = Vector2(holder.custom_minimum_size.x - (70 if not big else 100), 6)
+	holder.add_child(rec)
+	var tw := rec.create_tween().set_loops()
+	tw.tween_property(rec, "modulate:a", 0.15, 0.5)
+	tw.tween_property(rec, "modulate:a", 1.0, 0.5)
+	var clk := _lbl("", 14 if not big else 20, Color(0.9, 1.0, 0.92))
+	clk.position = Vector2(10, holder.custom_minimum_size.y - (24 if not big else 34))
+	clk.add_theme_constant_override("outline_size", 4)
+	clk.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	holder.add_child(clk)
+	_cctv_clock.append(clk)
+	if not big:
+		var b := Button.new()
+		b.flat = true
+		b.set_anchors_preset(Control.PRESET_FULL_RECT)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): open_cctv(i))
+		holder.add_child(b)
+	return holder
+
+
+## İzleme ekranı: -1 ise 6'lı ızgara, değilse tek kamera tam görünüm
+func open_cctv(single: int = -1) -> void:
+	if not (main and main.shop and main.shop.cctv):
+		return
+	var cctv: CCTV = main.shop.cctv
+	if _cctv_mat == null:
+		var sh := Shader.new()
+		sh.code = CCTV_SHADER
+		_cctv_mat = ShaderMaterial.new()
+		_cctv_mat.shader = sh
+	_cctv_clock.clear()
+	var body := _open("Güvenlik Kameraları" if single < 0 else "CAM %d · %s" % [single + 1, cctv.names[single]], 940)
+	cctv.set_active(true)
+	if single < 0:
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		body.add_child(grid)
+		for i in cctv.viewports.size():
+			_cctv_tile(grid, i, false)
+		body.add_child(_lbl("Bir kameraya dokun: tam ekran izle.", 16, Color(0.7, 0.76, 0.8)))
+	else:
+		_cctv_tile(body, single, true)
+		var row := _row(body)
+		_btn(row, "◀ Önceki", func(): open_cctv((single - 1 + cctv.viewports.size()) % cctv.viewports.size()))
+		_btn(row, "Tüm kameralar", func(): open_cctv(-1))
+		_btn(row, "Sonraki ▶", func(): open_cctv((single + 1) % cctv.viewports.size()))
+	_panel_refresh = func():
+		if _cctv_mat:
+			_cctv_mat.set_shader_parameter("t", float(Time.get_ticks_msec() % 100000) / 1000.0)
+		var stamp := "%02d.%02d.2026  %s" % [Game.day, 11, Game.clock_text()]
+		for c in _cctv_clock:
+			if is_instance_valid(c):
+				c.text = stamp

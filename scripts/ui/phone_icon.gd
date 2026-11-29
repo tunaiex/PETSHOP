@@ -122,6 +122,11 @@ func _draw() -> void:
 		"phone":
 			_round_rect(Rect2(P.call(0.3, 0.1), Vector2(0.4, 0.8) * s), 0.08 * s, color, false)
 			draw_line(P.call(0.44, 0.8), P.call(0.56, 0.8), color, w, true)
+		"cctv":
+			_round_rect(Rect2(P.call(0.12, 0.3), Vector2(0.56, 0.32) * s), 0.06 * s, color, true)
+			draw_colored_polygon(PackedVector2Array([P.call(0.68, 0.38), P.call(0.9, 0.28), P.call(0.9, 0.64), P.call(0.68, 0.54)]), color)
+			draw_line(P.call(0.3, 0.62), P.call(0.3, 0.86), color, w, true)
+			draw_circle(P.call(0.22, 0.42), 0.05 * s, Color(1, 0.3, 0.3))
 		"info":
 			draw_arc(P.call(0.5, 0.5), 0.38 * s, 0, TAU, 32, color, w, true)
 			draw_line(P.call(0.5, 0.44), P.call(0.5, 0.72), color, w * 1.2, true)

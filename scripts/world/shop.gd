@@ -80,8 +80,21 @@ func build() -> void:
 	dog.rotation.y = PI * 0.5
 	add_child(dog)
 	dog.setup(self)
+	# Güvenlik kameraları (izleme ekranı: HUD > kamera düğmesi)
+	cctv = CCTV.new()
+	add_child(cctv)
+	cctv.setup()
+	if _magaza:
+		for n in _magaza.find_children("security_camera*", "", true, false):
+			for v in n.find_children("*", "VisualInstance3D", true, false):
+				(v as VisualInstance3D).layers = CCTV.HIDE_LAYER
 	# Kedi & Köpek Odası (eski depo) ve arka avlu
 	_build_backyard()
+	# Mahalle: komşu apartmanlar, karşı sıra, yol ve ağaçlar
+	city = City.new()
+	city.name = "Mahalle"
+	_geo.add_child(city)
+	city.build()
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)
@@ -273,6 +286,8 @@ static var DOG_START := Vector3(3.0, 0, 3.6)
 static var ADOPTION_POS := Vector3(-3.8, 0, -10.0)
 static var KENNEL_POS := Vector3(-6.48, 0, -6.53)
 var kennels: PetKennels
+var cctv: CCTV
+var city: City
 var adoption_pen: AdoptionPen
 
 ## Mağaza paketindeki parçalara dosya adına göre verilen çarpışma
@@ -380,33 +395,7 @@ func _street_backdrop() -> void:
 	add_child(block)
 	var pavement := MeshKit.box(block, Vector3(140, 0.06, 115), Vector3(0, -0.095, 5), pbr("asphalt"))
 	pavement.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var road := load("res://assets/models/city/Street_2Lane.gltf")
-	for i in range(-6, 7):
-		var section: Node3D = road.instantiate()
-		section.position = Vector3(i * 6.0, 0.085, 20.0)
-		block.add_child(section)
-	var small := load("res://assets/models/city/Building_Small_1.gltf")
-	var medium := load("res://assets/models/city/Building_Medium_2_001.gltf")
-	for placement in [[small, -20, -3, 8], [medium, 22, -7, -8], [medium, -7, -25, 0],
-			[small, -18, 27, 180], [medium, 1, 27, 180], [small, 20, 27, 180]]:
-		var facade: Node3D = placement[0].instantiate()
-		facade.position = Vector3(placement[1], -0.06, placement[2])
-		facade.rotation_degrees.y = placement[3]
-		block.add_child(facade)
-		for part: MeshInstance3D in facade.find_children("*", "MeshInstance3D", true, false):
-			for slot in part.mesh.get_surface_count():
-				var material := part.get_active_material(slot) as StandardMaterial3D
-				if not material:
-					continue
-				# The city kit stores blend masks in its vertex colours.
-				if material.resource_name == "MI_RedBrick":
-					part.set_surface_override_material(slot, pbr("brick"))
-				elif material.vertex_color_use_as_albedo:
-					if not _mat_cache.has(material):
-						var finish := material.duplicate() as StandardMaterial3D
-						finish.vertex_color_use_as_albedo = false
-						_mat_cache[material] = finish
-					part.set_surface_override_material(slot, _mat_cache[material])
+	# Yol, kaldırımlar ve apartmanlar: scripts/world/city.gd (Mahalle)
 
 
 func _finish_surface(piece: Node3D, base: String) -> void:

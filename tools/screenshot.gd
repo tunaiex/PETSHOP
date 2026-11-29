@@ -19,6 +19,13 @@ var _shots := [
 	["tabela", Vector3(4.4, 0.05, 9.4), 0.0, -12.0, true],
 	["raf_alt", Vector3(4.3, 0.05, -0.6), 0.0, -32.0, true],
 	["raf_ust", Vector3(4.3, 0.05, -0.4), 0.0, 4.0, true],
+	["cctv", Vector3(1.4, 0.05, 2.0), 0.0, -4.0, true, "cctv"],
+	["cctv_tek", Vector3(1.4, 0.05, 2.0), 0.0, -4.0, true, "cctv_tek"],
+	["ev", Vector3(401.3, 0.05, 2.0), 30.0, -12.0, true, "ev"],
+	["ev_sabah", Vector3(401.3, 0.05, 2.0), 30.0, -12.0, true, "ev_sabah"],
+	["cadde", Vector3(3.0, 0.05, 17.5), -10.0, 6.0, true],
+	["cadde_sol", Vector3(-12.0, 0.05, 12.0), 60.0, 4.0, true],
+	["cadde_gece", Vector3(3.0, 0.05, 17.5), -10.0, 6.0, true, "gece"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
@@ -48,6 +55,9 @@ func _process(_d: float) -> bool:
 	if _frame > 10 and _frame % SHOT_EVERY == 0:
 		if _idx > 0 and _idx <= _shots.size():
 			root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, _shots[_idx - 1][0]])
+			if _shots[_idx - 1][0] == "cctv" and OS.has_environment("CCTV_DUMP"):
+				for i in _main.shop.cctv.viewports.size():
+					_main.shop.cctv.texture(i).get_image().save_png("%s/cam%d.png" % [_out, i])
 		if _idx >= _shots.size():
 			quit()
 			return true
@@ -66,6 +76,17 @@ func _process(_d: float) -> bool:
 				var pen = _main.shop.adoption_pen
 				pen._spawn_adopter()
 				pen._adopter.global_position = pen._adopter._stand + Vector3(0.4, 0, 0)
+			"cctv":
+				_main.hud.open_cctv()
+			"cctv_tek":
+				_main.hud.open_cctv(3)
+			"ev", "ev_sabah":
+				for c in _main.get_children():
+					if c.get("home") != null:
+						c.home.set_morning(action == "ev_sabah")
+			"gece":
+				_game.minute = 21 * 60
+				_game.time_changed.emit(int(_game.minute))
 			"kepce":
 				_main.hud._open_catch(null, 100, "", 0, {"neon": 2})
 			"telefon":

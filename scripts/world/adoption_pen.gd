@@ -20,20 +20,20 @@ const PETS := {
 	"kopek": {"model": "res://assets/models/animals/kopek_melez.glb", "fwd": Vector3(1, 0, 0), "length": 0.9, "scale": 0.45, "offset": Vector2(0.027, -0.007),
 		"walk": "Take 001", "idle": "", "extra": []},
 	"yavru": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.55, "scale": 0.28, "offset": Vector2(0.001, -0.036),
-		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"]},
+		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"], "tricks": ["Play_Bow", "Bark", "Shake"]},
 	"kedi": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.5, "scale": 0.52, "offset": Vector2(0.0, 0.014),
-		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"]},
+		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"], "chase": "Cat_Trot", "pounce": "Cat_Leap_Jump"},
 	# Satılık bölme hayvanları (pet_kennels.gd)
 	"alman_kurdu": {"model": "res://assets/models/animals/kopek_alman_kurdu.glb", "fwd": Vector3(0, 0, 1), "length": 0.95, "scale": 0.84, "offset": Vector2(0.0, -0.153),
-		"walk": "Walk", "idle": "Idle", "extra": ["Play"], "sound": "kopek_buyuk_havlama"},
+		"walk": "Walk", "idle": "Idle", "extra": ["Play"], "sound": "kopek_buyuk_havlama", "chase": "Run", "zoom": "Run"},
 	"shiba": {"model": "res://assets/models/animals/kopek_shiba.glb", "fwd": Vector3(0, 0, 1), "length": 0.62, "scale": 0.77, "offset": Vector2(-0.008, 0.127),
-		"walk": "", "idle": "standing_skeletal_3", "extra": ["sitting_skeletal_3", "shake_skeletal_3", "rollover_skeletal_3"], "static": true, "sound": "kopek_kucuk_havlama"},
+		"walk": "", "idle": "standing_skeletal_3", "extra": ["sitting_skeletal_3", "shake_skeletal_3", "rollover_skeletal_3"], "static": true, "gait": "trot", "tricks": ["play_dead_skeletal_3", "rollover_skeletal_3"], "sound": "kopek_kucuk_havlama"},
 	"labrador": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.62, "scale": 0.32, "offset": Vector2(0.001, -0.036),
-		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"], "sound": "yavru_havlama"},
+		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"], "tricks": ["Play_Bow", "Bark", "Shake"], "sound": "yavru_havlama"},
 	"munchkin": {"model": "res://assets/models/animals/kedi_munchkin.glb", "fwd": Vector3(0, 0, 1), "length": 0.48, "scale": 0.6, "offset": Vector2(-0.002, -0.093),
-		"walk": "", "idle": "", "extra": [], "static": true, "sound": "kedi_miyav"},
+		"walk": "", "idle": "", "extra": [], "static": true, "gait": "waddle", "sound": "kedi_miyav"},
 	"sfenks": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.55, "scale": 0.56, "offset": Vector2(0.0, 0.014),
-		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"], "sound": "kedi_miyav"},
+		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"], "chase": "Cat_Trot", "pounce": "Cat_Leap_Jump", "sound": "kedi_miyav"},
 }
 
 var shop: Shop
@@ -240,6 +240,12 @@ class PenPet:
 	var _rng := RandomNumberGenerator.new()
 	var _speed: float = 0.35
 	var _tag: Label3D
+	var _rig: PetRig
+	var _excite_boost: float = 0.0
+	var _gait_t: float = 0.0
+	var _moving: bool = false
+	var _hop: float = -1.0          ## prosedürel zıplama (0..1), -1: yok
+	var _zoom_left: int = 0
 
 	func setup(p: Node, d: Dictionary, r: float = AdoptionPen.INNER) -> void:
 		pen = p
@@ -304,6 +310,12 @@ class PenPet:
 				if n != "" and _ap.has_animation(n):
 					_ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 		_speed = 0.3 + float(_cfg.length) * 0.35
+		if _cfg.has("gait"):
+			_speed *= 0.55
+		if _cfg.get("static", false) and _ap and _cfg.idle == "":
+			_ap.stop()   # anlamsız tek kayıt: duruş bozulmasın, nefes prosedürel
+			_ap = null
+		_rig = PetRig.attach(m, _is_cat(), self)
 		position = _random_spot()
 		rotation.y = _rng.randf() * TAU
 		_set_idle()
@@ -318,6 +330,42 @@ class PenPet:
 		_tag.position = Vector3(0, float(_cfg.length) * 0.75 + 0.12, 0)
 		add_child(_tag)
 		_update_tag()
+
+	func _is_cat() -> bool:
+		var k := str(data.kind)
+		return k in ["kedi", "sfenks", "munchkin"]
+
+	## Kendi başına yürüyebilir mi (iskelet yürüyüşü ya da prosedürel adım)
+	func _mobile() -> bool:
+		return not _cfg.get("static", false) or _cfg.has("gait")
+
+	## Türe özgü numara: labrador selam/havlama/silkinme, shiba ölü taklidi, alman kurdu tur atar
+	func _try_trick() -> bool:
+		if _cfg.has("zoom") and _rng.randf() < 0.25:
+			_state = "zoom"
+			_zoom_left = _rng.randi_range(4, 7)
+			_target = _zoom_point()
+			_play(_cfg.zoom)
+			_excite_boost = 1.0
+			return true
+		var tricks: Array = _cfg.get("tricks", [])
+		if tricks.is_empty() or _rng.randf() > 0.3:
+			return false
+		var n: String = tricks[_rng.randi_range(0, tricks.size() - 1)]
+		if _ap == null or not _ap.has_animation(n):
+			return false
+		_ap.get_animation(n).loop_mode = Animation.LOOP_NONE
+		_ap.play(n, 0.25)
+		_state = "trick"
+		_timer = _ap.get_animation(n).length + 0.3
+		_excite_boost = 0.8
+		if n == "Bark":
+			Sfx.play3d(_cfg.get("sound", "kopek_havlama"), global_position + Vector3(0, 0.3, 0), -12.0, _rng.randf_range(1.0, 1.1))
+		return true
+
+	func _zoom_point() -> Vector3:
+		var a: float = atan2(position.z - center.z, position.x - center.x) + 1.3
+		return center + Vector3(cos(a), 0, sin(a)) * radius * 0.75
 
 	func _update_tag() -> void:
 		if _tag:
@@ -381,7 +429,8 @@ class PenPet:
 				if me:
 					Sfx.play3d("kopek_su", me.global_position + Vector3(0, 0.3, 0), -10.0))
 		_update_tag()
-		if _cfg.get("static", false):
+		_excite_boost = 1.0
+		if not _mobile():
 			var extra: Array = _cfg.extra
 			if not extra.is_empty():
 				_play(extra[0])
@@ -411,14 +460,40 @@ class PenPet:
 			var behind: Vector3 = _follow.global_position + _follow.global_transform.basis.z * 0.7
 			_move_to(behind, dt, 1.25, 0.25)
 			return
+		_t += delta
+		_excite_boost = max(0.0, _excite_boost - delta * 0.15)
+		if _rig:
+			var cam := get_viewport().get_camera_3d()
+			_rig.look_target = cam
+			var near: float = 0.0
+			if cam and cam.global_position.distance_to(global_position) < 2.5:
+				near = 0.45
+			_rig.excite = clamp(max(_excite_boost, near) + (0.5 if _state in ["play", "follow", "zoom"] else 0.0), 0.0, 1.0)
+		if _holder:
+			_gait(delta)
 		if _ap == null and _holder:
-			# Animasyonsuz model: hafif nefes alma ve kafa sallama
-			_t += delta
+			# Animasyonsuz model: hafif nefes alma
 			_holder.scale = Vector3(1.0, 1.0 + 0.018 * sin(_t * 2.4), 1.0)
+		if _state == "trick":
+			_timer -= dt
+			if _timer <= 0.0:
+				_set_idle()
+			return
+		if _state == "zoom":
+			if _move_to(_target, dt, _speed * 3.2, 0.12):
+				_zoom_left -= 1
+				if _zoom_left <= 0:
+					Sfx.play3d("kopek_nefes", global_position + Vector3(0, 0.3, 0), -14.0)
+					_set_idle()
+				else:
+					_target = _zoom_point()
+			return
 		if _state == "idle":
 			_timer -= dt
 			if _timer <= 0.0:
-				if _cfg.get("static", false):
+				if _try_trick():
+					return
+				if not _mobile():
 					# Dolaşmayan model: yerinde döner, başka bir poz alır
 					_timer = _rng.randf_range(3.0, 8.0)
 					rotation.y += _rng.randf_range(-0.9, 0.9)
@@ -429,10 +504,10 @@ class PenPet:
 						_play(_cfg.idle)
 					return
 				# Arada bir oyuncağa koşup iter, peşinden kovalar
-				if is_instance_valid(toy) and not _cfg.get("static", false) and _rng.randf() < 0.45:
+				if is_instance_valid(toy) and _mobile() and _rng.randf() < 0.45:
 					_state = "play"
 					_kicks = _rng.randi_range(2, 4)
-					_play(_cfg.walk)
+					_play(_cfg.get("chase", _cfg.walk))
 					return
 				_state = "walk"
 				_target = _random_spot()
@@ -451,7 +526,13 @@ class PenPet:
 			return
 		var reach: float = float(_cfg.length) * 0.45 + toy.radius
 		var tp: Vector3 = Vector3(toy.position.x, position.y, toy.position.z)
-		if _move_to(tp, dt, _speed * 1.6, reach):
+		if _move_to(tp, dt, _speed * 1.6, reach, _cfg.get("chase", _cfg.walk)):
+			# Kedi önce sinip atlar (pounce); animasyonu yoksa prosedürel zıplar
+			if _cfg.has("pounce") and _ap and _ap.has_animation(_cfg.pounce) and _rng.randf() < 0.5:
+				_ap.get_animation(_cfg.pounce).loop_mode = Animation.LOOP_NONE
+				_ap.play(_cfg.pounce, 0.15)
+			elif _cfg.has("gait"):
+				_hop = 0.0
 			var dir: Vector3 = (tp - position).rotated(Vector3.UP, _rng.randf_range(-0.7, 0.7))
 			toy.kick(dir, _rng.randf_range(0.6, 1.3) * (0.8 if toy.cat else 1.1))
 			_kicks -= 1
@@ -460,7 +541,34 @@ class PenPet:
 				Sfx.play3d("yavru_havlama" if float(_cfg.length) < 0.6 else "kopek_havlama", global_position + Vector3(0, 0.3, 0), -16.0, 1.1)
 
 	## Hedefe yürür; vardıysa true
-	func _move_to(target: Vector3, dt: float, spd: float, stop: float) -> bool:
+	## Prosedürel yürüyüş (iskelet yürüyüşü olmayan modeller): munchkin paytak paytak, shiba tırıs
+	func _gait(delta: float) -> void:
+		var g: String = _cfg.get("gait", "")
+		var y := 0.0
+		var roll := 0.0
+		var pitch := 0.0
+		if g != "" and _moving:
+			_gait_t += delta * (16.0 if g == "waddle" else 12.0)
+			if g == "waddle":
+				y = abs(sin(_gait_t)) * 0.012
+				roll = sin(_gait_t) * 0.09
+			else:
+				y = abs(sin(_gait_t)) * 0.018
+				pitch = sin(_gait_t * 2.0) * 0.03
+		if _hop >= 0.0:
+			_hop += delta * 2.6
+			if _hop >= 1.0:
+				_hop = -1.0
+			else:
+				y += sin(_hop * PI) * 0.1
+				pitch -= sin(_hop * TAU) * 0.18
+		_moving = false
+		var k: float = clamp(delta * 12.0, 0.0, 1.0)
+		_holder.position.y = lerp(_holder.position.y, y, k)
+		_holder.rotation.z = lerp(_holder.rotation.z, roll, k)
+		_holder.rotation.x = lerp(_holder.rotation.x, pitch, k)
+
+	func _move_to(target: Vector3, dt: float, spd: float, stop: float, anim: String = "") -> bool:
 		var to: Vector3 = target - (global_position if _state == "follow" else position)
 		to.y = 0.0
 		var d: float = to.length()
@@ -475,7 +583,15 @@ class PenPet:
 			position += step
 		var want := Basis.looking_at(to / d, Vector3.UP)
 		transform.basis = transform.basis.orthonormalized().slerp(want, clamp(dt * 6.0, 0.0, 1.0))
-		_play(_cfg.walk)
+		_moving = true
+		if _state == "zoom" and _cfg.has("zoom"):
+			anim = _cfg.zoom
+		var an: String = anim if anim != "" else _cfg.walk
+		if an == "" and _cfg.has("gait"):
+			an = _cfg.idle
+		if _ap and _ap.has_animation(_cfg.get("pounce", "")) and _ap.current_animation == _cfg.get("pounce", "") and _ap.is_playing():
+			return false
+		_play(an)
 		if _ap:
 			_ap.speed_scale = clamp(spd / (0.3 + float(_cfg.length) * 0.35), 0.7, 2.2)
 		return false
