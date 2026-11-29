@@ -37,6 +37,7 @@ var _shots := [
 	["akv_cok_yakin", Vector3(2.75, -0.35, 0.95), 0.0, -2.0, true],
 	["baslangic", Vector3(5.2, 0.05, 4.2), 52.0, -9.0, false, "starter"],
 	["baslangic2", Vector3(2.0, 0.05, 3.0), 120.0, -6.0, false, "starter"],
+	["mama_rafi", Vector3(2.55, 0.05, -1.6), 0.0, -8.0, false, "starter"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0

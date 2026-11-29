@@ -648,7 +648,7 @@ func _prod_group(pid: String) -> String:
 	var p: Dictionary = ProductDB.get_product(pid)
 	if p.get("use", false) or pid in ["filtre", "dekor", "kum", "donuk_artemia"]:
 		return "bakim"
-	if pid.begins_with("kopek_") or pid.begins_with("kedi_") or pid.begins_with("konserve") or pid == "kus_yemi":
+	if pid.begins_with("kopek_") or pid.begins_with("kedi_") or pid.begins_with("konserve") or pid.begins_with("ae_") or pid == "kus_yemi":
 		return "mama" if pid not in ["kedi_tuvaleti", "kedi_oyuncagi", "kedi_kumu"] else "aksesuar"
 	return "aksesuar"
 
