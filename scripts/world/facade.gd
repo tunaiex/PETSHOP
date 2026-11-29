@@ -132,6 +132,7 @@ func _campaign_board(pos: Vector3) -> void:
 	for side in [1, -1]:
 		var pl := MeshKit.box(holder, Vector3(0.5, 0.56, 0.01), Vector3(0, 0.62, side * 0.105), chalk)
 		pl.rotation_degrees.x = side * -11.0
+		pl.visible = false
 		var lb := Label3D.new()
 		lb.font_size = 40
 		lb.pixel_size = 0.0024
@@ -141,6 +142,7 @@ func _campaign_board(pos: Vector3) -> void:
 		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lb.position = Vector3(0, 0.62, side * 0.112)
 		lb.rotation_degrees = Vector3(side * -11.0, 0 if side > 0 else 180, 0)
+		lb.visible = false   # pano üstü yazı yok (kullanıcı isteği)
 		holder.add_child(lb)
 		_board_labels.append(lb)
 	Interactable.create(holder, Vector3(0.6, 1.0, 0.4), Vector3(0, 0.5, 0),
