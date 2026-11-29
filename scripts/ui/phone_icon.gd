@@ -92,6 +92,42 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([P.call(0.26, 0.16), P.call(0.74, 0.16), P.call(0.8, 0.88), P.call(0.2, 0.88)]), color)
 			_round_rect(Rect2(P.call(0.32, 0.42), Vector2(0.36, 0.24) * s), 0.05 * s, color.lightened(0.6), true)
 			draw_line(P.call(0.26, 0.24), P.call(0.74, 0.24), color.darkened(0.35), w, true)
+		"clock":
+			draw_arc(P.call(0.5, 0.5), 0.38 * s, 0, TAU, 32, color, w, true)
+			draw_line(P.call(0.5, 0.5), P.call(0.5, 0.26), color, w, true)
+			draw_line(P.call(0.5, 0.5), P.call(0.68, 0.58), color, w, true)
+		"sun":
+			draw_circle(P.call(0.5, 0.5), 0.18 * s, color)
+			for i in 8:
+				var a: float = i * TAU / 8.0
+				draw_line(P.call(0.5 + cos(a) * 0.28, 0.5 + sin(a) * 0.28), P.call(0.5 + cos(a) * 0.42, 0.5 + sin(a) * 0.42), color, w, true)
+		"cloud", "rain":
+			draw_circle(P.call(0.36, 0.52), 0.16 * s, color)
+			draw_circle(P.call(0.56, 0.42), 0.2 * s, color)
+			draw_circle(P.call(0.7, 0.56), 0.14 * s, color)
+			draw_rect(Rect2(P.call(0.3, 0.52), Vector2(0.44, 0.16) * s), color)
+			if kind == "rain":
+				for x in [0.36, 0.52, 0.68]:
+					draw_line(P.call(x, 0.76), P.call(x - 0.05, 0.92), color, w, true)
+		"paw":
+			draw_circle(P.call(0.5, 0.64), 0.17 * s, color)
+			for c in [Vector2(0.26, 0.42), Vector2(0.42, 0.26), Vector2(0.58, 0.26), Vector2(0.74, 0.42)]:
+				draw_circle(P.call(c.x, c.y), 0.08 * s, color)
+		"menu":
+			for y in [0.3, 0.5, 0.7]:
+				draw_line(P.call(0.2, y), P.call(0.8, y), color, w * 1.2, true)
+		"fast":
+			draw_colored_polygon(PackedVector2Array([P.call(0.14, 0.24), P.call(0.5, 0.5), P.call(0.14, 0.76)]), color)
+			draw_colored_polygon(PackedVector2Array([P.call(0.5, 0.24), P.call(0.86, 0.5), P.call(0.5, 0.76)]), color)
+		"phone":
+			_round_rect(Rect2(P.call(0.3, 0.1), Vector2(0.4, 0.8) * s), 0.08 * s, color, false)
+			draw_line(P.call(0.44, 0.8), P.call(0.56, 0.8), color, w, true)
+		"info":
+			draw_arc(P.call(0.5, 0.5), 0.38 * s, 0, TAU, 32, color, w, true)
+			draw_line(P.call(0.5, 0.44), P.call(0.5, 0.72), color, w * 1.2, true)
+			draw_circle(P.call(0.5, 0.31), 0.04 * s, color)
+		"bolt":
+			draw_colored_polygon(PackedVector2Array([P.call(0.56, 0.08), P.call(0.24, 0.56), P.call(0.48, 0.56), P.call(0.42, 0.92), P.call(0.76, 0.42), P.call(0.52, 0.42)]), color)
 		_:  # box
 			_round_rect(Rect2(P.call(0.16, 0.24), Vector2(0.68, 0.6) * s), 0.06 * s, color, true)
 			draw_line(P.call(0.16, 0.42), P.call(0.84, 0.42), color.darkened(0.3), w, true)

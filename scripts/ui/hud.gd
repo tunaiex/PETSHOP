@@ -102,7 +102,9 @@ func _ready() -> void:
 		_carry_btn.text = "DEPOYA KOY" if _touch else "DEPOYA KOY [G]"
 		_drop_btn.visible = not Game.carrying.is_empty()
 		_drop_btn.text = "YERE BIRAK" if _touch else "YERE BIRAK [B]")
-	Game.money_changed.connect(func(_v): _refresh_top())
+	Game.money_changed.connect(func(v):
+		_on_money(v)
+		_refresh_top())
 	Game.time_changed.connect(func(_m): _refresh_top())
 	Game.phase_changed.connect(func(_p): _refresh_top())
 	Game.notify.connect(toast)
@@ -151,48 +153,187 @@ func _make_theme() -> Theme:
 	return t
 
 
-func _build_topbar() -> void:
-	var bar := PanelContainer.new()
-	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_left = 12
-	bar.offset_right = -12
-	bar.offset_top = 10
+## Üst bilgi: ayrı cam kartlar (dükkân, para, saat/hava, itibar, durum) ve sağda yuvarlak ikon düğmeleri.
+var _money_shown: float = 0.0
+var _money_tw: Tween
+var _money_chip: PanelContainer
+var _weather_icon: PhoneIcon
+var _day_bar: ProgressBar
+var _stars: Array = []
+var _phase_chip: PanelContainer
+var _brand: Label
+
+
+func _chip_style(accent: Color = Color(1, 1, 1, 0.08), radius: int = 16) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.08, 0.1, 0.72)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 18
-	sb.content_margin_right = 10
+	sb.bg_color = Color(0.045, 0.07, 0.085, 0.86)
+	sb.set_corner_radius_all(radius)
+	sb.border_color = accent
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 3
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 3)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
 	sb.content_margin_top = 6
 	sb.content_margin_bottom = 6
-	bar.add_theme_stylebox_override("panel", sb)
+	return sb
+
+
+func _chip(parent: Control, accent: Color = Color(1, 1, 1, 0.08)) -> HBoxContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _chip_style(accent))
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(pc)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	pc.add_child(hb)
+	return hb
+
+
+func _icon_button(parent: Control, icon: String, cb: Callable, extra: String = "") -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(54, 54)
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed"]:
+		var sb := _chip_style(Color(C_ACCENT, 0.6) if st != "pressed" else C_ACCENT, 27)
+		sb.bg_color = Color(0.06, 0.2, 0.22, 0.9) if st == "normal" else (Color(0.09, 0.3, 0.32, 0.95) if st == "hover" else Color(0.12, 0.42, 0.44, 1))
+		sb.set_content_margin_all(6)
+		b.add_theme_stylebox_override(st, sb)
+	var ic := PhoneIcon.make(icon, Color(0.9, 0.98, 1.0), 24)
+	b.add_child(ic)
+	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ic.offset_left = 14
+	ic.offset_right = -14
+	ic.offset_top = 10 if extra == "" else 7
+	ic.offset_bottom = -10 if extra == "" else -19
+	if extra != "":
+		var tl := _lbl(extra, 13, Color(0.85, 0.97, 1.0))
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		tl.offset_top = -20
+		tl.offset_bottom = -3
+		b.add_child(tl)
+		b.set_meta("label", tl)
+	b.pressed.connect(func():
+		Sfx.play("click", -10.0)
+		var tw := b.create_tween()
+		b.pivot_offset = b.size * 0.5
+		tw.tween_property(b, "scale", Vector2(0.9, 0.9), 0.06)
+		tw.tween_property(b, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		cb.call())
+	parent.add_child(b)
+	return b
+
+
+func _build_topbar() -> void:
+	var bar := HBoxContainer.new()
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_left = 14
+	bar.offset_right = -14
+	bar.offset_top = 10
+	bar.add_theme_constant_override("separation", 10)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bar)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 26)
-	bar.add_child(hb)
+	# Dükkân adı
+	var brand := _chip(bar, Color(C_ACCENT, 0.5))
+	brand.add_child(PhoneIcon.make("paw", C_ACCENT.lightened(0.25), 24))
+	_brand = _lbl("", 20, Color(0.85, 0.97, 0.98))
+	brand.add_child(_brand)
+	# Para
+	var money := _chip(bar, Color(C_GOOD, 0.55))
+	_money_chip = money.get_parent()
+	money.add_child(PhoneIcon.make("wallet", C_GOOD, 24))
 	_money = _lbl("", 26, C_GOOD)
-	_day = _lbl("", 22)
-	_clock = _lbl("", 26)
-	_rep = _lbl("", 22, C_WARN)
-	_phase = _lbl("", 20)
-	for l in [_money, _day, _clock, _rep, _phase]:
-		hb.add_child(l)
+	money.add_child(_money)
+	# Saat, gün ve hava (altta günün ilerleyişi)
+	var timev := VBoxContainer.new()
+	timev.add_theme_constant_override("separation", 2)
+	var tchip := _chip(bar)
+	tchip.add_child(PhoneIcon.make("clock", Color(0.9, 0.95, 1.0), 22))
+	tchip.add_child(timev)
+	var trow := HBoxContainer.new()
+	trow.add_theme_constant_override("separation", 10)
+	timev.add_child(trow)
+	_clock = _lbl("", 24)
+	trow.add_child(_clock)
+	_day = _lbl("", 16, Color(0.72, 0.8, 0.85))
+	_day.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	trow.add_child(_day)
+	_weather_icon = PhoneIcon.make("sun", C_WARN, 20)
+	trow.add_child(_weather_icon)
+	_day_bar = ProgressBar.new()
+	_day_bar.show_percentage = false
+	_day_bar.custom_minimum_size = Vector2(150, 4)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(1, 1, 1, 0.1)
+	bg.set_corner_radius_all(2)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = C_ACCENT.lightened(0.2)
+	fg.set_corner_radius_all(2)
+	_day_bar.add_theme_stylebox_override("background", bg)
+	_day_bar.add_theme_stylebox_override("fill", fg)
+	_day_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	timev.add_child(_day_bar)
+	# İtibar: 5 yıldız
+	var rep := _chip(bar, Color(C_WARN, 0.45))
+	for i in 5:
+		var st := PhoneIcon.make("star", C_WARN, 20)
+		rep.add_child(st)
+		_stars.append(st)
+	_rep = _lbl("", 16, Color(1.0, 0.86, 0.55))
+	rep.add_child(_rep)
+	# Durum: AÇIK / KAPALI / HAZIRLIK
+	var ph := _chip(bar)
+	_phase_chip = ph.get_parent()
+	_phase = _lbl("", 18)
+	ph.add_child(_phase)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(sp)
-	_phone_btn = Button.new()
-	_phone_btn.text = "TELEFON"
-	_phone_btn.pressed.connect(func(): open_phone("shop"))
-	hb.add_child(_phone_btn)
-	_speed_btn = Button.new()
-	_speed_btn.text = "Hız ×1"
-	_speed_btn.pressed.connect(_cycle_speed)
-	hb.add_child(_speed_btn)
-	_menu_btn = Button.new()
-	_menu_btn.text = "  ≡  "
-	_menu_btn.pressed.connect(open_menu)
-	hb.add_child(_menu_btn)
+	bar.add_child(sp)
+	_phone_btn = _icon_button(bar, "phone", func(): open_phone("shop"))
+	_speed_btn = _icon_button(bar, "fast", _cycle_speed, "×1")
+	_menu_btn = _icon_button(bar, "menu", open_menu)
+	# Açılışta kartlar sırayla belirir
+	var i := 0
+	for c in bar.get_children():
+		if c is Control and c != sp:
+			(c as Control).modulate.a = 0.0
+			var tw := (c as Control).create_tween()
+			tw.tween_interval(0.06 * i)
+			tw.tween_property(c, "modulate:a", 1.0, 0.35)
+			i += 1
+	_money_shown = float(Game.money)
+
+
+## Para değişince: sayaç akar, kart parlar, yanından "+180 ₺" yükselir
+func _on_money(v: int) -> void:
+	var diff: int = v - int(round(_money_shown))
+	if _money_tw and _money_tw.is_valid():
+		_money_tw.kill()
+	_money_tw = create_tween()
+	_money_tw.tween_method(func(x: float):
+		_money_shown = x
+		_money.text = "%s ₺" % Aquarium._fmt(int(round(x))), _money_shown, float(v), 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if diff == 0 or _money_chip == null:
+		return
+	_money_chip.pivot_offset = _money_chip.size * 0.5
+	var pt := _money_chip.create_tween()
+	pt.tween_property(_money_chip, "scale", Vector2(1.08, 1.08), 0.08)
+	pt.tween_property(_money_chip, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var f := _lbl(("+%s ₺" if diff > 0 else "−%s ₺") % Aquarium._fmt(abs(diff)), 22, C_GOOD if diff > 0 else C_BAD)
+	f.add_theme_constant_override("outline_size", 6)
+	f.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	_root.add_child(f)
+	f.position = _money_chip.global_position + Vector2(_money_chip.size.x * 0.35, _money_chip.size.y + 2)
+	var ft := f.create_tween()
+	ft.set_parallel(true)
+	ft.tween_property(f, "position:y", f.position.y + 34, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	ft.tween_property(f, "modulate:a", 0.0, 1.1).set_delay(0.35)
+	ft.chain().tween_callback(f.queue_free)
 
 
 func _build_center() -> void:
@@ -206,21 +347,28 @@ func _build_center() -> void:
 	_prompt = _lbl("", 24)
 	_prompt.set_anchors_preset(Control.PRESET_CENTER)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.offset_left = -400
-	_prompt.offset_right = 400
-	_prompt.offset_top = 22
-	_prompt.offset_bottom = 60
+	_prompt.offset_left = 0
+	_prompt.offset_right = 0
+	_prompt.offset_top = 26
+	_prompt.offset_bottom = 26
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var psb := _chip_style(Color(C_ACCENT, 0.5), 18)
+	psb.content_margin_left = 16
+	psb.content_margin_right = 16
+	psb.content_margin_top = 4
+	psb.content_margin_bottom = 6
+	_prompt.add_theme_stylebox_override("normal", psb)
 	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_prompt.add_theme_constant_override("outline_size", 6)
+	_prompt.add_theme_constant_override("outline_size", 0)
 	_root.add_child(_prompt)
 	_toasts = VBoxContainer.new()
 	_toasts.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_toasts.offset_left = -470
+	_toasts.offset_left = -440
 	_toasts.offset_right = -14
-	_toasts.offset_top = 80
+	_toasts.offset_top = 84
 	_toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toasts.add_theme_constant_override("separation", 6)
+	_toasts.add_theme_constant_override("separation", 8)
 	_root.add_child(_toasts)
 
 
@@ -305,28 +453,50 @@ func _lbl(text: String, size: int = 22, color: Color = Color(0.93, 0.95, 0.96)) 
 
 
 func _refresh_top() -> void:
-	_money.text = "%s ₺" % Aquarium._fmt(Game.money)
+	if not (_money_tw and _money_tw.is_valid()):
+		_money.text = "%s ₺" % Aquarium._fmt(Game.money)
 	_money.add_theme_color_override("font_color", C_GOOD if Game.money >= 0 else C_BAD)
-	_day.text = "Gün %d" % Game.day
+	_brand.text = str(Game.settings.get("name", "PETSHOP")).to_upper()
 	_clock.text = Game.clock_text()
-	var stars := int(round(Game.reputation / 20.0))
-	_rep.text = "★".repeat(stars) + "☆".repeat(5 - stars)
+	_day.text = "Gün %d" % Game.day
+	_day_bar.value = clamp(Game.day_progress(), 0.0, 1.0) * 100.0
+	var w: String = Game.weather
+	_weather_icon.kind = {"gunesli": "sun", "bulutlu": "cloud", "yagmurlu": "rain"}.get(w, "sun")
+	_weather_icon.color = {"gunesli": C_WARN, "bulutlu": Color(0.8, 0.86, 0.9), "yagmurlu": Color(0.55, 0.75, 1.0)}.get(w, C_WARN)
+	_weather_icon.queue_redraw()
+	var rep: float = Game.reputation / 20.0
+	for i in _stars.size():
+		var st: PhoneIcon = _stars[i]
+		st.color = C_WARN if rep >= i + 0.75 else (C_WARN.darkened(0.35) if rep >= i + 0.25 else Color(1, 1, 1, 0.16))
+		st.queue_redraw()
+	_rep.text = "%d" % int(Game.reputation)
+	var txt := ""
+	var col := Color(0.8, 0.85, 0.9)
 	match Game.phase:
 		"prep":
-			_phase.text = "Hazırlık: dükkânı kur, sonra kapıdan aç"
+			txt = "HAZIRLIK · dükkânı kur, kapıdan aç"
+			col = C_WARN
 		"open":
-			_phase.text = "Açık • %s%s" % [{"gunesli": "Güneşli", "bulutlu": "Bulutlu", "yagmurlu": "Yağmurlu"}.get(Game.weather, ""), " • ELEKTRİK YOK" if Game.power_out else ""]
+			txt = "AÇIK"
+			col = C_GOOD
 		"closing":
-			_phase.text = "Kapanıyor"
-		_:
-			_phase.text = ""
+			txt = "KAPANIYOR"
+			col = C_BAD
+	if Game.power_out:
+		txt += "  ·  ELEKTRİK YOK"
+		col = C_BAD
+	_phase.text = txt
+	_phase.add_theme_color_override("font_color", col.lightened(0.15))
+	if _phase_chip:
+		_phase_chip.add_theme_stylebox_override("panel", _chip_style(Color(col, 0.6)))
+	_phase_chip.visible = txt != ""
 
 
 func _cycle_speed() -> void:
 	var speeds := [1.0, 2.0, 4.0]
 	var i := speeds.find(Game.time_scale)
 	Game.time_scale = speeds[(i + 1) % speeds.size()]
-	_speed_btn.text = "Hız ×%d" % int(Game.time_scale)
+	(_speed_btn.get_meta("label") as Label).text = "×%d" % int(Game.time_scale)
 
 
 # ------------------------------------------------------------------ Dokunmatik
@@ -405,38 +575,86 @@ func _over_button(p: Vector2) -> bool:
 func set_prompt(text: String) -> void:
 	if is_blocking():
 		_prompt.text = ""
+		_prompt.visible = false
 		return
 	if text == "":
 		_prompt.text = ""
 	else:
 		_prompt.text = text if _touch else "[E] " + text
 	_cross.modulate = C_ACCENT.lightened(0.3) if text != "" else Color.WHITE
+	_prompt.visible = _prompt.text != ""
 
 
+## Bildirim kartı: renkli ikon, metin, azalan süre çizgisi. Sağdan kayarak girer, kayarak çıkar; türüne göre ses.
 func toast(text: String, kind: String = "info") -> void:
-	var pc := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
 	var col: Color = {"good": C_GOOD, "warn": C_WARN, "bad": C_BAD}.get(kind, C_ACCENT)
-	sb.bg_color = Color(0.06, 0.08, 0.1, 0.88)
-	sb.border_color = col
-	sb.border_width_left = 5
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(10)
-	pc.add_theme_stylebox_override("panel", sb)
-	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := _lbl(text, 19)
+	var icon: String = {"good": "check", "warn": "warn", "bad": "close"}.get(kind, "info")
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var card := PanelContainer.new()
+	var sb := _chip_style(Color(col, 0.35), 14)
+	sb.border_width_left = 4
+	sb.border_color = Color(col, 0.9)
+	sb.content_margin_left = 12
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 12
+	card.add_theme_stylebox_override("panel", sb)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	card.add_child(vb)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	vb.add_child(hb)
+	# Renkli daire içinde ikon
+	var circle := PanelContainer.new()
+	var cs := StyleBoxFlat.new()
+	cs.bg_color = Color(col, 0.22)
+	cs.set_corner_radius_all(18)
+	cs.set_content_margin_all(6)
+	circle.add_theme_stylebox_override("panel", cs)
+	circle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	circle.add_child(PhoneIcon.make(icon, col.lightened(0.2), 22))
+	hb.add_child(circle)
+	var l := _lbl(text, 18, Color(0.93, 0.96, 0.97))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 420
-	pc.add_child(l)
-	_toasts.add_child(pc)
-	while _toasts.get_child_count() > 5:
+	l.custom_minimum_size.x = 320
+	hb.add_child(l)
+	# Süre çizgisi (gittikçe kısalır)
+	var line := ColorRect.new()
+	line.color = Color(col, 0.7)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	line.custom_minimum_size = Vector2(364, 3)
+	vb.add_child(line)
+	_toasts.add_child(holder)
+	var sz: Vector2 = card.get_combined_minimum_size()
+	holder.custom_minimum_size = sz
+	card.size = sz
+	while _toasts.get_child_count() > 4:
 		var old: Node = _toasts.get_child(0)
 		_toasts.remove_child(old)
 		old.queue_free()
-	var tw := pc.create_tween()
-	tw.tween_interval(4.5)
-	tw.tween_property(pc, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(pc.queue_free)
+	match kind:
+		"good":
+			Sfx.play("good", -18.0)
+		"bad":
+			Sfx.play("bad", -16.0)
+		"warn":
+			Sfx.play("click", -10.0)
+		_:
+			Sfx.play("click", -16.0)
+	card.position.x = sz.x + 30
+	card.modulate.a = 0.0
+	var tw := card.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(card, "position:x", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "modulate:a", 1.0, 0.25)
+	tw.tween_property(line, "custom_minimum_size:x", 0.0, 4.8).set_delay(0.35)
+	tw.chain().tween_property(card, "position:x", sz.x + 30, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(card, "modulate:a", 0.0, 0.3)
+	tw.chain().tween_callback(holder.queue_free)
 
 
 func is_blocking() -> bool:
@@ -496,6 +714,14 @@ func _open(title: String, width: float = 760) -> VBoxContainer:
 	body.add_theme_constant_override("separation", 10)
 	scroll.add_child(body)
 	_center_panel.call_deferred()
+	# Açılış geçişi: hafif büyüyerek belirir
+	_panel.modulate.a = 0.0
+	_panel.scale = Vector2(0.94, 0.94)
+	var ptw := _panel.create_tween()
+	ptw.set_parallel(true)
+	ptw.tween_property(_panel, "modulate:a", 1.0, 0.16)
+	ptw.tween_property(_panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sfx.play("click", -12.0)
 	return body
 
 
@@ -506,6 +732,7 @@ func _center_panel() -> void:
 	var s := _panel.get_combined_minimum_size()
 	_panel.position = (vp - s) * 0.5
 	_panel.size = s
+	_panel.pivot_offset = s * 0.5
 
 
 ## Paneli temizler. Tıklanan butonun kendi sinyali sürerken silinmemesi için
