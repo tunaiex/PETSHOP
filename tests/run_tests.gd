@@ -40,7 +40,8 @@ func _process(_delta: float) -> bool:
 				return false
 			print("== Kayıt testi ==")
 			_test_save(game)
-			_test_adoption(game)
+			if game.ADOPTION_ENABLED:
+				_test_adoption(game)
 			_test_markup(game)
 			_test_vet(game)
 			print("== Dükkân sistemleri ==")

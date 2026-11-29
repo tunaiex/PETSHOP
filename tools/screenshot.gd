@@ -80,8 +80,9 @@ func _process(_d: float) -> bool:
 						_game.order_kennel_pet(i, ["alman_kurdu", "shiba", "labrador", "munchkin", "sfenks", "alman_kurdu"][i])
 			"sahiplen":
 				var pen = _main.shop.adoption_pen
-				pen._spawn_adopter()
-				pen._adopter.global_position = pen._adopter._stand + Vector3(0.4, 0, 0)
+				if pen:
+					pen._spawn_adopter()
+					pen._adopter.global_position = pen._adopter._stand + Vector3(0.4, 0, 0)
 			"cctv":
 				_main.hud.open_cctv()
 			"cctv_tek":

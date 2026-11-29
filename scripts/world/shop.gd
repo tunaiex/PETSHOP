@@ -106,10 +106,12 @@ func build() -> void:
 	_geo.add_child(kennels)
 	kennels.setup(self)
 	# Arka avludaki sahiplendirme köşesi (yeri: magaza.tscn > SahiplendirmeKosesi)
-	adoption_pen = AdoptionPen.new()
-	adoption_pen.position = ADOPTION_POS
-	_geo.add_child(adoption_pen)
-	adoption_pen.setup(self)
+	# Sahiplendirme parkı kaldırıldı (Game.ADOPTION_ENABLED); arka avlu düz kalır
+	if Game.ADOPTION_ENABLED:
+		adoption_pen = AdoptionPen.new()
+		adoption_pen.position = ADOPTION_POS
+		_geo.add_child(adoption_pen)
+		adoption_pen.setup(self)
 	request_bake()
 
 

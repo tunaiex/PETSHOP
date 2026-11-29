@@ -365,8 +365,14 @@ func new_adoption_pet(kind: String = "") -> Dictionary:
 	return pet
 
 
+## Sahiplendirme parkı kapatıldı (kullanıcı isteği: sadece bölmelerde satış). Veri ve kod duruyor.
+const ADOPTION_ENABLED := false
+
 ## Park eksikse yeni hayvan gelir (yeni oyunda 3'ü birden, sonra günde en fazla 1).
 func refill_adoption(all: bool = false) -> void:
+	if not ADOPTION_ENABLED:
+		adoption.clear()
+		return
 	var start: Array = ["yavru", "kopek", "kedi"]
 	while adoption.size() < ADOPT_MAX:
 		var k: String = start[adoption.size()] if all else ""
