@@ -116,6 +116,10 @@ func build() -> void:
 	_geo.add_child(traffic)
 	traffic.build()
 	traffic.van = van._van
+	# Kaldırımlarda yürüyen, komşu dükkânlara girip çıkan insanlar
+	var peds := Pedestrians.new()
+	peds.name = "Yayalar"
+	_geo.add_child(peds)
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)

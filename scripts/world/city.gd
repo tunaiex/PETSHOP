@@ -14,6 +14,68 @@ const TREE := "res://assets/models/store/bina/tree_garden.glb"
 const LAMP := "res://assets/models/store/bina/street_lamp.glb"
 const CAR := "res://assets/models/store/bina/car_hatchback.glb"
 
+const SHOP_SHADER := """
+shader_type spatial;
+// Komşu dükkân vitrini (sahte iç mekân): arkada raf sıraları, sıcak tavan ışığı, cam yansıması.
+// Gündüz (open=1) aydınlık ve dolu; gece kapalı (karanlık).
+uniform float open = 1.0;
+uniform float night = 0.0;
+varying vec3 wpos;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float x = wpos.x;
+	float y = wpos.y;
+	float shop = floor(x / 3.2);
+	float seed = hash(vec2(shop, 7.0));
+	vec3 wall = mix(vec3(0.82, 0.78, 0.7), vec3(0.75, 0.82, 0.8), step(0.5, seed));
+	// raflar: yatay bantlar, üstlerinde renkli ürün lekeleri
+	float sx = fract(x / 3.2);
+	// derinlik hissi: vitrinin kenarları ve altı daha karanlık (iç mekânın gölgesi)
+	float depth = smoothstep(0.0, 0.18, sx) * smoothstep(1.0, 0.82, sx) * smoothstep(0.1, 0.9, y);
+	// arka duvarda raflar: dikmeler ve kat bantları
+	float shelf = step(0.93, fract(y * 2.2)) * step(0.45, y) * step(y, 2.25);
+	float upright = step(0.96, fract(x * 1.1));
+	vec2 cell = floor(vec2(x * 14.0, y * 2.2));
+	float inside = fract(x * 14.0);
+	vec3 goods = mix(vec3(0.55), vec3(hash(cell), hash(cell + 3.1), hash(cell + 7.7)), 0.45);
+	float has = step(0.3, hash(cell + 11.0)) * step(0.2, inside) * step(inside, 0.85) * step(0.5, y) * step(y, 2.2)
+		* step(fract(y * 2.2), 0.7);
+	vec3 col = mix(wall * 0.75, goods, has * 0.9);
+	col = mix(col, vec3(0.25, 0.22, 0.2), max(shelf, upright * step(0.45, y)));
+	// tezgâh (önde, alçak)
+	col = mix(col, vec3(0.22, 0.18, 0.15), step(y, 1.0) * step(0.15, sx) * step(sx, 0.55));
+	col *= (0.45 + 0.55 * depth) * (0.85 + 0.3 * smoothstep(1.2, 2.6, y)) * vec3(1.06, 1.0, 0.9);
+	vec3 lit = col * mix(1.0, 1.25, night);
+	EMISSION = lit * 0.35 * open;
+	vec3 closed = vec3(0.03, 0.035, 0.04);
+	vec3 c = mix(closed, lit, open);
+	// cam yansıması (fresnel)
+	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	// cam: gökyüzü ve karşı binaların yansıması
+	float refl = 0.12 + fr * 0.4 + 0.08 * smoothstep(2.0, 2.8, y);
+	vec3 sky = mix(vec3(0.55, 0.62, 0.7), vec3(0.08, 0.09, 0.12), night);
+	ALBEDO = mix(c, sky, refl);
+	ROUGHNESS = 0.05;
+	SPECULAR = 0.9;
+}
+"""
+
+const SHUTTER_SHADER := """
+shader_type spatial;
+// Kepenk: kapalıyken görünür (gece), açıkken toplanmış (kaybolur)
+uniform float closed = 0.0;
+varying vec3 wpos;
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	if (closed < 0.5) { discard; }
+	float slat = 0.5 + 0.5 * sin(wpos.y * 70.0);
+	ALBEDO = vec3(0.55, 0.56, 0.57) * (0.85 + 0.15 * slat);
+	METALLIC = 0.8;
+	ROUGHNESS = 0.45;
+}
+"""
+
 const WINDOW_SHADER := """
 shader_type spatial;
 // Apartman pencereleri: gündüz gök yansıması, gece rastgele odalar sarı ışıkla yanar
@@ -35,6 +97,8 @@ void fragment() {
 """
 
 var _win_mat: ShaderMaterial
+var _shop_mat: ShaderMaterial      ## komşu dükkân vitrini: gündüz aydınlık iç mekân
+var _shutter_mat: ShaderMaterial   ## kepenk: sadece kapalıyken (gece) görünür
 var _signs: Array = []        ## StandardMaterial3D
 var _lamps: Array = []        ## [OmniLight3D, StandardMaterial3D or null]
 var _plaster: Dictionary = {}
@@ -49,6 +113,14 @@ func build() -> void:
 	var sh := Shader.new()
 	sh.code = WINDOW_SHADER
 	_win_mat.shader = sh
+	_shop_mat = ShaderMaterial.new()
+	var sh2 := Shader.new()
+	sh2.code = SHOP_SHADER
+	_shop_mat.shader = sh2
+	_shutter_mat = ShaderMaterial.new()
+	var sh3 := Shader.new()
+	sh3.code = SHUTTER_SHADER
+	_shutter_mat.shader = sh3
 	_ground()
 	# Dükkânın iki yanı (cephe dükkânla aynı hizada)
 	var x := -7.45
@@ -94,8 +166,12 @@ func _apt(kind: String, pos: Vector3, rot: float) -> void:
 			if mat == null:
 				continue
 			var nm := mat.resource_name
-			if nm.begins_with("Pencere") or nm.begins_with("Vitrin"):
+			if nm.begins_with("Pencere"):
 				m.set_surface_override_material(s, _win_mat)
+			elif nm.begins_with("Vitrin"):
+				m.set_surface_override_material(s, _shop_mat)
+			elif nm.begins_with("Kepenk"):
+				m.set_surface_override_material(s, _shutter_mat)
 			elif nm.begins_with("Siva"):
 				m.set_surface_override_material(s, _plaster_for(mat.albedo_color))
 			elif nm.begins_with("Tabela"):
@@ -237,6 +313,11 @@ func update_night() -> void:
 	var m: float = Game.minute
 	var night: float = smoothstep(17.5 * 60.0, 20.0 * 60.0, m)
 	_win_mat.set_shader_parameter("night", night)
+	# Esnaf 08:30-20:30 açık
+	var open: bool = m >= 8.5 * 60.0 and m < 20.5 * 60.0
+	_shop_mat.set_shader_parameter("open", 1.0 if open else 0.0)
+	_shop_mat.set_shader_parameter("night", night)
+	_shutter_mat.set_shader_parameter("closed", 0.0 if open else 1.0)
 	for t in _signs:
 		(t as StandardMaterial3D).emission_energy_multiplier = 1.6 * night
 	for l in _lamps:
