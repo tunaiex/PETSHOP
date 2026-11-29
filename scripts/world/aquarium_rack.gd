@@ -116,7 +116,17 @@ func _build_shop_frame() -> void:
 
 ## Siyah kabinli akvaryum duvarı: altta kapaklı dolap, kapalı yanlar ve arka, katlar arasında kalın
 ## siyah bantlar (ışık bandı), üstte kornişli kapak. Fotoğraftaki mağaza akvaryum sistemleri gibi.
+const CABINET_MODEL := "res://assets/models/props/akvaryum_kabin.glb"
+
+
 func _build_cabinet_frame() -> void:
+	# Blender'da yapılmış gerçekçi model (tools/blender/akvaryum_kabin.py); yoksa kutularla çiz
+	if ResourceLoader.exists(CABINET_MODEL):
+		var cm: Node3D = (load(CABINET_MODEL) as PackedScene).instantiate()
+		add_child(cm)
+		for c in cm.find_children("*", "MeshInstance3D", true, false):
+			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		return
 	var black := MeshKit.mat(Color(0.095, 0.11, 0.115), 0.34, 0.32)
 	var seam := MeshKit.mat(Color(0.12, 0.12, 0.13), 0.4)
 	var lv: Array = levels()
