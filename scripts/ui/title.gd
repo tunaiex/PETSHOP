@@ -204,6 +204,7 @@ func _new_game() -> void:
 		yes.pressed.connect(func():
 			Game.delete_save()
 			Game.new_game()
+			Game.starter_shop()
 			_go())
 		row.add_child(yes)
 		var no := Button.new()
@@ -212,6 +213,7 @@ func _new_game() -> void:
 		row.add_child(no)
 		return
 	Game.new_game()
+	Game.starter_shop()
 	_go()
 
 

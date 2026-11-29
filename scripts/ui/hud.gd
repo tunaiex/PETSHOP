@@ -2101,7 +2101,8 @@ func show_report(r: Dictionary) -> void:
 		_btn(body, "Yeni oyun", func():
 			Game.delete_save()
 			get_tree().reload_current_scene.call_deferred()
-			Game.new_game())
+			Game.new_game()
+			Game.starter_shop())
 	else:
 		if r.debt_days > 0:
 			body.add_child(_lbl("⚠ Borçtasın! %d gün daha borçta kalırsan dükkân kapanır." % (3 - r.debt_days), 21, C_BAD))
@@ -2122,6 +2123,7 @@ func open_menu() -> void:
 	_btn(body, "Yeni oyun (kayıt silinir)", func():
 		Game.delete_save()
 		Game.new_game()
+		Game.starter_shop()
 		get_tree().reload_current_scene.call_deferred())
 
 

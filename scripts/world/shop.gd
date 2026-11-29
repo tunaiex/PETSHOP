@@ -414,10 +414,22 @@ func _finish_surface(piece: Node3D, base: String) -> void:
 	if base == "floor_concrete_120" and not in_pet_room:
 		return
 	if not _mat_cache.has("shop_floor"):
-		_mat_cache["shop_floor"] = MeshKit.shader_mat("res://shaders/stone_floor.gdshader", {
-			"stone": load("res://assets/textures/terrazzo_color.jpg"),
-			"relief": load("res://assets/textures/terrazzo_normal.png"),
-			"finish": load("res://assets/textures/terrazzo_rough.jpg")})
+		# Sıcak meşe parke (tools/doku_parke.py): cilalı, hafif yansıyan
+		var pk := StandardMaterial3D.new()
+		pk.albedo_texture = load("res://assets/textures/parke_color.jpg")
+		pk.normal_enabled = true
+		pk.normal_texture = load("res://assets/textures/parke_normal.png")
+		pk.normal_scale = 0.7
+		pk.roughness_texture = load("res://assets/textures/parke_rough.jpg")
+		pk.roughness = 1.0
+		pk.clearcoat_enabled = true
+		pk.clearcoat = 0.35
+		pk.clearcoat_roughness = 0.25
+		pk.uv1_triplanar = true
+		pk.uv1_world_triplanar = true
+		pk.uv1_scale = Vector3.ONE / 2.4
+		pk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_mat_cache["shop_floor"] = pk
 		_mat_cache["acoustic"] = MeshKit.shader_mat("res://shaders/ceiling.gdshader", {"bounce": 0.075})
 		_mat_cache["plaster"] = MeshKit.shader_mat("res://shaders/wall.gdshader", {
 			"plaster_tex": load("res://assets/textures/plaster_color.jpg"),
@@ -426,7 +438,7 @@ func _finish_surface(piece: Node3D, base: String) -> void:
 			"wood_tex": load("res://assets/textures/ahsap_lambri_color.jpg"),
 			"wood_nrm": load("res://assets/textures/ahsap_lambri_normal.png"),
 			"wood_rgh": load("res://assets/textures/ahsap_lambri_rough.jpg"),
-			"use_wood": true})
+			"use_wood": true, "paint": Color(0.94, 0.89, 0.8)})
 		_mat_cache["glass"] = MeshKit.shader_mat("res://shaders/cam.gdshader", {})
 		var ep := StandardMaterial3D.new()
 		ep.albedo_texture = load("res://assets/textures/epoksi_color.jpg")
@@ -601,6 +613,9 @@ func _lights() -> void:
 				l.visible = false
 				_street_lights.append([l, null])
 			else:
+				# Sıcak beyaz (≈3000 K): fotoğraftaki samimi dükkân havası
+				l.light_color = Color(1.0, 0.84, 0.66)
+				l.light_energy *= 1.15
 				_room_lights.append(l)
 	_build_rain()
 	Game.power_changed.connect(_on_power)
@@ -907,6 +922,60 @@ func _wall_decor() -> void:
 		_frames.append(holder)
 	Game.furniture_changed.connect(_update_frames)
 	_update_frames()
+	# Bölüm tabelaları: koyu yeşil pano, altın çerçeve, krem yazı (duvara monte, tavana yakın)
+	var signs := [
+		["AKVARYUM DÜNYASI", Vector3(x0 + 0.03, 2.68, 0.4), PI * 0.5, 2.2],
+		["KUŞ BÖLÜMÜ", Vector3(x1 - 0.03, 2.68, -1.6), -PI * 0.5, 1.5],
+		["KEDİ & KÖPEK MAMALARI", Vector3(2.4, 2.68, z0 + 0.03), 0.0, 2.4],
+		["AKSESUAR & BAKIM", Vector3(-3.2, 2.68, z0 + 0.03), 0.0, 2.0],
+		["KEDİ & KÖPEK ODASI →", Vector3(5.4, 2.52, z0 + 0.03), 0.0, 2.2],
+	]
+	var board := StandardMaterial3D.new()
+	board.albedo_color = Color(0.16, 0.27, 0.21)
+	board.roughness = 0.55
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(0.82, 0.68, 0.38)
+	gold.metallic = 1.0
+	gold.roughness = 0.35
+	for sg in signs:
+		var hs := Node3D.new()
+		hs.position = sg[1]
+		hs.rotation.y = sg[2]
+		root.add_child(hs)
+		var w: float = sg[3]
+		MeshKit.box(hs, Vector3(w + 0.04, 0.36, 0.025), Vector3(0, 0, 0.012), gold)
+		MeshKit.box(hs, Vector3(w, 0.32, 0.03), Vector3(0, 0, 0.018), board)
+		var lb := Label3D.new()
+		lb.text = sg[0]
+		lb.font_size = 64
+		lb.pixel_size = 0.0028
+		lb.outline_size = 0
+		lb.modulate = Color(0.95, 0.9, 0.76)
+		lb.position = Vector3(0, 0, 0.035)
+		lb.double_sided = false
+		hs.add_child(lb)
+		# küçük sarı spot: tabelayı yıkar
+		var sp := SpotLight3D.new()
+		sp.light_color = Color(1.0, 0.82, 0.6)
+		sp.light_energy = 0.8
+		sp.spot_range = 1.2
+		sp.spot_angle = 50.0
+		sp.position = Vector3(0, 0.45, 0.35)
+		sp.rotation_degrees = Vector3(-60, 0, 0)
+		hs.add_child(sp)
+	# Kapının içinde "HOŞ GELDİN" paspası
+	var mat_m := StandardMaterial3D.new()
+	mat_m.albedo_texture = load("res://assets/textures/paspas_hosgeldin.jpg")
+	mat_m.roughness = 0.95
+	var mat_mesh := MeshInstance3D.new()
+	var mq := QuadMesh.new()
+	mq.size = Vector2(1.6, 0.9)
+	mat_mesh.mesh = mq
+	mat_mesh.material_override = mat_m
+	mat_mesh.rotation_degrees.x = -90.0          # yazı içeri girerken okunur
+	mat_mesh.position = Vector3(DOOR.x, 0.008, DOOR.z - 0.75)
+	mat_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mat_mesh)
 
 
 var _frames: Array = []

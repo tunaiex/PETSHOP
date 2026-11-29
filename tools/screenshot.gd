@@ -35,11 +35,14 @@ var _shots := [
 	["kasa_pos", Vector3(3.6, 0.05, 3.6), -90.0, -14.0, true, "kasa_pos"],
 	["akv_yakin", Vector3(2.6, 0.05, 1.45), 0.0, -8.0, true],
 	["akv_cok_yakin", Vector3(2.75, -0.35, 0.95), 0.0, -2.0, true],
+	["baslangic", Vector3(5.2, 0.05, 4.2), 52.0, -9.0, false, "starter"],
+	["baslangic2", Vector3(2.0, 0.05, 3.0), 120.0, -6.0, false, "starter"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
 var _out := "user://shots"
 var _built := false
+var _seen_starter := false
 
 
 func _initialize() -> void:
@@ -120,6 +123,12 @@ func _process(_d: float) -> bool:
 				ctr.pos.add_line("Paslanmaz Mama Kabı", 65)
 				ctr.pos.add_line("Neon Tetra", 25)
 				ctr.pos.show_payment(270, 300, false)
+			"starter":
+				if not _seen_starter:
+					_seen_starter = true
+					_game.starter_shop()
+					for tk in _game.tanks:
+						_game.tank_changed.emit(tk.id)
 			"kepce":
 				_main.hud._open_catch(null, 100, "", 0, {"neon": 2})
 			"telefon":
