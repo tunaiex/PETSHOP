@@ -896,3 +896,26 @@ func _wall_decor() -> void:
 		pic.material_override = pm
 		pic.position = Vector3(0, 0, 0.036)
 		holder.add_child(pic)
+		_frames.append(holder)
+	Game.furniture_changed.connect(_update_frames)
+	_update_frames()
+
+
+var _frames: Array = []
+
+
+## Önüne uzun bir mobilya (akvaryum duvarı, raf) konursa çerçeve gizlenir: içinden geçmesin
+func _update_frames() -> void:
+	for h in _frames:
+		var fr: Node3D = h
+		var hide := false
+		for f in Game.furniture:
+			var info: Dictionary = FurnitureDB.item(str(f.type))
+			if float(info.get("height", 0.0)) < 1.75:
+				continue
+			var sz: Vector2 = info.get("size", Vector2.ONE)
+			var half: float = max(sz.x, sz.y) * 0.5 + 0.35
+			if abs(float(f.x) - fr.position.x) < half and abs(float(f.z) - fr.position.z) < half:
+				hide = true
+				break
+		fr.visible = not hide
