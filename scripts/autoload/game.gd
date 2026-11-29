@@ -18,7 +18,7 @@ const SAVE_PATH := "user://kayit.json"
 const OPEN_MINUTE := 9 * 60
 const CLOSE_MINUTE := 19 * 60
 const PREP_MINUTE := 8 * 60 + 30
-const SECONDS_PER_MINUTE := 0.5
+const SECONDS_PER_MINUTE := 1.0
 const RENT := 300
 const RENT_GROWTH := 25 ## Kira her gün artar (enflasyon!)
 const START_MONEY := 4000
@@ -102,7 +102,7 @@ func new_game() -> void:
 	phase = "prep"
 	reputation = 50.0
 	debt_days = 0
-	stock = {"yem": 4, "su_duzenleyici": 2}
+	stock = {}
 	tanks.clear()
 	furniture.clear()
 	_fuid = 1
@@ -121,52 +121,7 @@ func new_game() -> void:
 	loan = {}
 	branches = 0
 	_reset_stats()
-	for f in starter_layout():
-		add_furniture(f[0], f[1], f[2], f[3])
 	roll_day()
-
-
-## Hazır eşyalar: mağaza sahnesindeki (scenes/magaza.tscn) "Esyalar" altındaki EsyaYeri düğümleri.
-## Sahne yoksa ya da eşya yeri yoksa aşağıdaki varsayılan liste kullanılır.
-func starter_layout() -> Array:
-	var path := "res://scenes/magaza.tscn"
-	if not ResourceLoader.exists(path):
-		return STARTER_LAYOUT
-	var st: SceneState = (load(path) as PackedScene).get_state()
-	var out: Array = []
-	for i in st.get_node_count():
-		var tip := ""
-		var xf := Transform3D.IDENTITY
-		for k in st.get_node_property_count(i):
-			match str(st.get_node_property_name(i, k)):
-				"tip":
-					tip = str(st.get_node_property_value(i, k))
-				"transform":
-					xf = st.get_node_property_value(i, k)
-		if tip != "" and FurnitureDB.ITEMS.has(tip) and str(st.get_node_path(i)).contains("Esyalar"):
-			out.append([tip, xf.origin.x, xf.origin.z, rad_to_deg(xf.basis.get_euler().y)])
-	return out if not out.is_empty() else STARTER_LAYOUT
-
-
-## Hazır dükkân: rafları, dolapları ve kasası yerinde ama bomboş gelir (ürünleri oyuncu dizer).
-const STARTER_LAYOUT := [
-	# Sol duvar boyunca 5 duvar rafı
-	["duvar_rafi_m", -6.88, 2.9, 90.0], ["duvar_rafi_m", -6.88, 1.7, 90.0], ["duvar_rafi_m", -6.88, 0.5, 90.0],
-	["duvar_rafi_m", -6.88, -0.7, 90.0], ["kose_rafi", -6.66, -3.05, 90.0],
-	# İki reyon sırası, aralarda geniş koridor
-	["reyon", -4.0, 0.0, 90.0], ["reyon", -4.0, 1.3, 90.0], ["reyon_basi", -4.0, 2.25, 0.0],
-	["reyon", -1.6, 0.0, 90.0], ["reyon", -1.6, 1.3, 90.0], ["reyon_basi", -1.6, 2.25, 0.0],
-	# Arka duvarda soğutucular
-	["buzdolabi", -5.6, -3.08, 0.0], ["buzdolabi", -4.25, -3.08, 0.0],
-	["dondurucu_dik", -3.1, -3.06, 0.0], ["dondurucu_dik", -2.3, -3.06, 0.0], ["icecek_dolabi", -1.5, -3.2, 0.0],
-	["sandik_dondurucu", 1.0, -2.9, 0.0],
-	# Sağ duvar rafları (kasanın gerisinde değil)
-	["duvar_rafi_m", 6.88, -2.8, 270.0], ["duvar_rafi_m", 6.88, -1.6, 270.0], ["duvar_rafi_m", 6.88, -0.4, 270.0],
-	["sergi_masasi", 3.2, 2.0, 0.0],
-	# Kasa: arkasında 1 m geçit
-	["kasa", 5.6, 3.3, 270.0], ["kasa_onu_raf", 5.6, 1.9, 270.0], ["delikli_pano", 7.08, 3.3, 270.0],
-	["sepet_standi", -0.6, 4.35, 180.0],
-]
 
 
 # ---------------------------------------------------------------- Mobilya
@@ -183,8 +138,8 @@ func count_furniture(type: String) -> int:
 
 
 ## Satın alınmış bir eşyayı kaydeder. Akvaryumsa yeni (çıplak) bir tank oluşturur.
-func add_furniture(type: String, x: float, z: float, rot: float) -> Dictionary:
-	var e := {"uid": _fuid, "type": type, "x": x, "z": z, "rot": rot}
+func add_furniture(type: String, x: float, z: float, rot: float, y: float = 0.0, support: int = -1) -> Dictionary:
+	var e := {"uid": _fuid, "type": type, "x": x, "z": z, "rot": rot, "y": y, "support": support}
 	_fuid += 1
 	if FurnitureDB.is_pen(type):
 		var info: Dictionary = FurnitureDB.item(type)
@@ -226,10 +181,21 @@ func add_furniture(type: String, x: float, z: float, rot: float) -> Dictionary:
 	return e
 
 
-func move_furniture(uid: int, x: float, z: float, rot: float) -> void:
+func move_furniture(uid: int, x: float, z: float, rot: float, y: float = 0.0, support: int = -1) -> void:
 	var e := furniture_by_uid(uid)
 	if e.is_empty():
 		return
+	var change := deg_to_rad(float(e.rot)-rot)
+	for item in furniture:
+		if int(item.get("support",-1)) != uid:
+			continue
+		var offset := Vector2(float(item.x)-float(e.x),float(item.z)-float(e.z)).rotated(change)
+		item.x = x + offset.x
+		item.z = z + offset.y
+		item.rot = fposmod(float(item.rot)+rot-float(e.rot),360)
+		item.y = float(item.get("y",0)) + y - float(e.get("y",0))
+	e.y = y
+	e.support = support
 	e.x = x
 	e.z = z
 	e.rot = rot
@@ -347,6 +313,9 @@ func sell_furniture(uid: int) -> String:
 	var e := furniture_by_uid(uid)
 	if e.is_empty():
 		return "Eşya bulunamadı."
+	for item in furniture:
+		if int(item.get("support",-1)) == uid:
+			return "Önce masanın üstündeki eşyayı taşı."
 	if e.has("tank"):
 		var t: Dictionary = tanks[int(e.tank)]
 		if not t.fish.is_empty():
@@ -388,6 +357,9 @@ func stock_shelf(uid: int, pid: String, n: int) -> int:
 	var e := furniture_by_uid(uid)
 	if e.is_empty() or not e.has("shelf") or not FurnitureDB.shelf_accepts(e.type, pid):
 		return 0
+	for item in furniture:
+		if int(item.get("support", -1)) == uid:
+			return 0
 	var cap: int = shelf_capacity(e)
 	var move: int = min(n, int(stock.get(pid, 0)), cap - shelf_total(e))
 	if move <= 0:
@@ -506,7 +478,7 @@ func release_to_tank(tank_id: int) -> String:
 	var t: Dictionary = tanks[tank_id]
 	var sp: String = carrying.species
 	var err: String = TankSim.check_add(t, sp)
-	var home_ok: bool = TankSim.habitat_of(t) == FishDB.habitat(sp) and bool(t.get("salt", false)) == FishDB.is_salt(sp)
+	var home_ok: bool = TankSim.accepts_habitat(t, sp) and bool(t.get("salt", false)) == FishDB.is_salt(sp)
 	if not home_ok:
 		return err
 	if err.begins_with("Tankta yer yok"):
@@ -555,6 +527,9 @@ func carry_to_shelf(shelf_uid: int) -> int:
 	if not FurnitureDB.shelf_accepts(e.type, carrying.pid):
 		notify.emit("Bu ürün buraya konmaz (%s)." % ("soğutucuya sadece donuk/soğuk ürün" if FurnitureDB.item(e.type).get("shelf", {}).get("cold", false) else "soğuk ürün soğutucuda durmalı"), "bad")
 		return 0
+	for item in furniture:
+		if int(item.get("support", -1)) == shelf_uid:
+			return 0
 	var cap: int = shelf_capacity(e)
 	var move: int = min(int(carrying.n), cap - shelf_total(e))
 	if move <= 0:
@@ -670,11 +645,13 @@ func add_money(v: int) -> void:
 
 
 func can_afford(v: int) -> bool:
-	return money >= v
+	return v == 0 or money >= v
 
 
 func spend(v: int) -> bool:
-	if money < v:
+	if v == 0:
+		return true
+	if not can_afford(v):
 		notify.emit("Yeterli paran yok.", "bad")
 		return false
 	add_money(-v)

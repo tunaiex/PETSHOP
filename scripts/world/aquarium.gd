@@ -8,8 +8,8 @@ const TH := 0.55
 const TD := 0.5
 const STAND_H := 0.82
 const GRAVEL := 0.07
-const CABINET_MODEL := "res://assets/modeller/akvaryum/akvaryum_dolabi.glb"
-const RACK_TANK_MODEL := "res://assets/modeller/akvaryum/isikli_akvaryum.glb"
+const CABINET_MODEL := "res://assets/models/props/akvaryum_dolabi.glb"
+const RACK_TANK_MODEL := "res://assets/models/props/isikli_akvaryum.glb"
 ## Raf akvaryumu iç ölçüleri (yaklaşık 95 × 50 × 52 cm cam tank)
 const RACK_TW := 0.9
 const RACK_TH := 0.48
@@ -19,6 +19,8 @@ var tank_id: int = 0
 var wood_stand: bool = false ## true: hazır ceviz dolap modeli, false: beyaz modern dolap
 var _built_salt: bool = false
 var _fish: Dictionary = {}  ## uid -> Fish
+const CURRENT_DIR := Vector2(-0.94, 0.34)
+var _grass_mat: ShaderMaterial
 var _water_mat: ShaderMaterial
 var _surface_mat: ShaderMaterial
 var _glass_mat: ShaderMaterial
@@ -41,7 +43,7 @@ var _water_h: float = TH - 0.06
 var rack_level: int = -1
 ## "hamster" / "civciv": suyu olmayan hayvan kafesi. "" ise akvaryum.
 var pen: String = ""
-const PEN_MODEL_CHICK := "res://assets/modeller/kafes/civciv_kafesi.glb"
+const PEN_MODEL_CHICK := "res://assets/models/props/civciv_kafesi.glb"
 const CHICK_D := 1.05      ## civciv kafesi çapı
 const CHICK_FLOOR := 0.07  ## kafes tabanı yüksekliği
 var _rack_size: Vector2 = Vector2.ZERO
@@ -60,6 +62,7 @@ func setup(id: int, wood: bool = false, terra: bool = false) -> void:
 	_rebuild_content()
 	Game.tank_changed.connect(_on_tank_changed)
 	Game.power_changed.connect(func(on):
+		_update_current(on)
 		if is_instance_valid(_light):
 			_light.visible = on)
 
@@ -102,7 +105,7 @@ func setup_shelf(id: int, level: int, y0: float, size: Vector2, height: float) -
 
 ## Hamster / civciv kafesi kurulumu
 var _pen_colors: Array = []
-const BIRD_CAGE_MODEL := "res://assets/modeller/kafes/kus_kafesi.glb"
+const BIRD_CAGE_MODEL := "res://assets/models/props/kus_kafesi.glb"
 const BIRD_STAND := 0.75   ## kuş kafesi sehpasının üst yüzeyi
 const BIRD_W := 0.72       ## kafes tabanı genişliği
 
@@ -115,6 +118,11 @@ func setup_pen(id: int, kind: String, colors: Array = []) -> void:
 		_td = BIRD_W * 0.8 - 0.08
 		_th = 0.55
 		_y0 = BIRD_STAND + 0.105
+	elif kind == "kucuk_hayvan":
+		_tw = .85
+		_td = .54
+		_th = .53
+		_y0 = .09
 	elif kind == "hamster":
 		_tw = RACK_TW
 		_th = RACK_TH
@@ -145,6 +153,22 @@ func _on_tank_changed(id: int) -> void:
 # ------------------------------------------------------------------ İnşa
 
 func _build_static() -> void:
+	if pen == "kucuk_hayvan":
+		var cage: Node3D = preload("res://assets/models/props/kucuk_hayvan_kafesi.glb").instantiate()
+		var box := MeshKit.model_aabb(cage)
+		var factor := Vector3(1.15,.76,.75) / box.size
+		cage.scale *= factor
+		cage.position -= Vector3(box.get_center().x,box.position.y,box.get_center().z)*factor
+		add_child(cage)
+		_label = Label3D.new()
+		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_label.pixel_size = .002
+		_label.font_size = 23
+		_label.position = Vector3.UP*.83
+		add_child(_label)
+		Interactable.create(self,Vector3(1.15,.76,.75),Vector3.UP*.38,get_prompt,interact)
+		MeshKit.box(self,Vector3(1.15,.1,.75),Vector3.UP*.05,MeshKit.mat(Color("564838")),true)
+		return
 	if pen == "hamster":
 		_build_hamster_stand()
 		_build_rack_tank()
@@ -189,9 +213,10 @@ func _build_static() -> void:
 			MeshKit.box(self, Vector3(0.012, _th, 0.012), Vector3(x, y0 + _th * 0.5, z), dark)
 
 	# Arka fon (koyu lacivert, gerçek akvaryumlardaki gibi)
-	var bg := StandardMaterial3D.new()
-	bg.albedo_color = Color(0.02, 0.05, 0.07)
-	bg.roughness = 0.9
+	var backing: Color = rack_style.get("bg", Color(0.02, 0.05, 0.07))
+	var bg: Material = MeshKit.mat(backing, 0.85)
+	if rack_style.get("bg_glow", false):
+		bg = MeshKit.shader_mat("res://shaders/tank_back.gdshader", {"backing": backing, "phase": float(tank_id)})
 	MeshKit.box(self, Vector3(_tw - 0.01, _th - 0.01, 0.004), Vector3(0, y0 + _th * 0.5, -_td * 0.5 - 0.004), bg)
 
 	# Kapak / lamba
@@ -297,7 +322,7 @@ func _build_rack_tank() -> void:
 	# Etiket: ön camın alt kenarında, tek satır
 	_label = Label3D.new()
 	_label.font_size = 22
-	_label.pixel_size = 0.001
+	_label.pixel_size = 0.00072
 	_label.outline_size = 5
 	_label.outline_modulate = Color(0, 0, 0, 0.8)
 	_label.modulate = Color(0.95, 0.95, 0.92)
@@ -402,7 +427,7 @@ func _build_bird_cage() -> void:
 	_glass_mat = null
 	_label = Label3D.new()
 	_label.font_size = 22
-	_label.pixel_size = 0.001
+	_label.pixel_size = 0.00072
 	_label.outline_size = 5
 	_label.outline_modulate = Color(0, 0, 0, 0.8)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -466,7 +491,7 @@ func _build_chick_cage() -> void:
 	_glass_mat = null
 	_label = Label3D.new()
 	_label.font_size = 22
-	_label.pixel_size = 0.001
+	_label.pixel_size = 0.00072
 	_label.outline_size = 5
 	_label.outline_modulate = Color(0, 0, 0, 0.8)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -622,6 +647,7 @@ func _gravel_h() -> float:
 func _rebuild_content() -> void:
 	if _content:
 		_content.queue_free()
+	_grass_mat = null
 	_fish.clear()
 	_content = Node3D.new()
 	add_child(_content)
@@ -641,7 +667,11 @@ func _rebuild_content() -> void:
 	rng.seed = 4242 + tank_id * 131
 
 	# Taban: çakıl / kum ya da çıplak cam
-	_gravel_mat = MeshKit.shader_mat("res://shaders/gravel.gdshader")
+	_gravel_mat = MeshKit.shader_mat("res://shaders/gravel.gdshader", {
+		"scanned": str(d.get("gravel", "")) != "",
+		"bed_color": load("res://assets/textures/aquarium/coral_gravel_diff.jpg"),
+		"bed_normal": load("res://assets/textures/aquarium/coral_gravel_nor_gl.jpg"),
+		"bed_roughness": load("res://assets/textures/aquarium/coral_gravel_rough.jpg")})
 	match str(d.get("gravel", "")):
 		"white":
 			_gravel_mat.set_shader_parameter("color_a", Color(0.95, 0.92, 0.85))
@@ -657,7 +687,7 @@ func _rebuild_content() -> void:
 
 	# Su
 	_water_mat = MeshKit.shader_mat("res://shaders/water.gdshader")
-	_surface_mat = MeshKit.shader_mat("res://shaders/water.gdshader", {"is_surface": true})
+	_surface_mat = MeshKit.shader_mat("res://shaders/water.gdshader", {"is_surface": true, "current_dir": CURRENT_DIR})
 	if _built_salt:
 		_water_mat.set_shader_parameter("clean_color", Color(0.35, 0.7, 0.95))
 		_surface_mat.set_shader_parameter("clean_color", Color(0.35, 0.7, 0.95))
@@ -733,9 +763,76 @@ func _rebuild_content() -> void:
 	sync()
 
 
-const DECOR_MODEL := "res://assets/modeller/dekor/%s.glb"
-## Dekor yuvaları (tank yerel x,z). Bitkiler arka sıraya dizilir.
-const SLOTS := [Vector2(-0.38, -0.08), Vector2(0.36, -0.06), Vector2(-0.02, -0.1), Vector2(0.16, 0.08), Vector2(-0.22, 0.1), Vector2(0.48, 0.12), Vector2(-0.5, 0.06), Vector2(0.04, 0.13)]
+const DECOR_MODEL := "res://assets/models/decor/%s.glb"
+## Keep the return near the rear right clear. Coordinates and footprints are in metres.
+func _decor_position(target: Vector2, used: Array[Vector3], bed: Rect2, radius: float) -> Vector3:
+	var best := Vector3.ZERO
+	var best_score := -INF
+	for col in 23:
+		for row in 11:
+			var point := bed.position + bed.size * Vector2((col + 0.5) / 23.0, (row + 0.5) / 11.0)
+			var edge := point - bed.position
+			var room := minf(minf(edge.x, bed.size.x - edge.x), minf(edge.y, bed.size.y - edge.y))
+			for item in used:
+				room = minf(room, point.distance_to(Vector2(item.x, item.y)) - item.z - 0.005)
+			var score := minf(room - radius, 0.0) * 100.0 - point.distance_to(target)
+			if score > best_score:
+				best_score = score
+				best = Vector3(point.x, point.y, clampf(room, 0.001, radius))
+	return best
+
+
+func _update_current(powered: bool) -> void:
+	var flow := 0.21
+	if powered and not _is_dry():
+		flow += 0.16 * float(data().filter)
+		if rack_style.get("sponge", false) or data().get("air", false):
+			flow += 0.30
+	for mat in [_surface_mat, _grass_mat]:
+		if mat:
+			mat.set_shader_parameter("flow", minf(flow, 1.0))
+
+
+func _plant_carpet(bed: Rect2, used: Array[Vector3], y: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17189 + tank_id * 101
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.use_custom_data = true
+	instances.mesh = MeshKit.hairgrass_tuft()
+	var nx := maxi(1, floori(bed.size.x / 0.025))
+	var nz := maxi(1, floori(bed.size.y / 0.025))
+	instances.instance_count = nx * nz
+	var count := 0
+	for ix in nx:
+		for iz in nz:
+			var uv := Vector2((ix + rng.randf_range(0.18, 0.82)) / nx, (iz + rng.randf_range(0.18, 0.82)) / nz)
+			var point := bed.position + bed.size * uv
+			var bank := 0.5 + 0.5 * sin(uv.x * 8.0 + uv.y * 3.0 + float(tank_id))
+			var density := 0.83 + 0.16 * bank - 0.25 * smoothstep(0.65, 1.0, uv.y)
+			if rng.randf() > density:
+				continue
+			var blocked := false
+			for item in used:
+				if point.distance_squared_to(Vector2(item.x, item.y)) < item.z * item.z * 0.40:
+					blocked = true
+					break
+			if blocked:
+				continue
+			var scale_y := rng.randf_range(0.64, 1.12) * lerpf(0.82, 1.18, bank)
+			var xf := Transform3D(Basis.from_scale(Vector3(1, scale_y, 1)), Vector3(point.x, y, point.y))
+			instances.set_instance_transform(count, xf)
+			instances.set_instance_custom_data(count, Color(point.dot(CURRENT_DIR), rng.randf(), rng.randf(), 1))
+			count += 1
+	instances.visible_instance_count = count
+	var carpet := MultiMeshInstance3D.new()
+	carpet.name = "SuCimi"
+	carpet.multimesh = instances
+	carpet.extra_cull_margin = 0.04
+	carpet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grass_mat = MeshKit.shader_mat("res://shaders/hairgrass.gdshader", {"current_dir": CURRENT_DIR})
+	carpet.material_override = _grass_mat
+	_content.add_child(carpet)
 
 
 ## Hazır dekor modelini en uzun kenarı `size` olacak şekilde zemine koyar. Model yoksa false.
@@ -743,15 +840,12 @@ func _place_decor(name_id: String, size: float, pos: Vector3, rot: float) -> boo
 	var path := DECOR_MODEL % name_id
 	if not ResourceLoader.exists(path):
 		return false
-	var n: Node3D = (load(path) as PackedScene).instantiate()
-	var box := AABB()
-	var first := true
-	for c in n.find_children("*", "MeshInstance3D", true, false):
-		var mi: MeshInstance3D = c
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var b: AABB = mi.transform * mi.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
+	var n := Node3D.new()
+	n.add_child((load(path) as PackedScene).instantiate())
+	var box := MeshKit.model_aabb(n)
+	if box.size.length_squared() < 0.000001:
+		n.free()
+		return false
 	var k: float = size / max(box.size.x, max(box.size.y, box.size.z))
 	n.scale = Vector3.ONE * k
 	n.rotation.y = rot
@@ -761,61 +855,95 @@ func _place_decor(name_id: String, size: float, pos: Vector3, rot: float) -> boo
 	return true
 
 
+func decor_bed() -> Rect2:
+	var bed := Rect2(-_tw * .5 + .032, -_td * .5 + .032, _tw - .064, _td - .064)
+	if terrarium:
+		bed.size.x = maxf(.10, bed.size.x - ISLAND_W - .15)
+	return bed
+
+
+func decor_floor() -> float:
+	return _y0 + _gravel_h()
+
+
+func decor_view_height() -> float:
+	return clampf(_water_h - _gravel_h() - .025, .075, .34)
+
+
 func _build_decor(rng: RandomNumberGenerator) -> void:
-	var y0 := _y0 + _gravel_h()
+	var y0 := decor_floor()
 	var decor: Array = data().get("decor", [])
-	var plant_i := 0
+	var layout: Dictionary = data().get("decor_layout", {})
+	var bed := decor_bed()
+	var used: Array[Vector3] = []
+	if data().filter > 0 or rack_style.get("sponge", false):
+		used.append(Vector3(_tw * 0.5 - 0.07, -_td * 0.5 + 0.065, 0.06))
+	var ordered: Array = []
+	for group in [["kok"], ["resif", "kaya", "kirik_kaya", "amfora", "deniz_yildizi", "kabuk", "kestane"], ["bitki", "kilic_bitki"]]:
+		for idx in decor.size():
+			if decor[idx] in group:
+				ordered.append(idx)
+	var mirror := 1.0 if tank_id % 2 == 0 else -1.0
 	var greens := [
 		[Color(0.06, 0.25, 0.06), Color(0.35, 0.75, 0.2)],
 		[Color(0.08, 0.3, 0.1), Color(0.55, 0.85, 0.3)],
 		[Color(0.2, 0.08, 0.05), Color(0.75, 0.3, 0.2)],
 	]
-	for i in decor.size():
-		var id: String = decor[i]
+	for i in ordered.size():
+		var id: String = decor[ordered[i]]
 		var info: Dictionary = FurnitureDB.DECOR.get(id, {})
 		if info.is_empty():
 			continue
-		var slot: Vector2 = SLOTS[i % SLOTS.size()]
+		var plant := id in ["bitki", "kilic_bitki"]
+		var span := minf(float(info.size), minf(_td * 0.80, bed.size.x * 0.50))
+		if id == "kok":
+			span = minf(span, _water_h * 0.94)
+		var radius := minf(span * (0.35 if plant else 0.62), bed.size.y * 0.47)
+		var flank := -1.0 if i % 2 == 0 else 1.0
+		var target := bed.get_center() + bed.size * Vector2(flank * mirror * 0.27, -0.31 if plant else (0.13 if i % 2 else -0.14))
+		var entry: Dictionary = layout.get(str(ordered[i]), {})
+		var footprint: Vector3
+		if entry.is_empty():
+			footprint = _decor_position(target, used, bed, radius)
+		else:
+			var edge := Vector2.ONE * minf(radius, minf(bed.size.x,bed.size.y)*.48)
+			var chosen := Vector2(float(entry.x),float(entry.z)).clamp(bed.position+edge,bed.end-edge)
+			footprint = Vector3(chosen.x,chosen.y,radius)
+		used.append(footprint)
+		var slot := Vector2(footprint.x, footprint.y)
+		var fit := minf(1.0, footprint.z / radius)
 		var rot: float = rng.randf() * TAU
+		rot = float(entry.get("rot",rot))
 		match id:
 			"bitki", "kilic_bitki":
-				var x: float = -_tw * 0.42 + fmod(plant_i * 0.37 + 0.1, _tw * 0.84)
-				plant_i += 1
 				var pal: Array = greens[2] if (id == "kilic_bitki" and rng.randf() < 0.4) else greens[rng.randi_range(0, 1)]
 				var mi := MeshInstance3D.new()
 				if id == "bitki":
-					mi.mesh = MeshKit.grass_clump(rng.randi() % 1000, rng.randi_range(7, 11), rng.randf_range(0.28, _water_h - 0.12))
-					mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"base_color": pal[0], "tip_color": pal[1]})
-					mi.position = Vector3(x, y0 - 0.01, -_td * 0.3 + rng.randf_range(-0.04, 0.04))
+					mi.mesh = MeshKit.grass_clump(rng.randi() % 1000, rng.randi_range(13, 18), rng.randf_range(0.28, _water_h - 0.12))
+					mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"base_color": pal[0], "tip_color": pal[1], "sway": 0.0 if _is_dry() else 1.0})
+					mi.position = Vector3(slot.x, y0 - 0.006, slot.y)
 				else:
-					mi.mesh = MeshKit.sword_plant(rng.randi() % 1000, rng.randi_range(8, 11), rng.randf_range(0.16, 0.22))
-					mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"base_color": pal[0], "tip_color": pal[1], "sway": 0.4})
-					mi.position = Vector3(x, y0 - 0.005, -_td * 0.12)
+					mi.mesh = MeshKit.sword_plant(rng.randi() % 1000, rng.randi_range(10, 14), rng.randf_range(0.17, 0.23))
+					mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"base_color": pal[0], "tip_color": pal[1], "sway": 0.0 if _is_dry() else 0.48, "broadleaf": true})
+					mi.position = Vector3(slot.x, y0 - 0.005, slot.y)
+				mi.scale = Vector3.ONE * fit
+				mi.rotation.y = rot
 				_content.add_child(mi)
 			"kok":
-				var pts: Array = []
-				var radii: Array = []
-				var dir: float = 1.0 if rng.randf() < 0.5 else -1.0
-				for k in 8:
-					var t: float = k / 7.0
-					pts.append(Vector3(slot.x - 0.2 * dir + t * 0.42 * dir, y0 + sin(t * PI) * 0.2 + t * 0.07, -0.08 + sin(t * 5.0) * 0.04))
-					radii.append(lerp(0.028, 0.008, t))
-				var wood := MeshInstance3D.new()
-				wood.mesh = MeshKit.tube(pts, radii)
-				wood.material_override = MeshKit.mat(Color(0.28, 0.2, 0.13), 0.9)
-				_content.add_child(wood)
+				_place_decor("dalgac_koku", span * fit, Vector3(slot.x, y0 - 0.003, slot.y), rot)
 			_:
-				var size: float = float(info.size) * rng.randf_range(0.85, 1.15)
-				size = min(size, _td * 0.7)
-				# Küçük tanklarda dekor camdan taşmasın
-				slot.x = clamp(slot.x, -_tw * 0.5 + size * 0.6 + 0.02, _tw * 0.5 - size * 0.6 - 0.02)
-				slot.y = clamp(slot.y, -_td * 0.5 + size * 0.5 + 0.02, _td * 0.5 - size * 0.5 - 0.02)
-				if not _place_decor(info.model, size, Vector3(slot.x, y0, slot.y), rot):
+				var size := span * fit
+				var model_id: String = "nehir_tasi" if id == "kaya" else info.model
+				if not _place_decor(model_id, size, Vector3(slot.x, y0, slot.y), rot):
 					var mi := MeshInstance3D.new()
 					mi.mesh = MeshKit.rock(rng.randi(), Vector3(size, size * 0.6, size * 0.7))
 					mi.material_override = MeshKit.mat(Color(0.5, 0.5, 0.48), 0.85)
 					mi.position = Vector3(slot.x, y0, slot.y)
 					_content.add_child(mi)
+
+	if not _is_dry() and str(data().get("gravel", "")) != "":
+		_plant_carpet(bed, used, y0 - 0.002)
+	_update_current(not Game.power_out)
 
 
 const ISLAND_W := 0.42
@@ -1055,7 +1183,7 @@ func get_prompt() -> String:
 	if Game.is_animal_box(Game.carrying):
 		return "Tank %d: %s ×%d içine bırak" % [tank_id + 1, FishDB.display_name(Game.carrying.species), int(Game.carrying.n)]
 	if pen != "":
-		return "%s %d: İncele" % [{"hamster": "Hamster kafesi", "civciv": "Civciv kafesi", "kus": "Kuş kafesi"}.get(pen, "Kafes"), tank_id + 1]
+		return "%s %d: İncele" % [{"hamster": "Hamster kafesi", "civciv": "Civciv kafesi", "kus": "Kuş kafesi", "kucuk_hayvan": "Küçük Hayvan Kafesi"}.get(pen, "Kafes"), tank_id + 1]
 	if TankSim.living(d).is_empty() and str(d.get("gravel", "")) == "":
 		return "Tank %d: Kur (kum, filtre, ısıtıcı, lamba...)" % (tank_id + 1)
 	return "Tank %d: İncele" % (tank_id + 1)

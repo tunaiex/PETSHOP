@@ -2,8 +2,7 @@ class_name FurnitureItem
 extends Node3D
 ## Kasa tezgâhı, saksı bitkileri ve paspas gibi genel eşyalar.
 
-## Model klasörleri (assets/modeller/<klasör>/<ad>.glb)
-const PROP_DIRS := ["bitki", "mobilya", "akvaryum", "kafes", "dekor"]
+const PROPS := "res://assets/models/props/%s.glb"
 
 var furniture_uid: int = 0
 var type: String = ""
@@ -20,6 +19,8 @@ func setup(uid: int, t: String, m: Node) -> void:
 			_build_counter()
 		"jenerator":
 			_build_generator()
+		"tank_masasi":
+			_build_tank_table(info)
 		"kamera":
 			_build_camera()
 		"paspas":
@@ -48,45 +49,50 @@ func setup(uid: int, t: String, m: Node) -> void:
 		it.set_meta("interact", self)
 
 
+func _build_tank_table(info: Dictionary) -> void:
+	var wood := MeshKit.mat(Color("826446"), 0.74)
+	var steel := MeshKit.mat(Color("2e3840"), 0.42, 0.62)
+	MeshKit.box(self, Vector3(info.size.x, 0.075, info.size.y), Vector3(0, info.height - 0.0375, 0), wood)
+	for x in [-0.77, 0.77]:
+		for z in [-0.52, 0.52]:
+			MeshKit.box(self, Vector3(0.07, 0.62, 0.07), Vector3(x, 0.31, z), steel)
+	for z in [-0.52, 0.52]:
+		MeshKit.box(self, Vector3(1.54, 0.075, 0.05), Vector3(0, 0.58, z), steel)
+
+
 func _prop(id: String) -> Node3D:
-	if id == "":
+	var path := PROPS % id
+	if not ResourceLoader.exists(path):
 		return null
-	for d in PROP_DIRS:
-		var path := "res://assets/modeller/%s/%s.glb" % [d, id]
-		if ResourceLoader.exists(path):
-			return (load(path) as PackedScene).instantiate()
-	return null
+	return (load(path) as PackedScene).instantiate()
 
 
 ## Kasa üstü cihazlar (tezgâha göre yerel konum, Y dönüşü) — mağaza paketinin yerleşiminden
-const COUNTER_PROPS := [
-	["cash_register_smart", Vector3(0.45, 0.9, -0.1), 180.0],
-	["barcode_scanner_smart", Vector3(0.2, 0.9, 0.05), 180.0],
-	["payment_terminal_smart", Vector3(0.6, 0.9, 0.25), 0.0],
-	["receipt_printer_smart", Vector3(0.75, 0.9, -0.25), 180.0],
-]
+var _sale_display: Label3D
 
 
 func _build_counter() -> void:
-	var store_counter: Node3D = FurnitureDB.instance_model("kasa")
-	if store_counter:
-		add_child(store_counter)
-		for pr in COUNTER_PROPS:
-			var path := FurnitureDB.STORE_MODEL % pr[0]
-			if ResourceLoader.exists(path):
-				var n: Node3D = (load(path) as PackedScene).instantiate()
-				FurnitureDB.hide_collision_meshes(n)
-				n.position = pr[1]
-				n.rotation_degrees.y = pr[2]
-				add_child(n)
-		return
-	var counter := _prop("kasa_tezgahi")
-	if counter:
-		# Model 0..2.62 x, -0.66..0.03 z aralığında; ortala. Müşteri yüzü modelde +Z.
-		counter.position = Vector3(-1.31, 0, 0.315)
-		add_child(counter)
-	else:
-		MeshKit.box(self, Vector3(2.6, 1.0, 0.7), Vector3(0, 0.5, 0), MeshKit.mat(Color(0.93, 0.92, 0.9), 0.5))
+	var model: Node3D = preload("res://assets/models/props/checkout_aegean.glb").instantiate()
+	add_child(model)
+	var rack := model.find_child("BagRack",true,false) as Node3D
+	if rack:
+		rack.position.x += 1.16
+	_sale_display = Label3D.new()
+	_sale_display.position = Vector3(-1.30,1.18,-.41)
+	_sale_display.rotation.y = PI
+	_sale_display.pixel_size = .0014
+	_sale_display.font_size = 22
+	_sale_display.modulate = Color("b8fbdd")
+	add_child(_sale_display)
+	set_sale_display("AEGEAN\nKasa hazır")
+	Interactable.create(self,Vector3(.50,.36,.40),Vector3(1.3,1.10,-.67),
+		func(): return "Laptop · AkvaPazar",
+		func(player): player.hud.open_laptop_market())
+
+
+func set_sale_display(message: String) -> void:
+	if _sale_display:
+		_sale_display.text = message
 
 
 func _build_generator() -> void:
@@ -147,22 +153,23 @@ func _build_plant(info: Dictionary) -> void:
 
 ## Kasada sırası gelen müşterinin durduğu yer (yazar kasanın önü)
 func register_point() -> Vector3:
-	return to_global(Vector3(0.45, 0, 0.8))
+	return to_global(Vector3(0, 0, 0.91))
 
 
 ## Müşterinin kasada baktığı nokta
 func register_face() -> Vector3:
-	return to_global(Vector3(0.45, 0, 0))
+	return to_global(Vector3(0, 0, 0))
 
 
 ## Kasiyerin durduğu yer (tezgâhın arkası)
 func cashier_point() -> Vector3:
-	return to_global(Vector3(0.45, 0, -0.75))
+	return to_global(Vector3(0, 0, -0.85))
 
 
 ## Sıradaki i. müşterinin yeri: tezgâh boyunca bir çizgi
 func queue_point(i: int) -> Vector3:
-	return to_global(Vector3(0.45 - 0.75 * (i + 1), 0, 0.85 + 0.12 * (i % 2)))
+	# Aralık geniş: sepetler (sol elde) önceki müşteriye değmesin
+	return to_global(Vector3(0.45 - 0.95 * (i + 1), 0, 0.85 + 0.12 * (i % 2)))
 
 
 func get_prompt() -> String:

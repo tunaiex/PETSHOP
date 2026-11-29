@@ -17,7 +17,9 @@ void fragment() {
 	vec2 p = v_wp.xz / 0.6;
 	vec2 f = fract(p);
 	float grid = 1.0 - smoothstep(0.0, 0.02, f.x) * smoothstep(1.0, 0.98, f.x) * smoothstep(0.0, 0.02, f.y) * smoothstep(1.0, 0.98, f.y);
-	float dots = step(0.86, hash(floor(v_wp.xz * 90.0)));
+	vec2 perforations = v_wp.xz * 90.0;
+	float detail = 1.0 - smoothstep(0.30, 0.95, max(fwidth(perforations).x, fwidth(perforations).y));
+	float dots = mix(0.14, step(0.86, hash(floor(perforations))), detail);
 	vec3 col = tile_color * (0.97 + hash(floor(p)) * 0.05) - dots * 0.05;
 	col = mix(col, grid_color, grid);
 	ALBEDO = col;

@@ -10,7 +10,7 @@ müşteriler pazarlık eder ve kira her gün artar.
 ![Yerleştirme modu](docs/yerlestirme.png)
 ![Deniz tankı](docs/akvaryum.png)
 ![Kasa ve müşteriler](docs/kasa.png)
-![Müşteri karakterleri (yürüme, bekleme, telefon)](docs/karakterler.png)
+![Müşteriler: sepet, raftan alma, akvaryuma bakma, kasa, poşet](docs/karakterler.png)
 ![Elde koli](docs/koli.png)
 ![Kepçe mini oyunu](docs/kepce.png)
 ![Kaplumbağa teraryumu](docs/teraryum.png)
@@ -105,19 +105,21 @@ Gövde şekli, yüzgeçler, renkler ve desen bu alanlardan otomatik üretilir.
 
 ## 3D modeller
 
-Projede hazır modeller var: 15 balık, 8 Mixamo müşteri karakteri, ceviz akvaryum dolabı,
+Projede hazır modeller var: 15 balık, 34 Microsoft Rocketbox insan karakteri (müşteri, yaşlı, genç, çocuk, kasiyer, bakımcı), ceviz akvaryum dolabı,
 kasa tezgâhı, metal duvar rafı, saksı bitkileri ve akvaryum dekorları. Kaynaklar ve lisanslar `assets/LISANSLAR.md` içinde
 (karakterler CC-BY 4.0, gerisi CC0).
 Hazır balık modelleri animasyonsuz geldiği için yüzme hareketi `shaders/fish_tex.gdshader` ile ekleniyor.
-Mixamo karakterlerinin yürüme ve bekleme animasyonları `scripts/world/mixamo_anim.gd` içinde kodla üretiliyor
-(Mixamo iskeletine uygun); "telefonla konuşma" gerçek Mixamo animasyonu.
+Karakterlerin animasyonları `assets/models/characters/rb_anim_kadin.glb` ve `rb_anim_erkek.glb` içinde,
+`scripts/world/rocketbox_anim.gd` bunları her karaktere uyarlar. Yürüme, bekleme, çömelme ve telefon Rocketbox'ın kendi
+hareket kayıtları; sepet taşıma, raftan ürün alma (alt/orta/üst kat), akvaryuma eğilme/başını kaldırıp bakma,
+sepeti kasaya bırakma ve poşet alma bu kayıtların üzerine kol IK'sı ile eklendi (`tools/rocketbox/`).
 
 Yeni model eklemek için `.glb` dosyalarını aşağıdaki yerlere koyman yeterli, kod bunları otomatik kullanır:
 
 | Dosya | Yerine geçtiği |
 |---|---|
-| `assets/modeller/balik/<tür>.glb` (ör. `neon.glb`, `japon.glb`) | O türün balığı |
-| `assets/modeller/karakter/*.glb` | Müşteri karakterleri (`customer.gd` içindeki `CHARACTERS` listesine ekle). `walk` / `idle` animasyonları oynatılır. |
+| `assets/models/fish/<tür>.glb` (ör. `neon.glb`, `japon.glb`) | O türün balığı |
+| `assets/models/characters/*.glb` | Müşteri karakterleri (Rocketbox "Bip01" iskeleti). Dosya adı `<rol>_<kadin/erkek>_NN.glb` olmalı ve `customer.gd` içindeki `CHARACTERS` listesine eklenmeli. |
 
 Balık modelinin burnu **+Z** yönüne bakmalı (bu paketteki gibi). Farklıysa `fish_db.gd` içindeki `MODEL_FWD` ile ayarla.
 Boyutu tür uzunluğuna göre otomatik ölçeklenir.
@@ -128,7 +130,7 @@ Boyutu tür uzunluğuna göre otomatik ölçeklenir.
 - [Poly Pizza](https://poly.pizza): Binlerce düşük poligonlu model
 - [Kenney](https://kenney.nl/assets): Mobilya ve dükkân eşyaları
 - [Poly Haven](https://polyhaven.com) ve [ambientCG](https://ambientcg.com): Dokular
-- [Mixamo](https://www.mixamo.com): İnsan karakterleri ve animasyonları
+- [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox): 115 hazır iskeletli insan karakteri ve 400+ animasyon (MIT)
 - [Sketchfab](https://sketchfab.com): Lisansı kontrol et, CC-BY ise yapımcının adını belirt
 
 ## Android'e aktarmak

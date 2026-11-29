@@ -30,7 +30,7 @@ var _floor_mat: ShaderMaterial
 var _wall_mat: ShaderMaterial
 var _sign_lbl: Label3D
 var _sun: DirectionalLight3D
-var _sky_mat: ProceduralSkyMaterial
+var _sky_mat: ShaderMaterial
 var _env: Environment
 var _panel_mat: StandardMaterial3D
 var _room_lights: Array = []
@@ -57,6 +57,7 @@ func build() -> void:
 	_geo.add_child(_furn_root)
 	_environment()
 	_store_shell()
+	_street_backdrop()
 	_store_sign()
 	_lights()
 	_build_clock()
@@ -81,14 +82,8 @@ func build() -> void:
 func _environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	_sky_mat = sm
-	sm.sky_top_color = Color(0.35, 0.55, 0.85)
-	sm.sky_horizon_color = Color(0.75, 0.82, 0.9)
-	sm.ground_horizon_color = Color(0.7, 0.72, 0.75)
-	sm.ground_bottom_color = Color(0.3, 0.3, 0.32)
-	sm.sun_angle_max = 20.0
-	sky.sky_material = sm
+	_sky_mat = MeshKit.shader_mat("res://shaders/daylight.gdshader", {"panorama": load("res://assets/sky/daylight.hdr")})
+	sky.sky_material = _sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -100,7 +95,7 @@ func _environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.45
 	env.glow_strength = 0.9
-	env.glow_bloom = 0.04
+	env.glow_bloom = 0.012
 	env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	# Sadece masaüstünde (Forward+) çalışan efektler; telefonda otomatik kapalı kalır
@@ -111,7 +106,7 @@ func _environment() -> void:
 	env.ssr_enabled = true
 	env.ssr_max_steps = 48
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
+	env.adjustment_saturation = 0.98
 	env.adjustment_contrast = 1.06
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -138,6 +133,7 @@ static func pbr(kind: String) -> Material:
 	var m := StandardMaterial3D.new()
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
+	var city := "res://assets/models/city/%s"
 	match kind:
 		"terrazzo":
 			m.albedo_texture = load("res://assets/textures/terrazzo_color.jpg")
@@ -148,6 +144,22 @@ static func pbr(kind: String) -> Material:
 			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 			m.roughness = 0.75
 			m.uv1_scale = Vector3.ONE * 0.4
+		"marble", "concrete", "paver", "asphalt", "brick", "metal":
+			var base: String = {"marble": "T_MarbleFloor", "concrete": "T_Concrete", "paver": "T_Concrete", "asphalt": "T_Concrete_Asphalt", "brick": "T_RedBrick", "metal": "T_MetalConcrete"}[kind]
+			m.albedo_texture = load(city % (base + "_BaseColor.png"))
+			if kind != "asphalt":
+				m.normal_enabled = true
+				m.normal_texture = load(city % (base + "_Normal.png"))
+				m.roughness_texture = load(city % (base + "_ORM.png"))
+				m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+				m.ao_enabled = true
+				m.ao_texture = load(city % (base + "_ORM.png"))
+				m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			else:
+				m.roughness = 0.9
+			m.uv1_scale = Vector3.ONE * {"marble": 0.35, "concrete": 0.3, "paver": 0.45, "asphalt": 0.15, "brick": 0.5, "metal": 0.4}[kind]
+			if kind == "metal":
+				m.albedo_color = Color(0.42, 0.44, 0.46)
 	_mat_cache[kind] = m
 	return m
 
@@ -193,7 +205,7 @@ func _collider(parent: Node3D, size: Vector3, pos: Vector3) -> void:
 
 
 const MAGAZA := "res://scenes/magaza.tscn"
-const SIGN_BAND := "res://assets/modeller/magaza/tabela_bandi.glb"
+const SIGN_BAND := "res://assets/models/store/tabela_bandi.glb"
 const H_IN := 3.0
 ## Satış alanı (x, z, genişlik, derinlik) ve otomatik kapının ortası.
 ## Mağaza sahnesindeki "SatisAlani" ve "Kapi" düğümlerinden okunur; bunlar varsayılanlar.
@@ -220,6 +232,7 @@ func _store_shell() -> void:
 		return
 	_magaza = (load(MAGAZA) as PackedScene).instantiate()
 	_geo.add_child(_magaza)
+	_build_depot_fittings()
 	# İşaretler
 	var alan = _magaza.get_node_or_null("SatisAlani")
 	if alan and alan.has_method("alan"):
@@ -243,6 +256,7 @@ func _store_shell() -> void:
 		if n.owner != _magaza or str(n.scene_file_path) == "":
 			continue
 		var base: String = str(n.scene_file_path).get_file().get_basename()
+		_finish_surface(n, base)
 		_piece_collision(n, base)
 		if base.begins_with("shopfront_entrance"):
 			for c in n.find_children("slide_door*", "Node3D", true, false):
@@ -264,13 +278,117 @@ func _store_shell() -> void:
 	probe.box_projection = true
 	probe.interior = true
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.intensity = 0.6
+	probe.intensity = 0.90
+	probe.enable_shadows = true
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = Color(0.42, 0.4, 0.37)
+	probe.ambient_color = Color(0.32, 0.34, 0.35)
 	add_child(probe)
 
 
+func _build_depot_fittings() -> void:
+	var depot := _magaza.get_node_or_null("Bina/Depo") as Node3D
+	if not depot:
+		return
+	var cart: Node3D = preload("res://assets/models/props/depo_market_arabasi.glb").instantiate()
+	var box := MeshKit.model_aabb(cart)
+	var factor := .97 / maxf(box.size.y,.001)
+	cart.scale *= factor
+	cart.position = Vector3(3.32,0,-6.35) - Vector3(box.get_center().x,box.position.y,box.get_center().z)*factor
+	depot.add_child(cart)
+	# The fixed depot terminal lets an empty shop order its first counter.
+	var laptop := Node3D.new()
+	depot.add_child(laptop)
+	laptop.position = Vector3(5.60,.78,-6.62)
+	var metal := MeshKit.mat(Color("26323a"),.58)
+	MeshKit.box(laptop,Vector3(.39,.026,.29),Vector3.ZERO,metal)
+	var screen := MeshKit.box(laptop,Vector3(.39,.24,.025),Vector3(0,.13,-.12),metal)
+	screen.rotation.x = -.12
+	var sign := Label3D.new()
+	sign.text = "AkvaPazar"
+	sign.position = Vector3(0,.14,-.10)
+	sign.pixel_size = .0012
+	sign.font_size = 22
+	laptop.add_child(sign)
+	Interactable.create(laptop,Vector3(.50,.33,.38),Vector3(0,.12,0),
+		func(): return "Depo laptopu · AkvaPazar",
+		func(player): player.hud.open_laptop_market())
+
+
+func _street_backdrop() -> void:
+	var block := Node3D.new()
+	block.name = "Cadde"
+	add_child(block)
+	var pavement := MeshKit.box(block, Vector3(140, 0.06, 115), Vector3(0, -0.095, 5), pbr("asphalt"))
+	pavement.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var road := load("res://assets/models/city/Street_2Lane.gltf")
+	for i in range(-6, 7):
+		var section: Node3D = road.instantiate()
+		section.position = Vector3(i * 6.0, 0.085, 20.0)
+		block.add_child(section)
+	var small := load("res://assets/models/city/Building_Small_1.gltf")
+	var medium := load("res://assets/models/city/Building_Medium_2_001.gltf")
+	for placement in [[small, -20, -3, 8], [medium, 22, -7, -8], [medium, -7, -25, 0],
+			[small, -18, 27, 180], [medium, 1, 27, 180], [small, 20, 27, 180]]:
+		var facade: Node3D = placement[0].instantiate()
+		facade.position = Vector3(placement[1], -0.06, placement[2])
+		facade.rotation_degrees.y = placement[3]
+		block.add_child(facade)
+		for part: MeshInstance3D in facade.find_children("*", "MeshInstance3D", true, false):
+			for slot in part.mesh.get_surface_count():
+				var material := part.get_active_material(slot) as StandardMaterial3D
+				if not material:
+					continue
+				# The city kit stores blend masks in its vertex colours.
+				if material.resource_name == "MI_RedBrick":
+					part.set_surface_override_material(slot, pbr("brick"))
+				elif material.vertex_color_use_as_albedo:
+					if not _mat_cache.has(material):
+						var finish := material.duplicate() as StandardMaterial3D
+						finish.vertex_color_use_as_albedo = false
+						_mat_cache[material] = finish
+					part.set_surface_override_material(slot, _mat_cache[material])
+
+
+func _finish_surface(piece: Node3D, base: String) -> void:
+	if base != "floor_store_120" and not base.begins_with("ceiling_") and not base.begins_with("wall_"):
+		return
+	if not _mat_cache.has("shop_floor"):
+		_mat_cache["shop_floor"] = MeshKit.shader_mat("res://shaders/stone_floor.gdshader", {
+			"stone": load("res://assets/textures/terrazzo_color.jpg"),
+			"relief": load("res://assets/textures/terrazzo_normal.png"),
+			"finish": load("res://assets/textures/terrazzo_rough.jpg")})
+		_mat_cache["acoustic"] = MeshKit.shader_mat("res://shaders/ceiling.gdshader", {"bounce": 0.075})
+		_mat_cache["plaster"] = MeshKit.shader_mat("res://shaders/wall.gdshader", {
+			"plaster_tex": load("res://assets/textures/plaster_color.jpg"),
+			"plaster_nrm": load("res://assets/textures/plaster_normal.png"),
+			"plaster_rgh": load("res://assets/textures/plaster_rough.jpg")})
+	for surface: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		for slot in surface.mesh.get_surface_count():
+			var mat := surface.get_active_material(slot)
+			if not mat:
+				continue
+			var id := mat.resource_name.to_lower()
+			if base == "floor_store_120":
+				surface.set_surface_override_material(slot, _mat_cache["shop_floor"])
+			elif "ceiling tile" in id:
+				surface.set_surface_override_material(slot, _mat_cache["acoustic"])
+			elif "paint_plaster" in id:
+				surface.set_surface_override_material(slot, _mat_cache["plaster"])
+
+
 func _piece_collision(n: Node3D, base: String) -> void:
+	if base.begins_with("shopfront_entrance"):
+		# The GLB has a baked collider on the whole entrance module.
+		# Keep only the two jambs in physics, independently of the sliding meshes.
+		for body: StaticBody3D in n.find_children("*","StaticBody3D",true,false):
+			body.collision_layer = 0
+			body.collision_mask = 0
+		if n is StaticBody3D:
+			n.collision_layer = 0
+			n.collision_mask = 0
+		for side in [-1.0,1.0]:
+			_collider(n,Vector3(.27,2.20,.23),Vector3(side*1.065,1.10,0))
+		return
 	FurnitureDB.hide_collision_meshes(n)
 	for k in NO_COLLIDE:
 		if base.begins_with(k) or base.contains(k):
@@ -371,6 +489,7 @@ func _lights() -> void:
 	_sun.light_energy = 1.1
 	_sun.light_color = Color(1.0, 0.95, 0.85)
 	_sun.shadow_enabled = true
+	_sun.light_angular_distance = 0.55
 	_sun.directional_shadow_max_distance = 30.0
 	add_child(_sun)
 	_panel_mat = StandardMaterial3D.new()
@@ -402,25 +521,17 @@ func _update_daylight() -> void:
 	var day_f: float = 1.0 - smoothstep(17.0 * 60.0, 20.0 * 60.0, m)
 	var weather_f: float = {"gunesli": 1.0, "bulutlu": 0.7, "yagmurlu": 0.4}.get(Game.weather, 1.0)
 	# Gece de hafif soğuk bir ay ışığı kalır
-	_sun.light_energy = max(1.1 * day_f * weather_f, 0.12)
+	_sun.light_energy = max(2.05 * day_f * weather_f, 0.07)
+	var sun_path := clampf((m - 480.0) / 720.0, 0.0, 1.0)
+	_sun.rotation_degrees = Vector3(-17.0 - 40.0 * sin(PI * sun_path), lerpf(-55.0, 65.0, sun_path), 0.0)
 	var dusk: float = smoothstep(16.5 * 60.0, 19.0 * 60.0, m) * (1.0 - smoothstep(19.0 * 60.0, 20.5 * 60.0, m))
 	_sun.light_color = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.55, 0.3), dusk).lerp(Color(0.55, 0.65, 0.9), 1.0 - day_f)
 	if _sky_mat:
-		var top := Color(0.35, 0.55, 0.85)
-		var hor := Color(0.75, 0.82, 0.9)
-		if Game.weather == "yagmurlu":
-			top = Color(0.42, 0.45, 0.5)
-			hor = Color(0.6, 0.62, 0.65)
-		elif Game.weather == "bulutlu":
-			top = Color(0.5, 0.6, 0.72)
-			hor = Color(0.72, 0.76, 0.8)
-		top = top.lerp(Color(0.95, 0.5, 0.35), dusk * 0.6).lerp(Color(0.02, 0.03, 0.08), 1.0 - day_f)
-		hor = hor.lerp(Color(1.0, 0.6, 0.35), dusk * 0.8).lerp(Color(0.05, 0.06, 0.12), 1.0 - day_f)
-		_sky_mat.sky_top_color = top
-		_sky_mat.sky_horizon_color = hor
-		_sky_mat.ground_horizon_color = hor.darkened(0.1)
+		_sky_mat.set_shader_parameter("daylight", day_f)
+		_sky_mat.set_shader_parameter("cloud_light", weather_f)
+		_sky_mat.set_shader_parameter("dusk", dusk)
 	if _env:
-		_env.ambient_light_energy = lerp(0.25, 0.55, day_f * weather_f)
+		_env.ambient_light_energy = lerp(0.18, 0.40, day_f * weather_f)
 	if _rain:
 		_rain.emitting = Game.weather == "yagmurlu"
 	var lamps_on: bool = day_f < 0.7 or Game.weather == "yagmurlu" and day_f < 0.95
@@ -485,7 +596,7 @@ func sync_furniture() -> void:
 		if n == null or not is_instance_valid(n):
 			n = spawn(e)
 			nodes[uid] = n
-		n.position = Vector3(e.x, 0, e.z)
+		n.position = Vector3(e.x, float(e.get("y",0)), e.z)
 		n.rotation = Vector3(0, deg_to_rad(e.rot), 0)
 		if n is AquariumRack or n is Shelf:
 			n.refresh()
@@ -526,7 +637,7 @@ func spawn(e: Dictionary) -> Node3D:
 		_furn_root.add_child(it)
 		it.setup(int(e.uid), e.type, main)
 		n = it
-	n.position = Vector3(e.x, 0, e.z)
+	n.position = Vector3(e.x, float(e.get("y",0)), e.z)
 	n.rotation = Vector3(0, deg_to_rad(e.rot), 0)
 	var info: Dictionary = FurnitureDB.item(e.type)
 	if not info.get("walkable", false):
@@ -622,7 +733,7 @@ func _process(delta: float) -> void:
 	var want: float = 0.0
 	if main and main.someone_near_door():
 		want = 1.0
-	_door_open = move_toward(_door_open, want, delta * 2.0)
+	_door_open = move_toward(_door_open, want, delta * (3.8 if want > _door_open else 1.8))
 	if _door_l:
 		_door_l.position.x = float(_door_l.get_meta("x0")) - _door_open * 0.9
 	if _door_r:

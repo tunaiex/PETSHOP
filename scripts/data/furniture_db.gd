@@ -24,14 +24,14 @@ const ITEMS := {
 	"tank_rafi": {
 		"name": "3 katlı akvaryum rafı", "price": 450, "cat": "akvaryum",
 		"size": Vector2(1.1, 0.86), "height": 2.15,
-		"rack": {"model": "res://assets/modeller/akvaryum/akvaryum_rafi.glb", "rot": 90.0, "levels": [0.171, 0.835, 1.56], "bays": [0.0],
+		"rack": {"model": "res://assets/models/props/akvaryum_rafi.glb", "rot": 90.0, "levels": [0.171, 0.835, 1.56], "bays": [0.0],
 			"tank": Vector3(0.9, 0.48, 0.45), "slot_price": 420, "slot_cap": 8},
 		"desc": "Üst üste 3 ışıklı akvaryum alır. Her kata akvaryumu ayrıca alıp koyarsın (LED lamba dahil, 8 yer).",
 	},
 	"tank_rafi_2": {
 		"name": "İki bölmeli akvaryum rafı", "price": 780, "cat": "akvaryum",
 		"size": Vector2(2.14, 0.86), "height": 2.95,
-		"rack": {"model": "res://assets/modeller/akvaryum/akvaryum_rafi_ikili.glb", "rot": 90.0, "levels": [0.17, 0.835, 1.559, 2.223], "bays": [-0.525, 0.525],
+		"rack": {"model": "res://assets/models/props/akvaryum_rafi_ikili.glb", "rot": 90.0, "levels": [0.17, 0.835, 1.559, 2.223], "bays": [-0.525, 0.525],
 			"tank": Vector3(0.9, 0.48, 0.45), "slot_price": 420, "slot_cap": 8},
 		"desc": "Yan yana iki bölme, 4 kat: 8 ışıklı akvaryum alır. Akvaryumları ayrıca alırsın.",
 	},
@@ -49,7 +49,7 @@ const ITEMS := {
 		"rack": {"frame": "kabin", "levels": [0.52, 1.15, 1.78], "bays": [-0.6, 0.6], "z": 0.0,
 			"tank": Vector3(1.1, 0.45, 0.5), "slot_price": 300, "slot_cap": 10, "prefilled": true,
 			"fill": {"gravel": "white", "decor": ["bitki", "kok", "bitki", "kaya"]},
-			"style": {"bg": Color(0.05, 0.3, 1.0), "led": Color(0.95, 0.97, 1.0), "sponge": true, "no_spot": true, "bg_glow": true}},
+			"style": {"bg": Color(0.17, 0.43, 0.50), "led": Color(0.95, 0.97, 1.0), "sponge": true, "no_spot": true, "bg_glow": true}},
 		"desc": "Mağaza duvarı boyunca dizilen siyah kabinli akvaryum sistemi: altta dolap, 3 kat, 6 tank. Beyaz kum, bitkiler, mavi fon, beyaz ışık. Suyla dolu gelir.",
 	},
 	"balikci_duvari_beyaz": {
@@ -63,7 +63,7 @@ const ITEMS := {
 	"turk_akvaryum_rafi": {
 		"name": "18 bölmeli akvaryum duvarı", "price": 2800, "cat": "akvaryum",
 		"size": Vector2(4.25, 0.7), "height": 2.3,
-		"rack": {"model": "res://assets/modeller/akvaryum/akvaryum_rafi_turk.glb", "rot": 0.0, "levels": [0.37, 1.03, 1.67], "bays": [-1.75, -1.05, -0.35, 0.35, 1.05, 1.75], "z": 0.02,
+		"rack": {"model": "res://assets/models/props/akvaryum_rafi_turk.glb", "rot": 0.0, "levels": [0.37, 1.03, 1.67], "bays": [-1.75, -1.05, -0.35, 0.35, 1.05, 1.75], "z": 0.02,
 			"tank": Vector3(0.58, 0.5, 0.42), "slot_price": 180, "slot_cap": 4, "prefilled": true},
 		"desc": "Balıkçı dükkânlarındaki gibi 6 sütun x 3 kat akvaryum duvarı. 18 bölmenin hepsi kumlu, ışıklı ve suyla dolu gelir: içine balık koyman yeterli.",
 	},
@@ -113,8 +113,13 @@ const ITEMS := {
 		"size": Vector2(1.1, 1.1), "height": 0.65, "pen": "civciv", "pen_cap": 14,
 		"desc": "Yuvarlak tel kafes, ısı lambalı. Sadece civciv konur.",
 	},
+	"kucuk_hayvan_kafesi": {
+		"name": "Küçük Hayvan Kafesi", "price": 560, "cat": "kafes",
+		"size": Vector2(1.15, 0.75), "height": 0.76, "pen": "kucuk_hayvan", "pen_cap": 8,
+		"desc": "Hamster veya civciv için. Kafeste aynı anda bir tür yaşar.",
+	},
 	"kasa": {
-		"name": "Kasa tezgâhı", "price": 700, "cat": "magaza", "max": 1,
+		"name": "Kasa tezgâhı", "price": 0, "cat": "magaza", "max": 1,
 		"size": Vector2(1.8, 0.7), "height": 0.9, "model": "checkout_counter",
 		"desc": "Yazar kasalı, barkod okuyuculu tezgâh. Kasa olmadan satış yapılamaz!",
 	},
@@ -138,8 +143,13 @@ const ITEMS := {
 		"shelf": {"levels": [0.125, 0.475, 0.825, 1.175], "width": 0.84, "depth": 0.4, "z": 0.05, "sides": 1, "tanks": true},
 		"desc": "Reyonun ucuna konan vitrin rafı. Kampanya ürünleri için ideal.",
 	},
+	"tank_masasi": {
+		"name": "Geniş akvaryum ve kafes masası", "price": 220, "cat": "raf",
+		"size": Vector2(1.76, 1.26), "height": 0.69, "placement_surface": true,
+		"desc": "Tekli akvaryum veya kafes yerleştirilebilen geniş tezgâh.",
+	},
 	"sergi_masasi": {
-		"name": "Sergi masası", "price": 180, "cat": "raf", "model": "display_table",
+		"name": "Sergi masası", "price": 180, "cat": "raf", "model": "display_table", "placement_surface": true,
 		"size": Vector2(1.2, 0.8), "height": 0.75, "capacity": 12,
 		"shelf": {"levels": [0.75], "width": 1.1, "depth": 0.6, "z": 0.0, "sides": 1},
 		"desc": "Üstüne ürün sergilenen alçak masa.",
@@ -193,7 +203,7 @@ const ITEMS := {
 		"desc": "Duvara asılan delikli pano.",
 	},
 	"sepet_standi": {
-		"name": "Alışveriş sepeti standı", "price": 90, "cat": "dekor", "model": "basket_stand_a", "appeal": 1,
+		"name": "Alışveriş sepeti standı", "price": 0, "cat": "dekor", "model": "basket_stand_a", "appeal": 1,
 		"size": Vector2(0.52, 0.4), "height": 0.75,
 		"desc": "Müşteriler sepet alsın (+itibar).",
 	},
@@ -274,7 +284,7 @@ static func in_category(cat: String) -> Array:
 	return ITEMS.keys().filter(func(k): return ITEMS[k].cat == cat and not ITEMS[k].get("hidden", false))
 
 
-const STORE_MODEL := "res://assets/modeller/magaza/esya/%s.glb"
+const STORE_MODEL := "res://assets/models/store/fixtures/%s.glb"
 
 
 ## Mağaza paketindeki eşya modeli (çarpışma kopyaları gizli). Yoksa null.

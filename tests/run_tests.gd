@@ -53,18 +53,9 @@ func _process(_delta: float) -> bool:
 		"boot":
 			if _frame < 6:
 				return false
-			check(_main.shop.counter != null, "Oyun hazır kasalı dükkânla başlar")
-			var empty_shelves := true
-			for shx in _main.shop.shelves:
-				if game.shelf_total(shx.entry()) > 0:
-					empty_shelves = false
-			check(empty_shelves, "Hazır raflar bomboş gelir")
-			var walls: int = game.furniture.filter(func(f): return f.type == "akvaryum_kabin").size()
-			var no_fish := true
-			for aqx in _main.shop.aquariums:
-				if not game.tanks[aqx.tank_id].fish.is_empty():
-					no_fish = false
-			check(walls == 9 and _main.shop.aquariums.size() == 54 and no_fish, "Duvarlarda 9 akvaryum duvarı, 54 dolu ama balıksız tank (%d)" % _main.shop.aquariums.size())
+			check(game.furniture.is_empty() and _main.shop.counter == null, "Yeni dükkânda hazır eşya ve kasa yok")
+			check(_main.shop.shelves.is_empty() and _main.shop.aquariums.is_empty() and game.tanks.is_empty(), "Yeni dükkânda raf ve tank yok")
+			check(game.stock.is_empty() and game.boxes.is_empty() and game.money == game.START_MONEY, "Depo ve teslimatlar boş, başlangıç bütçesi hazır")
 			check(_main.player.global_position.z > 5.0, "Oyuncu dışarıda başlar")
 			_main.hud.close_panel()
 			_build_shop(game)
@@ -284,8 +275,8 @@ func _test_meshes() -> void:
 			var size: Vector3 = (t.xf * t.mesh.get_aabb()).size
 			ok = abs(size.z - float(FishDB.get_species(id).length)) < 0.02 or id == "denizati"
 		check(ok, "%s gerçek modeli yüklendi ve boyu doğru" % id)
-	for prop in ["akvaryum/akvaryum_dolabi", "mobilya/kasa_tezgahi", "mobilya/duvar_rafi", "bitki/agave", "dekor/resif_kayasi", "dekor/amfora"]:
-		check(ResourceLoader.exists("res://assets/modeller/%s.glb" % prop), "%s modeli var" % prop)
+	for prop in ["props/akvaryum_dolabi", "props/kasa_tezgahi", "props/duvar_rafi", "props/agave", "decor/resif_kayasi", "decor/amfora"]:
+		check(ResourceLoader.exists("res://assets/models/%s.glb" % prop), "%s modeli var" % prop)
 	check(MeshKit.grass_clump(1, 6, 0.3).get_surface_count() == 1, "Bitki modeli üretildi")
 
 
@@ -315,9 +306,6 @@ func _test_save(game: Node) -> void:
 ## Entegrasyon testi için dükkânı kurar: kasa, 2 akvaryum (tam donanım), raf.
 func _build_shop(game: Node) -> void:
 	var b = _main.builder
-	# Hazır yerleşimi kaldır: test kendi düzenini kurar
-	game.furniture.clear()
-	game.furniture_changed.emit()
 	# Yerleştirme kuralları
 	b.start_new("kasa")
 	b.pos = Vector2(3.6, 2.4)
@@ -405,7 +393,7 @@ func _test_shop_systems(game: Node) -> void:
 	check(game.carry_to_shelf(int(sh.uid)) == 10 and game.carrying.is_empty(), "Koli rafa dizilir")
 	game.pick_box(int(game.boxes[0].uid))
 	game.carry_to_depot()
-	check(int(game.stock.get("yem", 0)) == 4 + 10, "Koli depoya konur")
+	check(int(game.stock.get("yem", 0)) == 10, "Koli depoya konur")
 	# Koli yere bırakılır ve geri alınır
 	game.pick_box(int(game.boxes[0].uid))
 	var nb: int = game.boxes.size()

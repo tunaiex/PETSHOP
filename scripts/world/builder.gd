@@ -9,7 +9,7 @@ signal state_changed()
 ## Kapı önü boş kalmalı (müşteri girişi): kapının içerisinde 2,1 x 1,4 m (Shop.DOOR'dan hesaplanır)
 static func door_zone() -> PackedVector2Array:
 	var d: Vector3 = Shop.DOOR
-	return PackedVector2Array([Vector2(d.x - 1.05, d.z - 1.4), Vector2(d.x + 1.05, d.z - 1.4), Vector2(d.x + 1.05, d.z), Vector2(d.x - 1.05, d.z)])
+	return PackedVector2Array([Vector2(d.x - 1.05, d.z - 1.4), Vector2(d.x + 1.05, d.z - 1.4), Vector2(d.x + 1.05, d.z + 1.25), Vector2(d.x - 1.05, d.z + 1.25)])
 
 
 const SNAP := 0.05
@@ -22,6 +22,8 @@ var type: String = ""
 var moving_uid: int = -1
 var rot: float = 0.0
 var pos := Vector2.ZERO
+var height := 0.0
+var support_uid := -1
 var valid: bool = false
 var reason: String = ""
 
@@ -57,6 +59,8 @@ func start_move(uid: int) -> void:
 
 func _begin() -> void:
 	active = true
+	height = 0.0
+	support_uid = -1
 	var info: Dictionary = FurnitureDB.item(type)
 	_ghost = Node3D.new()
 	add_child(_ghost)
@@ -101,8 +105,23 @@ func _process(_delta: float) -> void:
 		hit = origin + dir * t
 	else:
 		hit = origin + Vector3(dir.x, 0, dir.z).normalized() * 3.0
+	height = 0.0
+	support_uid = -1
+	if dir.y < -.05 and (FurnitureDB.is_pen(type) or FurnitureDB.is_tank(type)):
+		for e in Game.furniture:
+			if not FurnitureDB.item(e.type).get("placement_surface", false) or int(e.uid) == moving_uid:
+				continue
+			var top := float(e.get("y",0))+float(FurnitureDB.item(e.type).height)
+			var distance := (top-origin.y)/dir.y
+			if distance < .18 or distance > 6.0 or top < height:
+				continue
+			var surface_hit := origin + dir*distance
+			if Geometry2D.is_point_in_polygon(Vector2(surface_hit.x,surface_hit.z),FurnitureDB.corners(e.type,Vector2(e.x,e.z),float(e.rot))):
+				hit = surface_hit
+				height = top
+				support_uid = int(e.uid)
 	pos = Vector2(snapped(hit.x, SNAP), snapped(hit.z, SNAP))
-	_ghost.position = Vector3(pos.x, 0.0, pos.y)
+	_ghost.position = Vector3(pos.x, height, pos.y)
 	_ghost.rotation = Vector3(0, deg_to_rad(rot), 0)
 	_validate()
 	var col := Color(0.3, 1.0, 0.5) if valid else Color(1.0, 0.3, 0.25)
@@ -114,8 +133,17 @@ func _validate() -> void:
 	valid = false
 	var info: Dictionary = FurnitureDB.item(type)
 	var mine: PackedVector2Array = FurnitureDB.corners(type, pos, rot)
+	var r := Shop.ROOM
+	if type == "sepet_standi":
+		r.size.y += 2.25
+	var support := Game.furniture_by_uid(support_uid)
+	if not support.is_empty() and Game.shelf_total(support) > 0:
+		reason = "Önce masadaki ürünleri kaldır"
+		return
 	for c in mine:
-		var r: Rect2 = Shop.ROOM
+		if support_uid >= 0 and (support.is_empty() or not Geometry2D.is_point_in_polygon(c,FurnitureDB.corners(support.type,Vector2(support.x,support.z),float(support.rot)))):
+			reason = "Eşya masaya tam oturmalı"
+			return
 		if c.x < r.position.x - 0.04 or c.y < r.position.y - 0.04 or c.x > r.end.x + 0.04 or c.y > r.end.y + 0.04:
 			reason = "Dükkânın içine sığmıyor"
 			return
@@ -123,12 +151,12 @@ func _validate() -> void:
 		reason = "Kapının önünü kapatma"
 		return
 	for e in Game.furniture:
-		if int(e.uid) == moving_uid:
+		if int(e.uid) in [moving_uid,support_uid] or (moving_uid >= 0 and int(e.get("support",-1)) == moving_uid):
 			continue
 		var other: Dictionary = FurnitureDB.item(e.type)
 		if other.get("walkable", false) or info.get("walkable", false):
 			continue
-		if FurnitureDB.polys_overlap(mine, FurnitureDB.corners(e.type, Vector2(e.x, e.z), e.rot)):
+		if height < float(e.get("y",0)) + float(other.height) - .015 and float(e.get("y",0)) < height + float(info.height) - .015 and FurnitureDB.polys_overlap(mine, FurnitureDB.corners(e.type, Vector2(e.x, e.z), e.rot)):
 			reason = "Başka bir eşyaya çarpıyor"
 			return
 	# Oyuncunun içine koyma
@@ -159,14 +187,14 @@ func confirm() -> bool:
 			return false
 		if not Game.spend(int(info.price)):
 			return false
-		Game.add_furniture(type, pos.x, pos.y, rot)
+		Game.add_furniture(type, pos.x, pos.y, rot, height, support_uid)
 		Game.notify.emit("%s yerleştirildi." % info.name, "good")
 	else:
 		var n: Node3D = shop.node_for(moving_uid)
 		if n:
 			n.visible = true
 			_set_collision(n, true)
-		Game.move_furniture(moving_uid, pos.x, pos.y, rot)
+		Game.move_furniture(moving_uid, pos.x, pos.y, rot, height, support_uid)
 	_end()
 	return true
 

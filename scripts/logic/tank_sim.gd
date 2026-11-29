@@ -22,7 +22,7 @@ static func new_tank(id: int, unlocked: bool, heater: float = 25.0, equipped: bo
 		"dirt": 8.0 if equipped else 0.0, "food": 70.0, "sick": false, "sick_level": 0.0,
 		"filter": 1 if equipped else 0, "fish": [], "salt": false,
 		"heater_on": equipped, "light": equipped, "air": equipped,
-		"gravel": "natural" if equipped else "", "decor": [],
+		"gravel": "natural" if equipped else "", "decor": [], "decor_layout": {},
 		"cycle": 100.0 if equipped else 0.0,
 	}
 
@@ -55,7 +55,7 @@ static func supplier_fish(species: String, rng: RandomNumberGenerator) -> Dictio
 ## Balıkları bir tanktan diğerine taşır. Taşınan adet.
 static func move_fish(src: Dictionary, dst: Dictionary, species: String, count: int) -> int:
 	# Hayvan sadece kendi yaşam alanına taşınabilir (balık kafese, hamster akvaryuma gitmez)
-	if habitat_of(dst) != FishDB.habitat(species):
+	if not accepts_habitat(dst, species):
 		return 0
 	var moved := 0
 	for f in src.fish.duplicate():
@@ -129,7 +129,9 @@ static func species_in(tank: Dictionary) -> Array:
 static func check_add(tank: Dictionary, species: String) -> String:
 	var hab: String = habitat_of(tank)
 	var want: String = FishDB.habitat(species)
-	if hab != want:
+	if not accepts_habitat(tank, species):
+		if hab == "kucuk_hayvan":
+			return "Küçük hayvan kafesinde aynı anda yalnızca hamster ya da civciv yaşar."
 		if hab == "su":
 			return "%s akvaryuma konmaz, %s ister." % [FishDB.display_name(species), FishDB.habitat_name(want)]
 		return "Buraya (%s) sadece %s konur; %s %s ister." % [FishDB.habitat_name(hab), _habitat_animals(hab), FishDB.display_name(species), FishDB.habitat_name(want)]
@@ -157,12 +159,24 @@ static func habitat_of(tank: Dictionary) -> String:
 			return "civciv"
 		"kus":
 			return "kus"
+		"kucuk_hayvan":
+			return "kucuk_hayvan"
 	return "su"
 
 
 ## Suyu olmayan (kafes / kuru teraryum) bölme mi?
 static func is_dry(tank: Dictionary) -> bool:
-	return habitat_of(tank) in ["kuru", "hamster", "civciv", "kus"]
+	return habitat_of(tank) in ["kuru", "hamster", "civciv", "kus", "kucuk_hayvan"]
+
+
+static func accepts_habitat(tank: Dictionary, species: String) -> bool:
+	var habitat := habitat_of(tank)
+	var species_habitat := FishDB.habitat(species)
+	if habitat != "kucuk_hayvan":
+		return habitat == species_habitat
+	if species_habitat not in ["hamster","civciv"]:
+		return false
+	return tank.fish.is_empty() or tank.fish[0].species == species
 
 
 static func _habitat_animals(h: String) -> String:

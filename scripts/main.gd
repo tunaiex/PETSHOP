@@ -37,6 +37,9 @@ func _ready() -> void:
 	builder.shop = shop
 	add_child(builder)
 	hud.builder = builder
+	var evening := preload("res://scripts/world/evening_drive.gd").new()
+	add_child(evening)
+	evening.setup(shop, player, hud)
 	builder.state_changed.connect(hud.on_build_state)
 	Game.furniture_changed.connect(func(): _update_queue.call_deferred())
 	Game.furniture_changed.connect(sync_employees)
@@ -214,6 +217,8 @@ func find_fish(tank: int, uid: int) -> Dictionary:
 
 ## Satışı tamamlar: balıkları tanktan çıkarır, ürünleri stoktan düşer, parayı ekler.
 func complete_sale(c: Customer, price: int) -> void:
+	if not is_instance_valid(c) or c.carry.paid or not c.is_waiting_at_register():
+		return
 	c.validate_basket()
 	var fair: int = c.basket_value()
 	var sick_sold := false

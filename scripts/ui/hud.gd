@@ -23,7 +23,7 @@ var _phase: Label
 var _prompt: Label
 var _cross: Control
 var _toasts: VBoxContainer
-var _panel: PanelContainer
+var _panel: Control
 var _panel_refresh: Callable
 var _refresh_timer: float = 0.0
 var _touch := false
@@ -45,6 +45,14 @@ var _carry_btn: Button
 var _drop_btn: Button
 var _haggle_customer: Customer
 var _ask_value: int = 0
+## Telefon uygulaması: son açık sekme ve sepet (telefon kapansa da sepet kalır)
+var phone_last_tab: String = "furniture"
+var phone_cart: Array = []
+var _phone: PhoneUI
+var _counter_sale: Node3D
+var _counter_button: Button
+var _counter_line := ""
+const COUNTER_SALE = preload("res://scripts/world/counter_sale.gd")
 
 
 func _ready() -> void:
@@ -175,7 +183,7 @@ func _build_topbar() -> void:
 	hb.add_child(sp)
 	_phone_btn = Button.new()
 	_phone_btn.text = "TELEFON"
-	_phone_btn.pressed.connect(open_phone)
+	_phone_btn.pressed.connect(func(): open_phone("shop"))
 	hb.add_child(_phone_btn)
 	_speed_btn = Button.new()
 	_speed_btn.text = "Hız ×1"
@@ -328,6 +336,26 @@ func joystick_vector() -> Vector2:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(_counter_sale):
+		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_counter_sale.look_motion(event.relative)
+		elif event is InputEventScreenDrag and not _over_button(event.position):
+			_counter_sale.look_motion(event.relative)
+		elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			_counter_sale.look_motion(event.relative)
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			close_panel()
+			get_viewport().set_input_as_handled()
+			return
+	if is_instance_valid(_counter_sale) and not _counter_sale.busy:
+		var tap: bool = event is InputEventScreenTouch and event.pressed
+		var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+		if (tap or click) and not _counter_sale.camera.is_position_behind(_counter_sale.target()):
+			var point: Vector2 = _counter_sale.camera.unproject_position(_counter_sale.target())
+			if point.distance_to(event.position) < 58.0:
+				get_viewport().set_input_as_handled()
+				_counter_action(_counter_line)
+				return
 	if not _touch:
 		return
 	if event is InputEventScreenTouch:
@@ -416,6 +444,7 @@ func is_blocking() -> bool:
 
 
 func close_panel() -> void:
+	_close_counter_sale()
 	if _panel and is_instance_valid(_panel):
 		_panel.queue_free()
 	_panel = null
@@ -430,6 +459,7 @@ func close_panel() -> void:
 
 
 func _open(title: String, width: float = 760) -> VBoxContainer:
+	_close_counter_sale()
 	if is_blocking():
 		_root.remove_child(_panel)
 		_panel.queue_free()
@@ -470,7 +500,7 @@ func _open(title: String, width: float = 760) -> VBoxContainer:
 
 
 func _center_panel() -> void:
-	if not is_blocking():
+	if not is_blocking() or not (_panel is PanelContainer):
 		return
 	var vp := _root.get_viewport_rect().size
 	var s := _panel.get_combined_minimum_size()
@@ -527,6 +557,8 @@ func _bar(parent: Control, label: String, value: float, good_high: bool = true) 
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_counter_sale) and is_instance_valid(_counter_button):
+		_refresh_counter_action(_counter_button)
 	if builder and builder.active:
 		var info: Dictionary = FurnitureDB.item(builder.type)
 		var price: String = "" if builder.moving_uid >= 0 else " • %s ₺" % Aquarium._fmt(int(info.price))
@@ -542,15 +574,105 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ Akvaryum paneli
 
+var _tank_tab := 0
+const TANK_INK := Color("382d25")
+const TANK_CREAM := Color("fff8eb")
+
+
+func _tank_surface(fill: Color, border: Color, radius: int, padding: float) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(radius)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		style.set_content_margin(side,padding)
+	return style
+
+
+func _tank_theme() -> Theme:
+	var theme := Theme.new()
+	var frame := _tank_surface(TANK_CREAM,Color("51b7b4"),22,14)
+	frame.set_border_width_all(4)
+	frame.shadow_color = Color(0.04,0.24,0.26,.50)
+	frame.shadow_size = 5
+	frame.shadow_offset = Vector2(0,5)
+	theme.set_stylebox("panel","PanelContainer",frame)
+	theme.set_stylebox("normal","Button",_tank_surface(Color("f5e8d4"),Color("cfb89b"),10,9))
+	theme.set_stylebox("hover","Button",_tank_surface(Color("e9efdd"),Color("749588"),10,9))
+	theme.set_stylebox("pressed","Button",_tank_surface(Color("266a63"),Color("1b504c"),10,9))
+	theme.set_stylebox("disabled","Button",_tank_surface(Color("eee5d9"),Color("dacbbb"),10,9))
+	theme.set_color("font_color","Button",TANK_INK)
+	theme.set_color("font_hover_color","Button",TANK_INK)
+	theme.set_color("font_pressed_color","Button",Color.WHITE)
+	theme.set_color("font_disabled_color","Button",Color("73685d"))
+	return theme
+
+
+func _tank_button_palette(button: Button, fill: Color, edge: Color) -> void:
+	for state in ["normal","hover"]:
+		var skin := _tank_surface(fill.lightened(.13) if state == "hover" else fill,edge,12,8)
+		skin.border_width_bottom = 4
+		skin.shadow_color = Color(edge,.40)
+		skin.shadow_offset = Vector2(0,2)
+		skin.shadow_size = 1
+		button.add_theme_stylebox_override(state,skin)
+
+
+func _tank_header_art(header: Control) -> void:
+	header.draw.connect(func():
+		var bounds := Rect2(Vector2(-7,-5),header.size+Vector2(14,10))
+		header.draw_style_box(_tank_surface(Color("bceee4"),Color("80cfc8"),12,0),bounds)
+		for bubble in [Vector3(86,12,7),Vector3(68,23,4),Vector3(96,27,3)]:
+			var center := Vector2(header.size.x-bubble.x,bubble.y)
+			header.draw_circle(center,bubble.z,Color("63c2d2"))
+			header.draw_circle(center,bubble.z-1,Color("a6e4ef"))
+			header.draw_circle(center-Vector2(1.5,1.5),bubble.z*.30,Color("eefcff"))
+	)
+	header.resized.connect(header.queue_redraw)
+
+
+func _style_tank_content(body: VBoxContainer) -> void:
+	for node in body.find_children("*", "Label", true, false):
+		var label := node as Label
+		var color := label.get_theme_color("font_color")
+		label.add_theme_color_override("font_color", Color("8c332b") if color.r > color.g * 1.23 else TANK_INK)
+		if label.custom_minimum_size.x >= 260:
+			label.custom_minimum_size.x = 0
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for node in body.find_children("*", "ProgressBar", true, false):
+		var bar := node as ProgressBar
+		bar.custom_minimum_size = Vector2(86,18)
+		var fill := _tank_surface(Color("46c9ae") if bar.value >= 60 else (Color("efbd65") if bar.value >= 30 else Color("ec8579")),Color("ffffff"),9,0)
+		fill.border_width_left = 0
+		fill.border_width_right = 0
+		fill.border_width_bottom = 0
+		bar.add_theme_stylebox_override("fill",fill)
+		bar.add_theme_stylebox_override("background",_tank_surface(Color("e9dbc5"),Color("d5c3a8"),8,0))
+	for node in body.find_children("*", "Button", true, false):
+		(node as Button).custom_minimum_size.y = 44
+
+
 func open_tank(aq: Aquarium) -> void:
 	var t0: Dictionary = Game.tanks[aq.tank_id]
 	var title: String = "Tank %d" % (aq.tank_id + 1)
 	if TankSim.is_dry(t0):
 		title = "%s %d" % [FishDB.habitat_name(TankSim.habitat_of(t0)).capitalize(), aq.tank_id + 1]
-	var body := _open(title, 860)
-	var fill := func(): _fill_tank(body, aq)
-	fill.call()
-	_panel_refresh = fill
+	_tank_tab = 0
+	var body := _open(title, clampf(_root.get_viewport_rect().size.x - 36, 320, 880))
+	_panel.theme = _tank_theme()
+	var heading := body.get_parent().get_parent().get_child(0) as HBoxContainer
+	_tank_header_art(heading)
+	var title_label := heading.get_child(0) as Label
+	title_label.add_theme_color_override("font_color",Color("fff8de"))
+	title_label.add_theme_color_override("font_outline_color",Color("805138"))
+	title_label.add_theme_constant_override("outline_size",7)
+	var close := heading.get_child(1) as Button
+	close.custom_minimum_size = Vector2(48,46)
+	close.add_theme_color_override("font_color",Color("702b2d"))
+	_tank_button_palette(close,Color("ffadaa"),Color("cf6c71"))
+	_fill_tank(body, aq)
 
 
 func _buy_equipment(body: VBoxContainer, aq: Aquarium, key: String) -> void:
@@ -573,6 +695,15 @@ func _buy_equipment(body: VBoxContainer, aq: Aquarium, key: String) -> void:
 	_fill_tank(body, aq)
 
 
+func open_decor_editor(aq: Aquarium) -> void:
+	close_panel()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var editor := preload("res://scripts/ui/tank_decor_editor.gd").new()
+	_panel = editor
+	_root.add_child(editor)
+	editor.setup(aq, self)
+
+
 func _buy_decor(body: VBoxContainer, aq: Aquarium, key: String) -> void:
 	var t: Dictionary = Game.tanks[aq.tank_id]
 	if t.decor.size() >= FurnitureDB.MAX_DECOR:
@@ -587,6 +718,7 @@ func _buy_decor(body: VBoxContainer, aq: Aquarium, key: String) -> void:
 func _remove_decor(body: VBoxContainer, aq: Aquarium) -> void:
 	var t: Dictionary = Game.tanks[aq.tank_id]
 	if not t.decor.is_empty():
+		t.get("decor_layout", {}).erase(str(t.decor.size()-1))
 		t.decor.pop_back()
 		Game.tank_changed.emit(aq.tank_id)
 	_fill_tank(body, aq)
@@ -680,6 +812,7 @@ func _toggle_salt(body: VBoxContainer, aq: Aquarium) -> void:
 	if Game.spend(TankSim.SALT_COST):
 		TankSim.set_salt(t, not salt)
 		t.decor = []
+		t.decor_layout = {}
 		Game.tank_changed.emit(aq.tank_id)
 		Game.notify.emit("Tank %d artık %s." % [aq.tank_id + 1, "tatlı su" if salt else "tuzlu su (deniz) tankı"], "good")
 	_fill_tank(body, aq)
@@ -712,127 +845,163 @@ func _flow(body: VBoxContainer) -> HFlowContainer:
 
 
 func _fill_tank(body: VBoxContainer, aq: Aquarium) -> void:
+	_panel_refresh = func():
+		if is_instance_valid(aq):
+			_fill_tank(body, aq)
+		else:
+			close_panel()
 	_clear(body)
 	var t: Dictionary = Game.tanks[aq.tank_id]
 	var salt: bool = bool(t.salt)
 	if TankSim.is_dry(t):
 		_fill_dry(body, aq, t)
+		_style_tank_content(body)
 		return
-	var info := _row(body)
-	info.add_child(_lbl("%s • Su %.1f°C" % ["Tuzlu su" if salt else "Tatlı su", t.temp], 21))
-	if t.heater_on:
-		info.add_child(_lbl("  Isıtıcı %.0f°C" % t.heater, 21))
-		_btn(info, " − ", _heater.bind(body, aq, -1.0))
-		_btn(info, " + ", _heater.bind(body, aq, 1.0))
-	_bar(body, "Su temizliği", 100.0 - t.dirt)
-	_bar(body, "Tokluk", t.food)
-	_bar(body, "Su olgunluğu", t.cycle)
-	_bar(body, "Çekicilik", TankSim.appeal(t))
-	if t.cycle < 60.0:
-		_warn(body, "Dikkat: Yeni kurulan su henüz olgunlaşmadı (yararlı bakteri yok). Balık koyarsan zorlanırlar. Filtre olgunlaşmayı hızlandırır.")
-	if t.sick:
-		_warn(body, "⚠ Beyaz benek hastalığı! (%d%%) İlaç ver ve suyu değiştir." % int(t.sick_level * 100), C_BAD)
+	var header := _flow(body)
+	header.add_child(_lbl("%s  ·  %d/%d yer" % ["Tuzlu su" if salt else "Tatlı su",TankSim.space_used(t),TankSim.capacity(t)],18,TANK_INK))
+	_btn(header, "Karantina " + ("açık" if t.get("quarantine",false) else "kapalı"), _toggle_quarantine.bind(body,aq))
+	var tabs := _flow(body)
+	var names := ["Bakım ve su","Balıklar","Ekipman ve dekor","Tank yönetimi"]
+	for index in names.size():
+		var tab_button := _btn(tabs,names[index],_select_tank_tab.bind(index,body,aq))
+		var fills := [Color("b2ebd9"),Color("d1eaff"),Color("ffedaa"),Color("f8d8e8")]
+		var edges := [Color("5fa98f"),Color("78a8c5"),Color("c59a49"),Color("bf88a5")]
+		_tank_button_palette(tab_button,fills[index],edges[index])
+		tab_button.toggle_mode = true
+		tab_button.set_pressed_no_signal(index == _tank_tab)
 	var dead := TankSim.dead_count(t)
-	if dead > 0:
-		_warn(body, "⚠ Tankta %d ölü balık var, suyu hızla kirletiyor!" % dead, C_BAD)
-	var sps: Array = TankSim.species_in(t)
-	for i in sps.size():
-		for j in range(i + 1, sps.size()):
-			var r: String = FishDB.conflict_reason(sps[i], sps[j])
-			if r != "":
-				_warn(body, "⚠ " + r)
-	for sp in sps:
-		var s: Dictionary = FishDB.get_species(sp)
-		if t.temp < s.temp_min - 0.5 or t.temp > s.temp_max + 0.5:
-			_warn(body, "⚠ %s için su %s (ideal %d-%d°C)%s" % [s.name, "soğuk" if t.temp < s.temp_min else "sıcak", int(s.temp_min), int(s.temp_max), "" if t.heater_on else " — ısıtıcı yok!"])
+	var alert_names := PackedStringArray()
+	if t.sick: alert_names.append("Beyaz benek")
+	if dead > 0: alert_names.append("%d ölü balık" % dead)
+	if t.cycle < 60.0: alert_names.append("Su henüz olgunlaşmadı")
+	if not alert_names.is_empty():
+		_warn(body,"  ·  ".join(alert_names))
+	if _tank_tab == 0:
+		var info := _row(body)
+		info.add_child(_lbl("%s • Su %.1f°C" % ["Tuzlu su" if salt else "Tatlı su", t.temp], 21))
+		if t.heater_on:
+			info.add_child(_lbl("  Isıtıcı %.0f°C" % t.heater, 21))
+			_btn(info, " − ", _heater.bind(body, aq, -1.0))
+			_btn(info, " + ", _heater.bind(body, aq, 1.0))
+		_bar(body, "Su temizliği", 100.0 - t.dirt)
+		_bar(body, "Tokluk", t.food)
+		_bar(body, "Su olgunluğu", t.cycle)
+		_bar(body, "Çekicilik", TankSim.appeal(t))
+		if t.cycle < 60.0:
+			_warn(body, "Dikkat: Yeni kurulan su henüz olgunlaşmadı (yararlı bakteri yok). Balık koyarsan zorlanırlar. Filtre olgunlaşmayı hızlandırır.")
+		if t.sick:
+			_warn(body, "⚠ Beyaz benek hastalığı! (%d%%) İlaç ver ve suyu değiştir." % int(t.sick_level * 100), C_BAD)
+		if dead > 0:
+			_warn(body, "⚠ Tankta %d ölü balık var, suyu hızla kirletiyor!" % dead, C_BAD)
+		var sps: Array = TankSim.species_in(t)
+		for i in sps.size():
+			for j in range(i + 1, sps.size()):
+				var r: String = FishDB.conflict_reason(sps[i], sps[j])
+				if r != "":
+					_warn(body, "⚠ " + r)
+		for sp in sps:
+			var s: Dictionary = FishDB.get_species(sp)
+			if t.temp < s.temp_min - 0.5 or t.temp > s.temp_max + 0.5:
+				_warn(body, "⚠ %s için su %s (ideal %d-%d°C)%s" % [s.name, "soğuk" if t.temp < s.temp_min else "sıcak", int(s.temp_min), int(s.temp_max), "" if t.heater_on else " — ısıtıcı yok!"])
 
-	var acts := _flow(body)
-	for pid in ProductDB.food_ids():
-		var fp: Dictionary = ProductDB.get_product(pid)
-		var ideal: bool = TankSim.food_match(t, fp.food) > 0.99 and not TankSim.living(t).is_empty()
-		_btn(acts, "%s%s (%d)" % ["★ " if ideal else "", fp.name, Game.stock.get(pid, 0)], _feed.bind(body, aq, pid))
-	_btn(acts, "Su değiştir (%d)" % Game.stock.get("su_duzenleyici", 0), _water_change.bind(body, aq))
-	_btn(acts, "İlaç ver (%d)" % Game.stock.get("ilac", 0), _medicate.bind(body, aq), t.sick)
-	_btn(acts, "Ölüleri çıkar", _remove_dead.bind(body, aq), dead > 0)
+		var acts := _flow(body)
+		for pid in ProductDB.food_ids():
+			var fp: Dictionary = ProductDB.get_product(pid)
+			var ideal: bool = TankSim.food_match(t, fp.food) > 0.99 and not TankSim.living(t).is_empty()
+			_btn(acts, "%s%s (%d)" % ["★ " if ideal else "", fp.name, Game.stock.get(pid, 0)], _feed.bind(body, aq, pid))
+		var water_button := _btn(acts, "Su değiştir (%d)" % Game.stock.get("su_duzenleyici", 0), _water_change.bind(body, aq))
+		_tank_button_palette(water_button,Color("c4eafa"),Color("73adca"))
+		_btn(acts, "İlaç ver (%d)" % Game.stock.get("ilac", 0), _medicate.bind(body, aq), t.sick and int(Game.stock.get("ilac",0)) > 0)
+		_btn(acts, "Ölüleri çıkar", _remove_dead.bind(body, aq), dead > 0)
 
-	_section(body, "Ekipman")
-	var eq := _flow(body)
-	var gravel_key := "gravel_white" if salt else "gravel_natural"
-	var have := {"gravel_natural": str(t.gravel) != "", "gravel_white": str(t.gravel) != "", "heater": t.heater_on, "light": t.light, "air": t.air}
-	for key in [gravel_key, "heater", "light", "air"]:
-		var e: Dictionary = FurnitureDB.EQUIPMENT[key]
-		if have[key]:
-			eq.add_child(_lbl("✓ %s" % e.name, 19, C_GOOD))
+	if _tank_tab == 2:
+		_section(body, "Ekipman")
+		var eq := _flow(body)
+		var gravel_key := "gravel_white" if salt else "gravel_natural"
+		var have := {"gravel_natural": str(t.gravel) != "", "gravel_white": str(t.gravel) != "", "heater": t.heater_on, "light": t.light, "air": t.air}
+		for key in [gravel_key, "heater", "light", "air"]:
+			var e: Dictionary = FurnitureDB.EQUIPMENT[key]
+			if have[key]:
+				eq.add_child(_lbl("✓ %s" % e.name, 19, C_GOOD))
+			else:
+				var b := _btn(eq, "%s (%d ₺)" % [e.name, e.price], _buy_equipment.bind(body, aq, key), Game.money >= int(e.price))
+				b.tooltip_text = e.desc
+		var fl: int = int(t.filter)
+		if fl < 3:
+			_btn(eq, ("Filtre al" if fl == 0 else "Filtre Sv.%d→%d" % [fl, fl + 1]) + " (%d ₺)" % TankSim.FILTER_COST[fl + 1], _upgrade_filter.bind(body, aq), Game.money >= TankSim.FILTER_COST[fl + 1])
 		else:
-			var b := _btn(eq, "%s (%d ₺)" % [e.name, e.price], _buy_equipment.bind(body, aq, key), Game.money >= int(e.price))
-			b.tooltip_text = e.desc
-	var fl: int = int(t.filter)
-	if fl < 3:
-		_btn(eq, ("Filtre al" if fl == 0 else "Filtre Sv.%d→%d" % [fl, fl + 1]) + " (%d ₺)" % TankSim.FILTER_COST[fl + 1], _upgrade_filter.bind(body, aq), Game.money >= TankSim.FILTER_COST[fl + 1])
-	else:
-		eq.add_child(_lbl("✓ Filtre Sv.3", 19, C_GOOD))
+			eq.add_child(_lbl("✓ Filtre Sv.3", 19, C_GOOD))
 
-	_section(body, "Dekor (%d/%d)" % [t.decor.size(), FurnitureDB.MAX_DECOR])
-	var dec := _flow(body)
-	for key in FurnitureDB.decor_for(salt):
-		var d: Dictionary = FurnitureDB.DECOR[key]
-		_btn(dec, "%s (%d ₺)" % [d.name, d.price], _buy_decor.bind(body, aq, key), Game.money >= int(d.price) and t.decor.size() < FurnitureDB.MAX_DECOR)
-	if not t.decor.is_empty():
-		_btn(dec, "Son dekoru kaldır", _remove_decor.bind(body, aq))
+		_section(body, "Dekor (%d/%d)" % [t.decor.size(), FurnitureDB.MAX_DECOR])
+		_btn(body, "Yakından düzenle", open_decor_editor.bind(aq))
+		var dec := _flow(body)
+		for key in FurnitureDB.decor_for(salt):
+			var d: Dictionary = FurnitureDB.DECOR[key]
+			_btn(dec, "%s (%d ₺)" % [d.name, d.price], _buy_decor.bind(body, aq, key), Game.money >= int(d.price) and t.decor.size() < FurnitureDB.MAX_DECOR)
+		if not t.decor.is_empty():
+			_btn(dec, "Son dekoru kaldır", _remove_decor.bind(body, aq))
 
-	_section(body, "Balıklar (yer: %d/%d)" % [TankSim.space_used(t), TankSim.capacity(t)])
-	var alive: Array = TankSim.living(t)
-	if alive.is_empty():
-		body.add_child(_lbl("Tank boş. Telefondan balık sipariş et.", 20))
-	var groups := {}
-	for f in alive:
-		if not groups.has(f.species):
-			groups[f.species] = []
-		groups[f.species].append(f)
-	for f in alive:
-		if f.get("rare", false):
-			var rr := _row(body)
-			rr.add_child(_lbl("★ NADİR: %s %s — değer %d ₺" % [f.get("rare_name", ""), FishDB.display_name(f.species), FishDB.fish_value(f)], 20, Color(1.0, 0.85, 0.35)))
-	if t.get("quarantine", false):
-		var newc: int = alive.filter(func(f): return f.get("new", false)).size()
-		_warn(body, "KARANTİNA TANKI: Müşteriler bu tanka bakmaz. %d balık gözlemde (her biri %d dk). Gözlemi biten balıkları satış tankına taşı." % [newc, int(TankSim.QUARANTINE_MIN)], Color(0.6, 0.85, 1.0))
-	for sp in groups:
-		var arr: Array = groups[sp]
-		var h := 0.0
-		var v := 0
-		for f in arr:
-			h += f.health
-			v += FishDB.fish_value(f)
-		h /= arr.size()
-		var row := _row(body)
-		var nm := _lbl("%s ×%d" % [FishDB.display_name(sp), arr.size()], 21)
-		nm.custom_minimum_size.x = 260
-		row.add_child(nm)
-		var hl := _lbl("Sağlık %d%%" % int(h), 20)
-		hl.add_theme_color_override("font_color", C_GOOD if h > 70 else (C_WARN if h > 40 else C_BAD))
-		hl.custom_minimum_size.x = 150
-		row.add_child(hl)
-		row.add_child(_lbl("Değer ~%d ₺/adet" % int(v / arr.size()), 20))
-		var obs: int = arr.filter(func(f): return f.get("new", false)).size()
-		if t.get("quarantine", false) and obs > 0:
-			row.add_child(_lbl(" gözlemde %d" % obs, 18, Color(0.6, 0.85, 1.0)))
-		_btn(row, "Taşı →", _fill_move.bind(body, aq, sp))
+	if _tank_tab == 1:
+		_section(body, "Balıklar (yer: %d/%d)" % [TankSim.space_used(t), TankSim.capacity(t)])
+		var alive: Array = TankSim.living(t)
+		if alive.is_empty():
+			body.add_child(_lbl("Tank boş. AkvaPazar laptopundan balık sipariş et.", 20))
+		var groups := {}
+		for f in alive:
+			if not groups.has(f.species):
+				groups[f.species] = []
+			groups[f.species].append(f)
+		for f in alive:
+			if f.get("rare", false):
+				var rr := _row(body)
+				rr.add_child(_lbl("★ NADİR: %s %s — değer %d ₺" % [f.get("rare_name", ""), FishDB.display_name(f.species), FishDB.fish_value(f)], 20, Color(1.0, 0.85, 0.35)))
+		if t.get("quarantine", false):
+			var newc: int = alive.filter(func(f): return f.get("new", false)).size()
+			_warn(body, "KARANTİNA TANKI: Müşteriler bu tanka bakmaz. %d balık gözlemde (her biri %d dk). Gözlemi biten balıkları satış tankına taşı." % [newc, int(TankSim.QUARANTINE_MIN)], Color(0.6, 0.85, 1.0))
+		for sp in groups:
+			var arr: Array = groups[sp]
+			var h := 0.0
+			var v := 0
+			for f in arr:
+				h += f.health
+				v += FishDB.fish_value(f)
+			h /= arr.size()
+			var row := _row(body)
+			var nm := _lbl("%s ×%d" % [FishDB.display_name(sp), arr.size()], 21)
+			nm.custom_minimum_size.x = 260
+			row.add_child(nm)
+			var hl := _lbl("Sağlık %d%%" % int(h), 20)
+			hl.add_theme_color_override("font_color", C_GOOD if h > 70 else (C_WARN if h > 40 else C_BAD))
+			hl.custom_minimum_size.x = 150
+			row.add_child(hl)
+			row.add_child(_lbl("Değer ~%d ₺/adet" % int(v / arr.size()), 20))
+			var obs: int = arr.filter(func(f): return f.get("new", false)).size()
+			if t.get("quarantine", false) and obs > 0:
+				row.add_child(_lbl(" gözlemde %d" % obs, 18, Color(0.6, 0.85, 1.0)))
+			_btn(row, "Taşı →", _fill_move.bind(body, aq, sp))
 
-	_section(body, "Tank")
-	var mv := _flow(body)
-	if not aq.terrarium:
-		_btn(mv, "Tuzlu suya çevir" if not salt else "Tatlı suya çevir", _toggle_salt.bind(body, aq), alive.is_empty() and Game.money >= TankSim.SALT_COST).tooltip_text = "%d ₺ (tuz, test kiti). Sadece boş tankta." % TankSim.SALT_COST
-		_btn(mv, "Kuru teraryuma çevir (örümcek) %d ₺" % DRY_COST, _toggle_dry.bind(body, aq), alive.is_empty() and Game.money >= DRY_COST)
-	_btn(mv, "Fotoğraf çek ve paylaş", _photo.bind(body, aq), not Game.photos_today.has(aq.tank_id))
-	_btn(mv, "Karantina: %s" % ("AÇIK" if t.get("quarantine", false) else "KAPALI"), _toggle_quarantine.bind(body, aq))
-	if aq.shelf_level >= 0:
-		_btn(mv, "Akvaryumu raftan kaldır (%d ₺)" % (Game.SHELF_TANK_PRICE / 2), _remove_shelf_tank.bind(aq), t.fish.is_empty())
-	elif aq.rack_level >= 0:
-		_btn(mv, "Rafı taşı", _move_furniture.bind(aq.furniture_uid))
-		_btn(mv, "Akvaryumu raftan kaldır (%d ₺)" % (Game.rack_price(Game.furniture_by_uid(aq.furniture_uid).get("type", "tank_rafi")) / 2), _remove_rack_tank.bind(aq), t.fish.is_empty())
-	else:
-		_btn(mv, "Taşı", _move_furniture.bind(aq.furniture_uid))
-		_btn(mv, "Sat (%d ₺)" % (int(FurnitureDB.item(Game.furniture_by_uid(aq.furniture_uid).get("type", "akvaryum_beyaz")).price) / 2), _sell_furniture.bind(aq.furniture_uid), t.fish.is_empty())
+	if _tank_tab == 3:
+		var alive: Array = TankSim.living(t)
+		_section(body, "Tank")
+		var mv := _flow(body)
+		if not aq.terrarium:
+			_btn(mv, "Tuzlu suya çevir" if not salt else "Tatlı suya çevir", _toggle_salt.bind(body, aq), alive.is_empty() and Game.money >= TankSim.SALT_COST).tooltip_text = "%d ₺ (tuz, test kiti). Sadece boş tankta." % TankSim.SALT_COST
+			_btn(mv, "Kuru teraryuma çevir (örümcek) %d ₺" % DRY_COST, _toggle_dry.bind(body, aq), alive.is_empty() and Game.money >= DRY_COST)
+		_btn(mv, "Fotoğraf çek ve paylaş", _photo.bind(body, aq), not Game.photos_today.has(aq.tank_id))
+		if aq.shelf_level >= 0:
+			_btn(mv, "Akvaryumu raftan kaldır (%d ₺)" % (Game.SHELF_TANK_PRICE / 2), _remove_shelf_tank.bind(aq), t.fish.is_empty())
+		elif aq.rack_level >= 0:
+			_btn(mv, "Rafı taşı", _move_furniture.bind(aq.furniture_uid))
+			_btn(mv, "Akvaryumu raftan kaldır (%d ₺)" % (Game.rack_price(Game.furniture_by_uid(aq.furniture_uid).get("type", "tank_rafi")) / 2), _remove_rack_tank.bind(aq), t.fish.is_empty())
+		else:
+			_btn(mv, "Taşı", _move_furniture.bind(aq.furniture_uid))
+			_btn(mv, "Sat (%d ₺)" % (int(FurnitureDB.item(Game.furniture_by_uid(aq.furniture_uid).get("type", "akvaryum_beyaz")).price) / 2), _sell_furniture.bind(aq.furniture_uid), t.fish.is_empty())
+	_style_tank_content(body)
+
+
+func _select_tank_tab(tab: int, body: VBoxContainer, aq: Aquarium) -> void:
+	_tank_tab = tab
+	_fill_tank(body, aq)
 
 
 const DRY_COST := 150
@@ -856,6 +1025,7 @@ func _toggle_dry(body: VBoxContainer, aq: Aquarium) -> void:
 		t.salt = false
 		t.gravel = "toprak"
 		t.decor = t.decor.filter(func(k): return FurnitureDB.DECOR[k].salt != true)
+		t.decor_layout = {}
 		toast("Tank %d kuru teraryum oldu: toprak serildi. Artık örümcek konabilir." % (aq.tank_id + 1), "good")
 	Game.tank_changed.emit(aq.tank_id)
 	_fill_tank(body, aq)
@@ -948,13 +1118,14 @@ func _toggle_quarantine(body: VBoxContainer, aq: Aquarium) -> void:
 
 ## Bir türün balıklarını başka tanka taşıma ekranı
 func _fill_move(body: VBoxContainer, aq: Aquarium, sp: String) -> void:
+	_panel_refresh = Callable()
 	_clear(body)
 	var src: Dictionary = Game.tanks[aq.tank_id]
 	var n: int = TankSim.living(src).filter(func(f): return f.species == sp).size()
 	body.add_child(_lbl("%d %s nereye taşınsın? (kepçeyle)" % [n, FishDB.display_name(sp)], 22))
 	var any := false
 	for t in Game.tanks:
-		if not t.unlocked or t.id == aq.tank_id or TankSim.habitat_of(t) != FishDB.habitat(sp):
+		if not t.unlocked or t.id == aq.tank_id or not TankSim.accepts_habitat(t, sp):
 			continue
 		any = true
 		var row := _row(body)
@@ -968,6 +1139,7 @@ func _fill_move(body: VBoxContainer, aq: Aquarium, sp: String) -> void:
 	if not any:
 		body.add_child(_lbl("Bu türe uygun başka tank/kafes yok.", 20))
 	_btn(body, "Geri", _fill_tank.bind(body, aq))
+	_style_tank_content(body)
 
 
 func _do_move(body: VBoxContainer, aq: Aquarium, dst_id: int, sp: String, n: int) -> void:
@@ -1072,39 +1244,38 @@ func _fill_shelf(body: VBoxContainer, sh: Shelf) -> void:
 # ------------------------------------------------------------------ Telefon: mobilya, balık, ürün
 
 func open_supplier() -> void:
-	open_phone("fish")
+	toast("Balık siparişi için AkvaPazar laptopunu kullan.", "info")
 
 
-func open_phone(tab: String = "furniture") -> void:
-	var body := _open("TELEFON", 900)
-	_fill_phone(body, tab, -1)
+func open_laptop_market() -> void:
+	open_phone("furniture", true)
 
 
-func _fill_phone(body: VBoxContainer, tab: String, target_tank: int) -> void:
-	_clear(body)
-	var tabs := _flow(body)
-	_btn(tabs, "Mobilya", _fill_phone.bind(body, "furniture", target_tank), tab != "furniture")
-	_btn(tabs, "Balık", _fill_phone.bind(body, "fish", target_tank), tab != "fish")
-	_btn(tabs, "Ürün / Depo", _fill_phone.bind(body, "products", target_tank), tab != "products")
-	_btn(tabs, "Dükkân", _fill_phone.bind(body, "shop", target_tank), tab != "shop")
-	_btn(tabs, "Personel", _fill_phone.bind(body, "staff", target_tank), tab != "staff")
-	_btn(tabs, "Müşteriler", _fill_phone.bind(body, "customers", target_tank), tab != "customers")
-	_btn(tabs, "Finans", _fill_phone.bind(body, "finance", target_tank), tab != "finance")
-	match tab:
-		"finance":
-			_fill_finance(body)
-		"customers":
-			_fill_customers(body)
-		"furniture":
-			_fill_catalog(body)
-		"shop":
-			_fill_shop_settings(body)
-		"staff":
-			_fill_staff(body)
-		"products":
-			_fill_products(body, target_tank)
-		_:
-			_fill_fish(body, target_tank)
+func open_phone(tab: String = "shop", laptop: bool = false) -> void:
+	_close_counter_sale()
+	if not laptop and tab in ["fish","products","furniture",""]:
+		tab = "shop"
+	if is_blocking():
+		_root.remove_child(_panel)
+		_panel.queue_free()
+	_panel_refresh = Callable()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_joy_vec = Vector2.ZERO
+	_joy_index = -1
+	_look_index = -1
+	if _joy_base:
+		_joy_base.visible = false
+	_phone = PhoneUI.new(self, tab, laptop)
+	_panel = _phone
+	_root.add_child(_phone)
+
+
+## Eski panellerin "yenile" çağrıları artık telefondaki sekmeyi yeniden çizer.
+func _fill_phone(_body: VBoxContainer, tab: String, _target_tank: int) -> void:
+	if _phone and is_instance_valid(_phone) and _phone == _panel:
+		_phone.show_tab(tab)
+	else:
+		open_phone(tab)
 
 
 func _buy_furniture(type: String) -> void:
@@ -1249,7 +1420,7 @@ func _buy_fish(body: VBoxContainer, sp: String, qty: int, target_tank: int) -> v
 func _homes_for(sp: String) -> String:
 	var out: Array = []
 	for t in Game.tanks:
-		if t.unlocked and TankSim.habitat_of(t) == FishDB.habitat(sp) and bool(t.get("salt", false)) == FishDB.is_salt(sp):
+		if t.unlocked and TankSim.accepts_habitat(t, sp) and bool(t.get("salt", false)) == FishDB.is_salt(sp):
 			out.append("T%d" % (int(t.id) + 1))
 	return ", ".join(out)
 
@@ -1349,6 +1520,7 @@ func _fill_register(body: VBoxContainer, c: Customer, result_line: String) -> vo
 	for d in [-50, -10, -1, 1, 10, 50]:
 		_btn(fine, ("%+d" % d), func(): slider.value = clamp(_ask_value + d, slider.min_value, slider.max_value))
 	var acts := _row(body)
+	_btn(body, "Sepeti kasadan geçir (%d ₺)" % h.value, _complete.bind(c,h.value,"Teşekkürler!"))
 	_btn(acts, "Fiyatı söyle", _say_price.bind(body, c, h))
 	_btn(acts, "Teklifini kabul et (%d ₺)" % h.offer, func(): _complete(c, h.accept_offer(), "Anlaştık!"))
 	_btn(acts, "Satmaktan vazgeç", func():
@@ -1373,22 +1545,98 @@ func _say_price(body: VBoxContainer, c: Customer, h: Haggle) -> void:
 
 
 func _complete(c: Customer, price: int, line: String) -> void:
-	# Balık satışında önce kepçeyle yakalaman gerekir.
-	var want := {}
-	var tank_id := -1
-	for item in c.basket:
-		if item.type == "fish":
-			if tank_id < 0:
-				tank_id = int(item.tank)
-			if int(item.tank) == tank_id:
-				want[item.species] = int(want.get(item.species, 0)) + 1
-	if Game.settings.get("catch_game", true) and tank_id >= 0:
-		_open_catch(c, price, line, tank_id, want)
+	if not is_instance_valid(c) or not c.is_waiting_at_register() or not is_instance_valid(main.shop.counter):
 		return
-	_finish_sale(c, price, line)
+	close_panel()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_haggle_customer = c
+	_counter_sale = COUNTER_SALE.new()
+	main.shop.counter.add_child(_counter_sale)
+	_counter_sale.setup(main.shop.counter,c,price)
+	var overlay := Control.new()
+	_panel = overlay
+	_root.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.tree_exiting.connect(_close_counter_sale)
+	var controls := HBoxContainer.new()
+	overlay.add_child(controls)
+	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	controls.offset_left = -250
+	controls.offset_right = 250
+	controls.offset_top = -90
+	controls.offset_bottom = -24
+	controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	var action := Button.new()
+	_counter_button = action
+	_counter_line = line
+	controls.add_child(action)
+	action.custom_minimum_size = Vector2(360,60)
+	var back := Button.new()
+	back.text = "Çık"
+	back.custom_minimum_size = Vector2(80,60)
+	controls.add_child(back)
+	back.pressed.connect(close_panel)
+	action.pressed.connect(_counter_action.bind(line))
+	_panel_refresh = func():
+		if not is_instance_valid(_counter_sale) or not is_instance_valid(c) or not c.is_waiting_at_register():
+			close_panel()
+			return
+		_refresh_counter_action(action)
+	_refresh_counter_action(action)
+
+
+func _refresh_counter_action(action: Button) -> void:
+	var session := _counter_sale
+	action.disabled = session.busy
+	match session.step:
+		COUNTER_SALE.Step.PICK: action.text = "Sepetten al · %s" % session.item_name(session.index)
+		COUNTER_SALE.Step.SCAN: action.text = "Barkodu okut"
+		COUNTER_SALE.Step.BAG: action.text = "Soldaki poşete koy"
+		COUNTER_SALE.Step.PAY: action.text = "Jetonu al · %d ₺" % session.price
+
+
+func _counter_action(line: String) -> void:
+	if not is_instance_valid(_counter_sale):
+		return
+	var session := _counter_sale
+	var c: Customer = session.customer
+	if session.busy or not is_instance_valid(c) or not c.is_waiting_at_register():
+		return
+	if session.step != COUNTER_SALE.Step.PAY:
+		session.advance()
+		return
+	c.validate_basket()
+	if c.basket != session.items:
+		close_panel()
+		c.haggle = null
+		open_register()
+		return
+	var sale_price: int = session.price
+	session.hand_off()
+	_finish_sale(c,sale_price,line)
+
+
+func _close_counter_sale() -> void:
+	if is_instance_valid(_counter_sale):
+		_counter_sale.restore()
+		_counter_sale.queue_free()
+		if is_instance_valid(player) and is_instance_valid(player.camera):
+			player.camera.make_current()
+	_counter_sale = null
 
 
 func _finish_sale(c: Customer, price: int, line: String) -> void:
+	if not is_instance_valid(c) or not c.is_waiting_at_register() or c.carry.paid:
+		close_panel()
+		return
+	var previous := c.basket.size()
+	c.validate_basket()
+	if c.basket.size() != previous:
+		c.haggle = null
+		close_panel()
+		open_register()
+		return
 	main.complete_sale(c, price)
 	close_panel()
 	toast("Satış: +%d ₺  “%s”" % [price, line], "good")
@@ -1595,9 +1843,9 @@ func show_report(r: Dictionary) -> void:
 	else:
 		if r.debt_days > 0:
 			body.add_child(_lbl("⚠ Borçtasın! %d gün daha borçta kalırsan dükkân kapanır." % (3 - r.debt_days), 21, C_BAD))
-		_btn(body, "Ertesi gün", func():
+		_btn(body, "Dükkândan çık", func():
 			close_panel()
-			Game.next_day())
+			toast("Günü bitirmek için dışarıdaki arabaya bin.", "info"))
 
 
 func open_menu() -> void:
@@ -1616,11 +1864,11 @@ func show_help() -> void:
 	var text := """Dükkânını sıfırdan kur ve ayakta tut!
 
 KURULUM
-• TELEFON > Mobilya: akvaryum, kasa tezgâhı, raf ve dekor al. Eşya baktığın yere gelir; döndürüp yerleştir.
+• Depodaki laptop > AkvaPazar > Mobilya: akvaryum, kasa tezgâhı, raf ve dekor al. Eşya baktığın yere gelir; döndürüp yerleştir.
 • Akvaryuma bakıp ETKİLEŞ: kum, filtre, ısıtıcı, lamba, hava motoru ve dekor ekle. Lambasız, kumsuz tank müşteriyi kaçırır.
 • Yeni kurulan su olgunlaşmalıdır. Hemen balık koyarsan zorlanırlar; filtre olgunlaşmayı hızlandırır.
-• TELEFON > Balık: tanka balık sipariş et. Büyük balıklar daha çok yer kaplar.
-• TELEFON > Ürün: ürünler depoya gelir. Rafa bakıp depodan rafa diz; müşteri sadece raftakini alır.
+• AkvaPazar > Balık: tanka balık sipariş et. Büyük balıklar daha çok yer kaplar.
+• AkvaPazar > Ürün: ürünler depoya gelir. Rafa bakıp depodan rafa diz; müşteri sadece raftakini alır.
 • Eşyaları istediğin zaman taşıyabilir, yarı fiyatına satabilirsin.
 
 • Ürün siparişleri kapıya KOLİ olarak gelir: koliyi al, rafa bakıp diz ya da depoya koy (G).
@@ -1636,7 +1884,7 @@ GÜN
 Kontroller: WASD + fare, E etkileşim, ESC menü. Yerleştirirken R / fare tekeri döndürür.
 Telefonda: sol taraf yürü, sağ taraf bak.
 
-Emeği geçenler: Karakterler Adobe Mixamo. Balıklar polyy.ai, mobilyalar Innerscene ve tevy.dev, şehir Quaternius, dokular ambientCG ve Poly Haven (CC0)."""
+Emeği geçenler: Karakterler Microsoft Rocketbox (MIT). Balıklar polyy.ai, mobilyalar Innerscene ve tevy.dev, şehir Quaternius, dokular ambientCG ve Poly Haven (CC0)."""
 	var l := _lbl(text, 20)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 780

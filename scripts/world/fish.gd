@@ -22,6 +22,7 @@ var _mat: ShaderMaterial
 var _visual: Node3D
 var _rng := RandomNumberGenerator.new()
 var _phase: float = 0.0
+var _beat: float = 0.0
 var _burst: float = 0.0
 
 
@@ -265,6 +266,8 @@ func _walker_process(delta: float) -> void:
 	var moving: bool = flat.length() > spd * 0.25
 	if moving:
 		var want := Basis.looking_at(flat.normalized(), Vector3.UP)
+		var turn := clampf((-transform.basis.z.normalized()).cross(flat.normalized()).y, -1.0, 1.0)
+		want = want.rotated(flat.normalized(), -turn * 0.22)
 		var q := Quaternion(transform.basis.orthonormalized()).slerp(Quaternion(want), clamp(delta * 6.0, 0.0, 1.0))
 		transform.basis = Basis(q).scaled(scale)
 	if _ap:
@@ -315,6 +318,8 @@ func _turtle_process(delta: float) -> void:
 	var flat := Vector3(velocity.x, velocity.y * 0.3, velocity.z)
 	if flat.length() > 0.002:
 		var want := Basis.looking_at(flat.normalized(), Vector3.UP)
+		var turn := clampf((-transform.basis.z.normalized()).cross(flat.normalized()).y, -1.0, 1.0)
+		want = want.rotated(flat.normalized(), -turn * 0.22)
 		var q := Quaternion(transform.basis.orthonormalized()).slerp(Quaternion(want), clamp(delta * 2.0, 0.0, 1.0))
 		transform.basis = Basis(q).scaled(scale)
 
@@ -457,7 +462,7 @@ func _process(delta: float) -> void:
 		_process_dead(delta)
 		return
 	var vigor: float = clamp(health / 100.0, 0.25, 1.0)
-	var spd: float = _speed * vigor
+	var spd: float = _speed * vigor * (0.90 + 0.10 * sin(_beat * 0.31 + _phase))
 	_retarget -= delta
 	var feed_point: Vector3 = aquarium.get_food_point() if aquarium and aquarium.has_method("get_food_point") else Vector3.INF
 	if feed_point != Vector3.INF:
@@ -520,10 +525,15 @@ func _process(delta: float) -> void:
 		var flat := velocity
 		flat.y = clamp(flat.y, -flat.length() * 0.4, flat.length() * 0.4)
 		var want := Basis.looking_at(flat.normalized(), Vector3.UP)
+		var turn := clampf((-transform.basis.z.normalized()).cross(flat.normalized()).y, -1.0, 1.0)
+		want = want.rotated(flat.normalized(), -turn * 0.22)
 		var q := Quaternion(transform.basis.orthonormalized()).slerp(Quaternion(want), clamp(delta * 4.0, 0.0, 1.0))
 		transform.basis = Basis(q).scaled(scale)
 	if _mat:
-		_mat.set_shader_parameter("swim", clamp(velocity.length() / max(_speed, 0.001), 0.35, 2.5))
+		var effort := clampf(velocity.length() / maxf(_speed, 0.001), 0.35, 2.5)
+		_beat = fmod(_beat + delta * (4.6 + 5.2 * effort) * vigor, TAU * 100.0)
+		_mat.set_shader_parameter("beat", _beat)
+		_mat.set_shader_parameter("swim", effort)
 		_mat.set_shader_parameter("health", clamp(health / 100.0, 0.15, 1.0))
 
 

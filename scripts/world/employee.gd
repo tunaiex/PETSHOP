@@ -3,7 +3,8 @@ extends Node3D
 ## Çalışan: kasiyer kasada bekleyen müşteriye satış yapar,
 ## bakımcı tankları dolaşıp yem verir, ölü balıkları çıkarır, kirli suyu değiştirir.
 
-const CHARACTERS := ["res://assets/modeller/karakter/musteri_e05.glb", "res://assets/modeller/karakter/musteri_k03.glb"]
+## Rocketbox karakterleri (MIT): kasiyer ve bakımcı
+const CHARACTERS := ["res://assets/models/characters/kasiyer_kadin.glb", "res://assets/models/characters/bakimci_erkek.glb"]
 
 var role: String = "kasiyer"
 var main: Node
@@ -29,14 +30,14 @@ func setup(r: String, m: Node, s: Shop) -> void:
 		add_child(inst)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 11 if role == "kasiyer" else 23
-		_anim = MixamoAnim.setup(inst, rng)
+		_anim = RocketboxAnim.setup(inst, rng)
+		var apron := preload("res://scripts/world/staff_apron.gd").new()
+		add_child(apron)
+		apron.setup(inst)
 		if _anim:
 			_walk = "walk"
 			_idle = "idle"
 	Shop.add_blob_shadow(self, Vector2(0.8, 0.8), 0.4)
-	# Personel önlüğü (müşterilerden ayırt etmek için)
-	var apron := MeshKit.box(self, Vector3(0.36, 0.55, 0.03), Vector3(0, 1.05, -0.16), MeshKit.mat(Color(0.12, 0.5, 0.55), 0.7))
-	apron.name = "Apron"
 	_label = Label3D.new()
 	_label.text = "Kasiyer" if role == "kasiyer" else "Bakımcı"
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -59,8 +60,11 @@ func _process(delta: float) -> void:
 	var moving := _follow(dt)
 	if _anim:
 		var want: String = _walk if moving else _idle
+		if not moving and role != "kasiyer" and _target and is_instance_valid(_target):
+			want = "bak_orta"  # bakımcı tanka bakıyor
 		if want != "" and _anim.current_animation != want:
 			_anim.play(want, 0.25)
+		_anim.speed_scale = Game.time_scale * (1.3 / RocketboxAnim.WALK_SPEED if moving else 1.0)
 	if role == "kasiyer":
 		_cashier(dt, moving)
 	else:

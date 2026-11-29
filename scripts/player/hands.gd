@@ -53,6 +53,7 @@ func _ready() -> void:
 
 
 func _clear_item() -> void:
+	_arms.visible = true
 	if _item:
 		_item.queue_free()
 		_item = null
@@ -66,8 +67,9 @@ func hold_box(d: Dictionary) -> void:
 	_item.position = Vector3(0.05, -0.52, -0.62)
 	_item.scale = Vector3.ONE * 0.72
 	add_child(_item)
-	_arms.get_node("ArmL").position = Vector3(-0.2, -0.32, -0.42)
-	_arms.get_node("ArmR").position = Vector3(0.2, -0.32, -0.42)
+	_arms.hide()
+	_item.top_level = true
+	_item.global_position = to_global(Vector3(.07,-.52,-.62))
 	visible = true
 
 
@@ -153,6 +155,12 @@ func clear() -> void:
 
 func _process(delta: float) -> void:
 	if not visible:
+		return
+	if _kind == "box" and is_instance_valid(_item):
+		var goal := (get_parent() as Camera3D).global_transform
+		_item.global_position = _item.global_position.lerp(goal*Vector3(.06,-.43,-.76),1-exp(-delta*14))
+		var facing := goal.basis.orthonormalized()
+		_item.global_basis = _item.global_basis.orthonormalized().slerp(facing,1-exp(-delta*12)).scaled(Vector3.ONE*.72)
 		return
 	_t += delta
 	var sp: float = 0.0

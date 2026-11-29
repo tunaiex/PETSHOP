@@ -116,18 +116,8 @@ func _build_shop_frame() -> void:
 
 ## Siyah kabinli akvaryum duvarı: altta kapaklı dolap, kapalı yanlar ve arka, katlar arasında kalın
 ## siyah bantlar (ışık bandı), üstte kornişli kapak. Fotoğraftaki mağaza akvaryum sistemleri gibi.
-const CABINET_MODEL := "res://assets/modeller/akvaryum/akvaryum_kabin.glb"
-
-
 func _build_cabinet_frame() -> void:
-	# Blender'da yapılmış gerçekçi model (assets/modeller/akvaryum/akvaryum_kabin.glb); yoksa kutularla çiz
-	if ResourceLoader.exists(CABINET_MODEL):
-		var m: Node3D = (load(CABINET_MODEL) as PackedScene).instantiate()
-		add_child(m)
-		for c in m.find_children("*", "MeshInstance3D", true, false):
-			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		return
-	var black := MeshKit.mat(Color(0.035, 0.035, 0.04), 0.3, 0.2)
+	var black := MeshKit.mat(Color(0.095, 0.11, 0.115), 0.34, 0.32)
 	var seam := MeshKit.mat(Color(0.12, 0.12, 0.13), 0.4)
 	var lv: Array = levels()
 	var th: float = tank_size().y
@@ -146,6 +136,11 @@ func _build_cabinet_frame() -> void:
 	var base_h: float = float(lv[0]) - 0.02
 	MeshKit.box(self, Vector3(w, base_h, d), Vector3(0, base_h * 0.5, 0), black)
 	var doors: int = bays().size() * 2
+	var handle := MeshKit.mat(Color(0.48, 0.43, 0.34), 0.28, 0.82)
+	for i in doors:
+		var door_x := -w * 0.5 + w * (i + 0.5) / doors
+		MeshKit.box(self, Vector3(w / doors - 0.009, base_h - 0.065, 0.016), Vector3(door_x, base_h * 0.5 + 0.014, d * 0.5), black)
+		MeshKit.box(self, Vector3(0.115, 0.012, 0.025), Vector3(door_x, base_h - 0.06, d * 0.5 + 0.014), handle)
 	for i in range(1, doors):
 		var x: float = -w * 0.5 + w * float(i) / doors
 		MeshKit.box(self, Vector3(0.006, base_h - 0.08, 0.004), Vector3(x, base_h * 0.5, d * 0.5 + 0.002), seam)

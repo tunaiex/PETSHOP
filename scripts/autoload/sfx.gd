@@ -22,6 +22,7 @@ func _ready() -> void:
 	_streams["shutter"] = _wav(_shutter())
 	_streams["bad"] = _wav(_buzz())
 	_streams["good"] = _wav(_arpeggio())
+	_streams["scan"] = _wav(_tone(1800.0, 0.105, 0.42))
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		add_child(p)

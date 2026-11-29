@@ -1,20 +1,25 @@
 class_name Customer
 extends Node3D
 ## Müşteri: içeri girer, tanklara bakar, balık/ürün seçer, sıraya girer, pazarlık eder, çıkar.
-## Görünüm: assets/modeller/karakter/*.glb (yürüme/bekleme animasyonlu) yoksa prosedürel insan.
+## Görünüm: Microsoft Rocketbox karakterleri (assets/models/characters/*.glb, MIT lisansı).
+## Animasyonlar RocketboxAnim ile kurulur (sepet taşıma, raftan alma, eğilme, kasa, poşet).
+## Karakter dosyası yoksa prosedürel basit insan çizilir.
 
-## Microsoft Rocketbox insanları (MIT): k = kadın, e = erkek
+const CHAR_DIR := "res://assets/models/characters/"
 const CHARACTERS := [
-	"res://assets/modeller/karakter/musteri_k01.glb", "res://assets/modeller/karakter/musteri_k02.glb",
-	"res://assets/modeller/karakter/musteri_k03.glb", "res://assets/modeller/karakter/musteri_k04.glb",
-	"res://assets/modeller/karakter/musteri_k05.glb", "res://assets/modeller/karakter/musteri_k06.glb",
-	"res://assets/modeller/karakter/musteri_k07.glb", "res://assets/modeller/karakter/musteri_e01.glb",
-	"res://assets/modeller/karakter/musteri_e02.glb", "res://assets/modeller/karakter/musteri_e03.glb",
-	"res://assets/modeller/karakter/musteri_e04.glb", "res://assets/modeller/karakter/musteri_e05.glb",
-	"res://assets/modeller/karakter/musteri_e06.glb", "res://assets/modeller/karakter/musteri_e07.glb",
+	"musteri_kadin_01", "musteri_kadin_02", "musteri_kadin_03", "musteri_kadin_04", "musteri_kadin_05",
+	"musteri_kadin_06", "musteri_kadin_07", "musteri_kadin_08", "musteri_kadin_09", "musteri_kadin_10",
+	"musteri_erkek_01", "musteri_erkek_02", "musteri_erkek_03", "musteri_erkek_04", "musteri_erkek_05",
+	"musteri_erkek_06", "musteri_erkek_07", "musteri_erkek_08", "musteri_erkek_09", "musteri_erkek_10",
+	"genc_kadin_01", "genc_kadin_02", "genc_erkek_01", "genc_erkek_02",
 ]
+const AGE_MODELS := {
+	"yasli": ["yasli_erkek_01", "yasli_erkek_02", "yasli_erkek_03", "yasli_kadin_01"],
+	"genc": ["genc_kadin_01", "genc_kadin_02", "genc_erkek_01", "genc_erkek_02"],
+	"cocuk": ["cocuk_kadin_01", "cocuk_kadin_02", "cocuk_erkek_01", "cocuk_erkek_02"],
+}
 
-enum State { ENTER, BROWSE, LOOK, SHELF, QUEUE, REGISTER, LEAVE, GONE }
+enum State { ENTER, BROWSE, LOOK, SHELF, QUEUE, REGISTER, LEAVE, GONE, PICKUP }
 
 const TYPES := [
 	{"title": "Emekli Amca", "patience": 1.4, "stingy": 0.7, "picky": 0.4},
@@ -36,6 +41,59 @@ var wait_max: float = 1.0
 var angry: bool = false
 var haggle: Haggle
 
+const Carry = preload("res://scripts/world/customer_shopping.gd")
+var carry := Carry.new()
+var appearance_path := ""
+var _stand: FurnitureItem
+var _gesture := 0.0
+var _returning := false
+var _picking := false
+var _dropping := false
+var _bagging := false
+var _look_anim := "bak_orta"
+var _once := ""            ## Şu an oynayan tek seferlik hareket (al_*, sepet_al, sepet_birak, poset_al)
+
+func _appearance(pool: Array) -> String:
+	var choices := pool.duplicate()
+	for other in main.customers:
+		if is_instance_valid(other):
+			choices.erase(other.appearance_path)
+	if choices.is_empty():
+		choices = pool
+	return choices[_rng.randi_range(0, choices.size()-1)]
+
+static func model_path(model_name: String) -> String:
+	return CHAR_DIR + model_name + ".glb"
+
+
+func _age_models(age: String) -> Array:
+	return AGE_MODELS[age].map(func(n): return model_path(n))
+
+func _stand_base() -> Vector3:
+	return _stand.to_global(Vector3(0,.54,0)) if is_instance_valid(_stand) else shop.entrance + Vector3.UP*.52
+
+func _stand_front() -> Vector3:
+	return _stand.to_global(Vector3(0,0,.56)) if is_instance_valid(_stand) else shop.entrance
+
+func _fish_visibility(items: Array, show_fish: bool) -> void:
+	for item in items:
+		if item.type != "fish":
+			continue
+		for aq in shop.aquariums:
+			if aq.tank_id == item.tank:
+				var fish: Fish = aq.fish_node(item.uid)
+				if fish:
+					fish.visible = show_fish
+				break
+
+func _collect(items: Array) -> void:
+	if items.is_empty():
+		return
+	if not carry.crate:
+		carry.pickup(position + Vector3.UP*.55, 0.0)
+	carry.collect(items)
+	_fish_visibility(items,false)
+
 var _path: Array = []
 var _speed: float = 1.25
 var _to_visit: Array = []
@@ -47,12 +105,12 @@ var _model: Node3D
 
 ## Müdavimlerin her gelişte aynı görünmesi için sabit modelleri (isim/cinsiyet uyumlu)
 const REGULAR_MODELS := {
-	"Hüseyin Amca": "res://assets/modeller/karakter/musteri_e03.glb",
-	"Ayşe Hanım": "res://assets/modeller/karakter/musteri_k04.glb",
-	"Mert": "res://assets/modeller/karakter/musteri_e01.glb",
-	"Zeynep": "res://assets/modeller/karakter/musteri_k07.glb",
-	"Kemal Usta": "res://assets/modeller/karakter/musteri_e02.glb",
-	"Elif Teyze": "res://assets/modeller/karakter/musteri_k02.glb",
+	"Hüseyin Amca": CHAR_DIR + "yasli_erkek_01.glb",
+	"Ayşe Hanım": CHAR_DIR + "musteri_kadin_05.glb",
+	"Mert": CHAR_DIR + "musteri_erkek_01.glb",
+	"Zeynep": CHAR_DIR + "musteri_kadin_01.glb",
+	"Kemal Usta": CHAR_DIR + "musteri_erkek_04.glb",
+	"Elif Teyze": CHAR_DIR + "yasli_kadin_01.glb",
 }
 var _idle_anim: String = ""
 var _bubble: Label3D
@@ -82,7 +140,10 @@ func setup(m: Node, s: Shop, seed_value: int) -> void:
 	_rng.seed = seed_value
 	profile = TYPES[_rng.randi_range(0, TYPES.size() - 1)].duplicate()
 	_speed = _rng.randf_range(1.0, 1.4)
+	add_child(carry)
+	carry.holder = self
 	_build_body()
+	carry.bind_model(_model)
 	_bubble = Label3D.new()
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_bubble.font_size = 36
@@ -115,15 +176,16 @@ func setup(m: Node, s: Shop, seed_value: int) -> void:
 func set_model(path: String) -> void:
 	if not ResourceLoader.exists(path) or _model == null:
 		return
-	var old_scale: Vector3 = _model.scale
+	appearance_path = path
 	_model.queue_free()
 	var inst: Node3D = (load(path) as PackedScene).instantiate()
 	inst.rotation.y = PI
-	inst.scale = old_scale
+	inst.scale = Vector3.ONE
 	add_child(inst)
 	_model = inst
-	_anim = MixamoAnim.setup(inst, _rng)
-	_phone_lover = _anim != null and _anim.has_animation("phone") and _rng.randf() < 0.35
+	carry.bind_model(inst)
+	_anim = RocketboxAnim.setup(inst, _rng)
+	_phone_lover = _anim != null and _anim.has_animation("telefon") and _rng.randf() < 0.35
 
 
 func make_regular(r: Dictionary) -> void:
@@ -160,7 +222,9 @@ func make_thief() -> void:
 func make_child() -> void:
 	kind = "child"
 	profile = {"title": "Çocuk", "patience": 1.0, "stingy": 1.0, "picky": 0.0}
-	scale = Vector3.ONE * 0.62
+	set_model(_appearance(_age_models("cocuk")))
+	_model.scale = Vector3.ONE * _rng.randf_range(.68,.78)
+	_bubble.position.y = 1.55
 	_to_visit = shop.aquariums.filter(func(a): return not TankSim.living(Game.tanks[a.tank_id]).is_empty())
 	_to_visit.shuffle()
 	_to_visit = _to_visit.slice(0, 2)
@@ -268,20 +332,32 @@ func _go(target: Vector3) -> void:
 
 func _build_body() -> void:
 	Shop.add_blob_shadow(self, Vector2(0.8, 0.8), 0.4)
-	var avail: Array = CHARACTERS.filter(func(p): return ResourceLoader.exists(p))
+	var avail: Array = CHARACTERS.map(func(n): return model_path(n)).filter(func(p): return ResourceLoader.exists(p))
 	if not avail.is_empty():
-		var inst: Node3D = (load(avail[_rng.randi_range(0, avail.size() - 1)]) as PackedScene).instantiate()
+		var stature := _rng.randf_range(.94,1.055)
+		if profile.title == "Emekli Amca" or _rng.randf() < .15:
+			avail = _age_models("yasli")
+			stature *= .96
+			_speed *= .85
+		elif profile.title == "Öğrenci" and _rng.randf() < .35:
+			avail = _age_models("cocuk")
+			stature *= .75
+		elif profile.title == "Öğrenci" or _rng.randf() < .24:
+			avail = _age_models("genc")
+			stature *= .93
+		appearance_path = _appearance(avail)
+		var inst: Node3D = (load(appearance_path) as PackedScene).instantiate()
 		_model = inst
 		inst.rotation.y = PI  # modeller +Z'ye bakıyor, müşteri -Z yönünde yürür
-		inst.scale = Vector3.ONE * _rng.randf_range(0.95, 1.05)
+		inst.scale = Vector3.ONE * stature
 		add_child(inst)
 		_add_collider()
-		_anim = MixamoAnim.setup(inst, _rng)
+		_anim = RocketboxAnim.setup(inst, _rng)
 		if _anim:
 			_walk_anim = "walk"
 			_idle_anim = "idle"
-			# Bazı müşteriler beklerken telefonla konuşur
-			_phone_lover = _anim.has_animation("phone") and _rng.randf() < 0.35
+			# Bazı müşteriler sepeti bıraktıktan sonra kasada telefonla konuşur
+			_phone_lover = _anim.has_animation("telefon") and _rng.randf() < 0.35
 		return
 	var skins := [Color(0.96, 0.8, 0.68), Color(0.87, 0.67, 0.5), Color(0.72, 0.52, 0.38), Color(0.5, 0.35, 0.25)]
 	var hairs := [Color(0.08, 0.06, 0.05), Color(0.3, 0.2, 0.12), Color(0.55, 0.4, 0.22), Color(0.75, 0.75, 0.75)]
@@ -414,22 +490,50 @@ func _process(delta: float) -> void:
 			_bubble.text = ""
 	var moving := _follow_path(delta * Game.time_scale)
 	_animate(delta, moving)
+	_gesture = maxf(0,_gesture-delta*Game.time_scale)
+	carry.tick(delta*Game.time_scale,shop.counter,_stand_base() if _returning and not moving else Vector3.INF)
 	match state:
 		State.ENTER:
 			if not moving:
-				_next_browse()
+				if inspector or kind in ["child","complainer","thief"]:
+					_next_browse()
+				else:
+					for fixture in shop.nodes.values():
+						if fixture is FurnitureItem and fixture.type == "sepet_standi":
+							_stand = fixture
+							break
+					_go(_stand_front())
+					state = State.PICKUP
+		State.PICKUP:
+			if not moving:
+				_face(_stand_base())
+				if not _picking:
+					_picking = true
+					_play_once("sepet_al")
+					carry.pickup(_stand_base())
+				elif _gesture <= 0:
+					_next_browse()
 		State.BROWSE:
 			if not moving:
 				state = State.LOOK
 				_look_timer = _rng.randf_range(3.0, 6.0)
 				if is_instance_valid(_current):
+					var previous := basket.size()
 					_face(_current.look_target())
+					_look_anim = _look_level(_current)
 					if inspector and _current is Aquarium:
 						_inspect(_current)
 					elif _current is Aquarium:
 						_evaluate_tank(_current)
 					elif _current is Shelf:
 						_evaluate_shelf(_current)
+					if basket.size() > previous:
+						var added := basket.slice(previous)
+						_collect(added)
+						var reaches: int = carry.reach_count(added)
+						if reaches > 0:
+							_play_once(_reach_level(added), reaches * Carry.REACH_LEN)
+							_look_timer = maxf(_look_timer, reaches * Carry.REACH_LEN + 0.5)
 		State.LOOK:
 			_look_timer -= delta * Game.time_scale
 			if _tapping > 0.0 and is_instance_valid(_tap_aq):
@@ -463,6 +567,9 @@ func _process(delta: float) -> void:
 			if not moving:
 				if shop.counter:
 					_face(shop.counter.register_face())
+				if carry.crate and not carry.desk:
+					carry.put_on_desk()
+					_play_once("sepet_birak")
 				if haggle == null:
 					wait_time -= delta * Game.time_scale
 					var frac: float = wait_time / wait_max
@@ -476,6 +583,28 @@ func _process(delta: float) -> void:
 						_give_up()
 		State.LEAVE:
 			if not moving:
+				if _bagging:
+					# Poşeti tezgâhtan alıyor; bitince çıkışa yürür
+					if _gesture > 0:
+						return
+					_bagging = false
+					_path = shop.path(position, shop.entrance)
+					_path.append(shop.outside + Vector3(_rng.randf_range(-6, 6), 0, 0))
+					return
+				if _returning:
+					# Ödemeden çıkan müşteri sepeti stanta geri bırakır
+					if not _dropping:
+						_face(_stand_base())
+						_play_once("sepet_birak")
+						_dropping = true
+						return
+					if _gesture > 0:
+						return
+					_returning = false
+					carry.crate.visible = false
+					_path = shop.path(position,shop.entrance)
+					_path.append(shop.outside)
+					return
 				state = State.GONE
 				left_shop.emit(self)
 				queue_free()
@@ -486,7 +615,8 @@ func _next_browse() -> void:
 		_current = _to_visit.pop_front()
 		if not is_instance_valid(_current):
 			continue
-		var vp: Vector3 = _current.view_point()
+		# Rafta elini uzatabileceği kadar yaklaşır, akvaryuma biraz uzaktan bakar
+		var vp: Vector3 = _current.reach_point() if _current is Shelf else _current.view_point()
 		vp.y = 0
 		var off: Vector3 = _current.global_transform.basis.x * _rng.randf_range(-0.4, 0.4)
 		_go(vp + off)
@@ -696,6 +826,7 @@ func _fill_special_basket() -> void:
 				found.append({"type": "fish", "tank": aq.tank_id, "uid": int(f.uid), "species": f.species, "mult": 1.5})
 	if found.size() >= need:
 		basket = found
+		_collect(found)
 
 
 ## main sıra düzenini değiştirdiğinde çağırır.
@@ -747,6 +878,10 @@ func validate_basket() -> void:
 			var f: Dictionary = main.find_fish(int(item.tank), int(item.uid))
 			if not f.is_empty() and f.alive:
 				keep.append(item)
+	if keep.size() != basket.size() and carry.crate:
+		_fish_visibility(basket.filter(func(item): return item not in keep),true)
+		carry.empty_unpaid()
+		carry.collect(keep)
 	basket = keep
 
 
@@ -759,6 +894,7 @@ func start_haggle() -> Haggle:
 
 
 func finish_sale() -> void:
+	carry.paid = true
 	if regular_name != "":
 		Game.change_loyalty(regular_name, 5.0)
 	if kind == "special":
@@ -795,6 +931,9 @@ func _leave() -> void:
 	if state == State.LEAVE or state == State.GONE:
 		return
 	main.leave_queue(self)
+	if not carry.paid:
+		_fish_visibility(basket,true)
+		carry.empty_unpaid()
 	# Ödenmemiş ürünleri rafa (raf yoksa depoya) geri koy
 	for item in basket:
 		if item.type == "product":
@@ -807,12 +946,26 @@ func _leave() -> void:
 		Game.stock_changed.emit()
 	basket.clear()
 	state = State.LEAVE
+	if carry.paid and carry.crate and carry.desk and shop.counter:
+		# Ödedi: poşeti alır, sepet girişteki standa döner.
+		carry.pack_to_go(shop.counter)
+		carry.return_basket(_stand_base())
+		_path.clear()
+		_face(shop.counter.register_face())
+		_play_once("poset_al")
+		_bagging = true
+		return
+	carry.desk = false
+	if carry.crate:
+		_returning = true
+		_go(_stand_front())
+		return
 	_path = shop.path(position, shop.entrance)
 	_path.append(shop.outside + Vector3(_rng.randf_range(-6, 6), 0, 0))
 
 
 func is_waiting_at_register() -> bool:
-	return state == State.REGISTER and _path.is_empty()
+	return state == State.REGISTER and _path.is_empty() and (not carry.crate or (carry.desk and _gesture <= 0))
 
 
 # ------------------------------------------------------------------ Hareket
@@ -840,17 +993,32 @@ func _face(p: Vector3) -> void:
 	to.y = 0
 	if to.length() > 0.01:
 		transform.basis = Basis.looking_at(to.normalized(), Vector3.UP)
+		if carry.crate:
+			carry.tick(0.0, shop.counter)  # dönünce sepet aynı karede yanına gelsin
 
 
 func _animate(delta: float, moving: bool) -> void:
 	if _anim:
-		var idle_name: String = _idle_anim
-		if _phone_lover and (state == State.QUEUE or state == State.REGISTER) and haggle == null:
-			idle_name = "phone"
-		var want_anim: String = _walk_anim if moving else idle_name
-		if want_anim != "" and _anim.current_animation != want_anim:
-			_anim.play(want_anim, 0.25)
-		_anim.speed_scale = (Game.time_scale * _speed / 1.25) if moving else 1.0
+		var holding: bool = carry.crate != null and carry.crate.visible and not carry.desk and not (_returning and _dropping)
+		var bag: bool = carry.paper != null and is_instance_valid(carry.paper)
+		var suffix := "_sepet" if holding else ("_poset" if bag else "")
+		var want_anim: String
+		if _gesture > 0 and _once != "":
+			want_anim = _once
+		elif moving:
+			want_anim = _walk_anim + suffix
+		elif state == State.LOOK and _current is Aquarium:
+			want_anim = _look_anim + ("_sepet" if holding else "")
+		elif _phone_lover and suffix == "" and (state == State.QUEUE or state == State.REGISTER) and haggle == null:
+			want_anim = "telefon"
+		else:
+			want_anim = _idle_anim + suffix
+		if not _anim.has_animation(want_anim):
+			want_anim = _walk_anim if moving else _idle_anim
+		# Tek seferlik hareket bittiyse ve süre kaldıysa (ikinci ürün) yeniden oynat
+		if want_anim != "" and (_anim.current_animation != want_anim or (want_anim == _once and not _anim.is_playing())):
+			_anim.play(want_anim, 0.3)
+		_anim.speed_scale = (Game.time_scale * _speed / RocketboxAnim.WALK_SPEED) if moving else Game.time_scale
 		return
 	if moving:
 		_walk_phase += delta * _speed * 5.5 * Game.time_scale
@@ -862,3 +1030,43 @@ func _animate(delta: float, moving: bool) -> void:
 		_legs[1].rotation.x = -swing
 		_arms[0].rotation.x = -swing * 0.7
 		_arms[1].rotation.x = swing * 0.7
+
+
+# ------------------------------------------------------------------ Hareket seçimi
+
+## Tek seferlik hareketi başlatır; 'secs' boyunca sürer (birden çok ürün alırken tekrarlanır).
+func _play_once(anim_name: String, secs: float = -1.0) -> void:
+	_once = anim_name
+	if secs < 0.0:
+		secs = _anim.get_animation(anim_name).length if _anim and _anim.has_animation(anim_name) else 1.0
+	_gesture = secs
+	if _anim and _anim.has_animation(anim_name):
+		_anim.play(anim_name, 0.25)
+
+
+## Akvaryumun yüksekliğine göre bakış: alttakine çömelir, üsttekine başını kaldırır.
+func _look_level(target: Node3D) -> String:
+	if not target is Aquarium:
+		return "bak_orta"
+	var h: float = target.look_target().y - global_position.y
+	if h < 0.75:
+		return "bak_alt"
+	if h > 1.5:
+		return "bak_ust"
+	return "bak_orta"
+
+
+## Alınan ürünün raftaki yüksekliğine göre uzanma: alt kat çömelerek, üst kat yukarı uzanarak.
+func _reach_level(items: Array) -> String:
+	if not _current is Shelf:
+		return "al_orta"
+	var h := 1.0
+	for item in items:
+		if item.type == "product":
+			h = (_current as Shelf).product_height(item.id) - global_position.y
+			break
+	if h < 0.5:
+		return "al_alcak"
+	if h > 1.25:
+		return "al_yuksek"
+	return "al_orta"

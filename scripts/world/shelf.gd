@@ -3,13 +3,14 @@ extends Node3D
 ## Ürün rafı. İçindeki ürünler Game.furniture kaydındaki "shelf" sözlüğünden çizilir.
 ## Oyuncu depodan rafa dizer, müşteri raftan alır.
 
-const WALL_MODEL := "res://assets/modeller/mobilya/duvar_rafi.glb"
+const WALL_MODEL := "res://assets/models/props/duvar_rafi.glb"
 
 var furniture_uid: int = 0
 var kind: String = "kavisli_raf"
 var _items: Node3D
 ## Her katın üst yüzey yüksekliği, kat genişliği, kat derinlik merkezi
 var _rows: Array = []
+var _pid_y: Dictionary = {}   ## ürün -> dizildiği katın yüksekliği (yerel)
 var _width: float = 2.0
 var _sides: int = 1          ## 2: reyon gibi iki yüzlü (arka yüz -Z)
 var _depth_z: float = 0.02   ## ürün sırasının raf merkezine uzaklığı (ön yüz)
@@ -122,6 +123,8 @@ func refresh() -> void:
 				break
 			var side: int = rows[row][0]
 			var y: float = _rows[rows[row][1]]
+			if not _pid_y.has(pid) or side == 0:
+				_pid_y[pid] = y
 			var x: float = -_width * 0.5 + (col + 0.5) * _width / per_row
 			var z: float = _depth_z if side == 0 else -_depth_z
 			var mesh_parent := Node3D.new()
@@ -205,6 +208,16 @@ func _level_order() -> Array:
 
 
 ## Müşterinin rafa bakarken durduğu yer
+## Müşterinin raftan ürün alırken durduğu yer (kolunu uzatınca ürüne yetişir).
+func reach_point() -> Vector3:
+	return to_global(Vector3(0, 0, FurnitureDB.item(kind).size.y * 0.5 + 0.30))
+
+
+## Ürünün dizildiği katın dünya yüksekliği (müşteri buna göre eğilir ya da uzanır).
+func product_height(pid: String) -> float:
+	return to_global(Vector3(0, float(_pid_y.get(pid, 1.0)), 0)).y
+
+
 func view_point() -> Vector3:
 	return to_global(Vector3(0, 0, FurnitureDB.item(kind).size.y * 0.5 + 0.7))
 

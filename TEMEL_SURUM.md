@@ -13,7 +13,7 @@ Bundan sonraki bütün geliştirmeler bu sürümün üzerine yapılır.
 - Orta alan boş; kasa, kasa önü standı, delikli pano ve sepet standı hazır.
 - Balıklar, kaplumbağa, örümcek (kuru teraryum), hamster ve civciv; kargo ile gelir, oyuncu yerleştirir.
 - Ürünler: Aegeans Eat köpek/kedi mamaları, konserveler, yemler, aksesuarlar; soğuk ürünler soğutucuda.
-- Dükkân köpeği Karamel, müşteriler (Mixamo), kasiyer ve bakımcı, pazarlık, ekonomi, kayıt.
+- Dükkân köpeği Karamel, müşteriler (Microsoft Rocketbox), kasiyer ve bakımcı, pazarlık, ekonomi, kayıt.
 
 ## Bu hale geri dönmek
 Zip olarak indir (bu commit'in kendisi):
