@@ -106,6 +106,10 @@ func build() -> void:
 	fc.name = "Cephe"
 	_geo.add_child(fc)
 	fc.build(self)
+	# Kargo kamyoneti (teslimat saatlerinde gelir)
+	var van := DeliveryVan.new()
+	van.name = "KargoKamyoneti"
+	_geo.add_child(van)
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)

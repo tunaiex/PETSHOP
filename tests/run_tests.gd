@@ -44,6 +44,7 @@ func _process(_delta: float) -> bool:
 				_test_adoption(game)
 			_test_markup(game)
 			_test_vet(game)
+			_test_delivery(game)
 			print("== Dükkân sistemleri ==")
 			_test_shop_systems(game)
 			print("== Balık sistemleri ==")
@@ -709,4 +710,29 @@ func _test_vet(game: Node) -> void:
 	check(game.kennels[0].asi and float(game.kennels[0].care) == 100.0, "Bölmedeki hayvan aşılanır, bakımı tamamlanır")
 	check(game.kennel_value(game.kennels[0]) > v0, "Aşılı hayvanın değeri artar")
 	check(not game.call_vet(), "Veteriner günde bir kez gelir")
+	game.new_game()
+
+
+func _test_delivery(game: Node) -> void:
+	game.new_game()
+	game.add_delivery("kedi_etli", 5)
+	check(game.boxes.size() == 1 and game.incoming.is_empty(), "İlk gün sipariş anında gelir")
+	game.boxes.clear()
+	game.day = 2
+	game.minute = 8 * 60 + 40
+	game.add_delivery("kedi_etli", 5)
+	check(game.boxes.is_empty() and game.incoming.size() == 1 and int(game.incoming[0].minute) == 600, "Sabah siparişi 10:00 kargosuyla gelir")
+	game.phase = "open"
+	game.minute = 599
+	game.advance_minute()
+	check(game.boxes.size() == 1 and game.incoming.is_empty(), "Saat 10:00'da koli kapıya gelir")
+	game.minute = 16 * 60
+	game.add_delivery("kopek_etli", 3)
+	check(int(game.incoming[0].minute) == -1, "Öğleden sonra siparişi ertesi sabah gelir")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	game.from_dict(d)
+	check(game.incoming.size() == 1, "Yoldaki kargo kayıtla saklanır")
+	game.next_day()
+	check(game.incoming.is_empty() and game.boxes.size() >= 1, "Ertesi sabah kargo kapıda")
 	game.new_game()

@@ -459,6 +459,7 @@ func new_game() -> void:
 	shop_level = 0
 	employees = {"kasiyer": false, "bakimci": false}
 	boxes = []
+	incoming = []
 	carrying = {}
 	_buid = 1
 	regulars = []
@@ -838,13 +839,74 @@ func has_furniture(type: String) -> bool:
 
 # ---------------------------------------------------------------- Koliler
 
+# Kargo saatleri: siparişler AegeanEats Lojistik kamyonetiyle günde iki sefer gelir.
+# 09:00'a kadar verilen -> 10:00, 14:00'e kadar -> 15:00, sonrası -> ertesi sabah (açılıştan önce).
+# İlk gün oyuncu öğrensin diye anında gelir. Kamyonet görseli: scripts/world/delivery_van.gd
+const DELIVERY_SLOTS := [[9 * 60, 10 * 60], [14 * 60, 15 * 60]]
+var incoming: Array = []      ## [{"box": {...}, "day": int, "minute": int}] (minute -1: ertesi sabah)
+signal delivery_due(arrivals: Array)
+
+
+func delivery_eta() -> Array:
+	if day <= 1:
+		return [day, int(minute)]
+	for sl in DELIVERY_SLOTS:
+		if minute <= sl[0]:
+			return [day, sl[1]]
+	return [day + 1, -1]
+
+
+func eta_text() -> String:
+	var e := delivery_eta()
+	if int(e[0]) == day and int(e[1]) <= int(minute):
+		return "hemen"
+	if int(e[1]) < 0:
+		return "yarın sabah"
+	return "bugün %02d:00" % (int(e[1]) / 60)
+
+
+func _schedule_box(b: Dictionary) -> void:
+	var e := delivery_eta()
+	if int(e[0]) == day and int(e[1]) <= int(minute):
+		boxes.append(b)
+		return
+	incoming.append({"box": b, "day": int(e[0]), "minute": int(e[1])})
+
+
+## Vakti gelen kolileri kapıya bırakır (kamyonet varsa o geldikten sonra çağrılır)
+func receive_boxes(arrivals: Array) -> void:
+	for b in arrivals:
+		boxes.append(b)
+	if not arrivals.is_empty():
+		boxes_changed.emit()
+		notify.emit("Kargo geldi: %d koli kapının önünde." % arrivals.size(), "good")
+
+
+func _check_incoming(morning: bool = false) -> void:
+	var due: Array = []
+	for it in incoming.duplicate():
+		var ready: bool = int(it.day) < day or (int(it.day) == day and (int(it.minute) < 0 and morning or int(it.minute) >= 0 and minute >= int(it.minute)))
+		if ready:
+			due.append(it.box)
+			incoming.erase(it)
+	if due.is_empty():
+		return
+	if not morning and delivery_due.get_connections().size() > 0:
+		delivery_due.emit(due)
+	else:
+		receive_boxes(due)
+
+
 func add_delivery(pid: String, n: int) -> void:
+	var was := incoming.size()
 	while n > 0:
 		var k: int = min(n, BOX_SIZE)
-		boxes.append({"uid": _buid, "pid": pid, "n": k})
+		_schedule_box({"uid": _buid, "pid": pid, "n": k})
 		_buid += 1
 		n -= k
 	boxes_changed.emit()
+	if incoming.size() > was:
+		notify.emit("Sipariş alındı: %s kargosuyla gelecek." % eta_text(), "info")
 
 
 ## Canlı hayvan siparişi: hepsi tek bir poşet / taşıma kutusu olarak kapıya gelir.
@@ -857,9 +919,12 @@ func order_animals(sp: String, qty: int) -> int:
 		if nf.get("rare", false):
 			rare += 1
 		fish.append(nf)
-	boxes.append({"uid": _buid, "species": sp, "fish": fish, "n": qty})
+	var was := incoming.size()
+	_schedule_box({"uid": _buid, "species": sp, "fish": fish, "n": qty})
 	_buid += 1
 	boxes_changed.emit()
+	if incoming.size() > was:
+		notify.emit("Canlı sipariş alındı: %s kargosuyla gelecek." % eta_text(), "info")
 	return rare
 
 
@@ -1007,6 +1072,7 @@ func advance_minute() -> void:
 			notify.emit(e, "warn")
 		if not events.is_empty():
 			tank_changed.emit(t.id)
+	_check_incoming()
 	if phase == "open" and minute >= CLOSE_MINUTE:
 		set_phase("closing")
 		notify.emit("Saat 19:00. Dükkân kapanıyor, içerideki müşterileri hallet.", "info")
@@ -1194,6 +1260,7 @@ func next_day() -> void:
 	_reset_stats()
 	roll_day()
 	set_phase("prep")
+	_check_incoming(true)
 	save_game()
 	time_changed.emit(int(minute))
 
@@ -1206,7 +1273,7 @@ func to_dict() -> Dictionary:
 		"debt_days": debt_days, "stock": stock, "tanks": tanks,
 		"furniture": furniture, "fuid": _fuid,
 		"settings": settings, "shop_level": shop_level, "employees": employees,
-		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid,
+		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid, "incoming": incoming,
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
 		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
@@ -1254,7 +1321,8 @@ func from_dict(d: Dictionary) -> bool:
 		furniture.append(e)
 	_fuid = int(d.get("fuid", furniture.size() + 1))
 	var st: Dictionary = d.get("settings", {})
-	settings = {"wall": int(st.get("wall", 0)), "floor": int(st.get("floor", 0)), "name": str(st.get("name", "AKVARYUM DÜKKÂNI")), "catch_game": bool(st.get("catch_game", true))}
+	settings = {"wall": int(st.get("wall", 0)), "floor": int(st.get("floor", 0)), "name": str(st.get("name", "AKVARYUM DÜKKÂNI")), "catch_game": bool(st.get("catch_game", true)),
+		"auto_order": bool(st.get("auto_order", true)), "staff_budget": int(st.get("staff_budget", 600))}
 	shop_level = int(d.get("shop_level", 0))
 	var em: Dictionary = d.get("employees", {})
 	employees = {"kasiyer": bool(em.get("kasiyer", false)), "bakimci": bool(em.get("bakimci", false))}
@@ -1272,6 +1340,18 @@ func from_dict(d: Dictionary) -> bool:
 		if b.has("pos"):
 			boxes[-1]["pos"] = [float(b.pos[0]), float(b.pos[1]), float(b.pos[2])]
 	carrying = {}
+	incoming = []
+	for it in d.get("incoming", []):
+		if it is Dictionary and it.has("box"):
+			var bx: Dictionary = it.box
+			bx.uid = int(bx.uid)
+			if bx.has("n"):
+				bx.n = int(bx.n)
+			if bx.has("fish"):
+				for f in bx.fish:
+					f.uid = int(f.uid)
+					TankSim.set_uid_floor(f.uid)
+			incoming.append({"box": bx, "day": int(it.day), "minute": int(it.minute)})
 	_buid = int(d.get("buid", boxes.size() + 1))
 	regulars = d.get("regulars", [])
 	if regulars.is_empty():

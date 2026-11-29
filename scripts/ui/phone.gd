@@ -1038,7 +1038,7 @@ func _refresh_cart() -> void:
 	var total := cart_total()
 	_cart_total.text = money(total)
 	var after: int = Game.money - total
-	_cart_after.text = "Bakiye: %s  →  %s" % [money(Game.money), money(after)]
+	_cart_after.text = "Bakiye: %s  →  %s\nKargo: %s" % [money(Game.money), money(after), Game.eta_text()]
 	_cart_after.add_theme_color_override("font_color", C_MUTED if after >= 0 else C_RED)
 	_cart_btn.disabled = hud.phone_cart.is_empty() or after < 0
 	_cart_btn.text = "Bakiye yetersiz" if after < 0 else "Siparişi Ver"
