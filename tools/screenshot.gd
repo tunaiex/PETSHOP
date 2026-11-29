@@ -14,6 +14,7 @@ var _shots := [
 	["kasa", Vector3(3.6, 0.05, 3.6), -90.0, -14.0, true],
 	["sahiplendirme", Vector3(1.4, 0.05, 9.8), -42.0, -16.0, true, "sahiplen"],
 	["kopek_odasi", Vector3(-1.2, 0.05, -4.0), 38.0, -12.0, true, "bolme"],
+	["bolme_yakin", Vector3(-4.6, 0.05, -4.9), 20.0, -30.0, true, "bolme"],
 	["avlu", Vector3(6.6, 0.05, -12.2), 122.0, -12.0, true],
 	["tabela", Vector3(4.4, 0.05, 9.4), 0.0, -12.0, true],
 	["raf_alt", Vector3(4.3, 0.05, -0.6), 0.0, -32.0, true],

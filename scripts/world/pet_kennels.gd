@@ -17,6 +17,7 @@ const PET_RADIUS := 0.3
 var shop: Shop
 var _pets: Dictionary = {}      ## slot -> AdoptionPen.PenPet
 var _plates: Array = []         ## slot -> Label3D (plakanın üstünde)
+var _toys: Dictionary = {}      ## slot -> PetToy (kedide yün yumağı, köpekte top)
 var leash_slot: int = -1
 var _buyer: KennelBuyer
 var _buyer_timer: float = 40.0
@@ -33,6 +34,7 @@ func setup(s: Shop) -> void:
 			m.position = Vector3(x, 0, 0)
 			add_child(m)
 		_build_colliders(x)
+		_build_props(x)
 		var plate := Label3D.new()
 		plate.position = Vector3(x, 1.72, D * 0.5 + 0.0075)
 		plate.font_size = 40
@@ -47,6 +49,20 @@ func setup(s: Shop) -> void:
 			func(): return _prompt(slot), func(_p): _interact(slot))
 	Game.kennels_changed.connect(sync)
 	sync()
+
+
+## Bölme içi: mama ve su kabı (arka sağ), küçük minder (arka sol)
+func _build_props(x: float) -> void:
+	for it in [["bowl_food", Vector3(x + 0.42, 0.05, -0.4)], ["bowl_water", Vector3(x + 0.24, 0.05, -0.42)]]:
+		var n: Node3D = ProductDB.instance_path("pet_aksesuar", it[0], 0.06)
+		if n:
+			n.position = it[1]
+			add_child(n)
+	if ResourceLoader.exists(AdoptionPen.BED_MODEL):
+		var bed: Node3D = (load(AdoptionPen.BED_MODEL) as PackedScene).instantiate()
+		bed.scale = Vector3.ONE * 0.62
+		bed.position = Vector3(x - 0.36, 0.052, -0.3)
+		add_child(bed)
 
 
 ## Yanlar, arka ve ön cam: yürünmez (ön cam yüksek, hayvan çıkamaz)
@@ -91,8 +107,21 @@ func sync() -> void:
 			p.setup(self, k, PET_RADIUS)
 			p.set_meta("home", p.position)
 			_pets[i] = p
+		# Oyuncak: kedide yün yumağı, köpekte top
+		var want_cat: int = -1 if k.is_empty() else (0 if Game.KENNEL_KINDS[k.kind].dog else 1)
+		var toy: PetToy = _toys.get(i, null)
+		if toy and (want_cat == -1 or int(toy.cat) != want_cat):
+			toy.queue_free()
+			_toys.erase(i)
+			toy = null
+		if toy == null and want_cat != -1:
+			toy = PetToy.new()
+			add_child(toy)
+			toy.setup(want_cat == 1, Vector3(i * W, 0.05, -0.02), 0.5, _rng)
+			_toys[i] = toy
 		if _pets.has(i):
 			(_pets[i] as AdoptionPen.PenPet).data = k
+			(_pets[i] as AdoptionPen.PenPet).toy = toy
 		_plates[i].text = "BOŞ BÖLME" if k.is_empty() else "%s  ·  %s\n%d ₺" % [k.name, Game.KENNEL_KINDS[k.kind].title, int(k.price)]
 
 

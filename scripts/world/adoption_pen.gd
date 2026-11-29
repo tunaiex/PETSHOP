@@ -27,7 +27,7 @@ const PETS := {
 	"alman_kurdu": {"model": "res://assets/models/animals/kopek_alman_kurdu.glb", "fwd": Vector3(0, 0, 1), "length": 0.82,
 		"walk": "Walk", "idle": "Idle", "extra": ["Play"], "sound": "kopek_buyuk_havlama"},
 	"shiba": {"model": "res://assets/models/animals/kopek_shiba.glb", "fwd": Vector3(0, 0, 1), "length": 0.62,
-		"walk": "", "idle": "standing_skeletal.3", "extra": ["sitting_skeletal.3", "shake_skeletal.3"], "static": true, "sound": "kopek_kucuk_havlama"},
+		"walk": "", "idle": "standing_skeletal_3", "extra": ["sitting_skeletal_3", "shake_skeletal_3", "rollover_skeletal_3"], "static": true, "sound": "kopek_kucuk_havlama"},
 	"labrador": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.62,
 		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"], "sound": "yavru_havlama"},
 	"munchkin": {"model": "res://assets/models/animals/kedi_munchkin.glb", "fwd": Vector3(0, 0, 1), "length": 0.42,
@@ -38,6 +38,8 @@ const PETS := {
 
 var shop: Shop
 var _pets: Dictionary = {}       ## uid -> PenPet
+var _yarn: PetToy
+var _ball: PetToy
 var _adopter: Adopter
 var _adopter_timer: float = 25.0
 var _rng := RandomNumberGenerator.new()
@@ -54,6 +56,12 @@ func setup(s: Shop) -> void:
 	_build_walls()
 	_build_props()
 	_build_sign()
+	_yarn = PetToy.new()
+	add_child(_yarn)
+	_yarn.setup(true, Vector3(0, 0.013, 0), INNER + 0.25, _rng)
+	_ball = PetToy.new()
+	add_child(_ball)
+	_ball.setup(false, Vector3(0, 0.013, 0), INNER + 0.25, _rng)
 	# Parkın tamamı tek etkileşim alanı (tellerin önünde, ışın önce buna çarpsın)
 	Interactable.create(self, Vector3(RADIUS * 2.1, HEIGHT + 0.15, RADIUS * 2.1), Vector3(0, (HEIGHT + 0.15) * 0.5, 0), _prompt, _care_all)
 	Game.adoption_changed.connect(sync)
@@ -133,6 +141,7 @@ func sync() -> void:
 			p.setup(self, want[uid])
 			_pets[uid] = p
 		_pets[uid].data = want[uid]
+		_pets[uid].toy = _yarn if str(want[uid].kind) == "kedi" else _ball
 
 
 func _prompt() -> String:
@@ -217,6 +226,8 @@ class PenPet:
 	var pen: Node
 	var radius: float = AdoptionPen.INNER
 	var center := Vector3.ZERO      ## dolaştığı alanın merkezi (ebeveyne göre)
+	var toy: PetToy                 ## oynadığı oyuncak (yumak / top), aynı ebeveynde
+	var _kicks: int = 0
 	var _holder: Node3D
 	var _t: float = 0.0
 	var leaving: bool = false
@@ -403,12 +414,36 @@ class PenPet:
 					else:
 						_play(_cfg.idle)
 					return
+				# Arada bir oyuncağa koşup iter, peşinden kovalar
+				if is_instance_valid(toy) and not _cfg.get("static", false) and _rng.randf() < 0.45:
+					_state = "play"
+					_kicks = _rng.randi_range(2, 4)
+					_play(_cfg.walk)
+					return
 				_state = "walk"
 				_target = _random_spot()
 				_play(_cfg.walk)
 			return
+		if _state == "play":
+			_play_tick(dt)
+			return
 		if _move_to(_target, dt, _speed, 0.05):
 			_set_idle()
+
+	## Oyuncağa koş, yetişince it; birkaç kez kovaladıktan sonra dinlen
+	func _play_tick(dt: float) -> void:
+		if not is_instance_valid(toy) or _kicks <= 0:
+			_set_idle()
+			return
+		var reach: float = float(_cfg.length) * 0.45 + toy.radius
+		var tp: Vector3 = Vector3(toy.position.x, position.y, toy.position.z)
+		if _move_to(tp, dt, _speed * 1.6, reach):
+			var dir: Vector3 = (tp - position).rotated(Vector3.UP, _rng.randf_range(-0.7, 0.7))
+			toy.kick(dir, _rng.randf_range(0.6, 1.3) * (0.8 if toy.cat else 1.1))
+			_kicks -= 1
+			var dog: bool = not toy.cat
+			if dog and _rng.randf() < 0.3:
+				Sfx.play3d("yavru_havlama" if float(_cfg.length) < 0.6 else "kopek_havlama", global_position + Vector3(0, 0.3, 0), -16.0, 1.1)
 
 	## Hedefe yürür; vardıysa true
 	func _move_to(target: Vector3, dt: float, spd: float, stop: float) -> bool:
