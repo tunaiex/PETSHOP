@@ -19,14 +19,8 @@
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/parking_space.glb" id="17_aiaks"]
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/parking_curb_stop.glb" id="18_d6f7g"]
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/car_hatchback.glb" id="19_2eyua"]
-[ext_resource type="PackedScene" path="res://assets/models/store/bina/cart_corral.glb" id="20_4uxju"]
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/street_lamp.glb" id="21_qf5eb"]
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/light_pole_double.glb" id="22_pw044"]
-[ext_resource type="PackedScene" path="res://assets/models/store/bina/tree_garden.glb" id="23_xpvxv"]
-[ext_resource type="PackedScene" path="res://assets/models/store/bina/planter_box.glb" id="24_oyf5w"]
-[ext_resource type="PackedScene" path="res://assets/models/store/bina/outdoor_bench.glb" id="25_ny4fr"]
-[ext_resource type="PackedScene" path="res://assets/models/store/bina/shop_trash_bin_a.glb" id="26_1igtb"]
-[ext_resource type="PackedScene" path="res://assets/models/store/bina/a_frame_sign_a.glb" id="27_djncn"]
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/doormat.glb" id="28_2fs1j"]
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/wall_clock.glb" id="29_3r3qv"]
 [ext_resource type="PackedScene" path="res://assets/models/store/bina/exit_sign.glb" id="30_u8f72"]
@@ -1614,9 +1608,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, 9)
 [node name="car_hatchback" parent="Bina/DisMekan" unique_id=725819530 instance=ExtResource("19_2eyua")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.4, 0, 11.2)
 
-[node name="cart_corral" parent="Bina/DisMekan" unique_id=1107117747 instance=ExtResource("20_4uxju")]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 6.6, 0, 10.8)
-
 [node name="street_lamp2" parent="Bina/DisMekan" unique_id=898070094 instance=ExtResource("21_qf5eb")]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -8.4, 0, 7.4)
 
@@ -1625,24 +1616,6 @@ transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 8.4,
 
 [node name="light_pole_double" parent="Bina/DisMekan" unique_id=1262921328 instance=ExtResource("22_pw044")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0, 14)
-
-[node name="tree_garden" parent="Bina/DisMekan" unique_id=114281389 instance=ExtResource("23_xpvxv")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0, 6.4)
-
-[node name="planter_box" parent="Bina/DisMekan" unique_id=1355843601 instance=ExtResource("24_oyf5w")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0, 5.8)
-
-[node name="planter_box2" parent="Bina/DisMekan" unique_id=595432149 instance=ExtResource("24_oyf5w")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0, 5.8)
-
-[node name="outdoor_bench2" parent="Bina/DisMekan" unique_id=189227419 instance=ExtResource("25_ny4fr")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -2.6, 0, 6.2)
-
-[node name="shop_trash_bin_a2" parent="Bina/DisMekan" unique_id=590621858 instance=ExtResource("26_1igtb")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 3.2, 0, 5.8)
-
-[node name="a_frame_sign_a2" parent="Bina/DisMekan" unique_id=653327448 instance=ExtResource("27_djncn")]
-transform = Transform3D(-0.9396926, 0, 0.3420202, 0, 1, 0, -0.3420202, 0, -0.9396926, -0.4, 0, 6.4)
 
 [node name="Susler" type="Node3D" parent="Bina" unique_id=864146330]
 
