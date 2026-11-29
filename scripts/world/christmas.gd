@@ -6,8 +6,11 @@ extends Node3D
 ##   (tools/blender/noel_agaci_seyrelt.py, tools/blender/noel_agaci_susle.py)
 ## MultiMesh dokümanı: https://docs.godotengine.org/en/stable/classes/class_multimesh.html
 
-const TREE := "res://assets/models/noel/noel_agaci.glb"
-const TREE_LIGHTS := "res://assets/models/noel/agac_isiklari.json"
+## Kullanıcının tasarladığı ağaç (Yilbasi-Agaci_1.blend), tools/blender/yilbasi_agaci_oyun.py ile hafifletildi
+const TREE := "res://assets/models/noel/yilbasi_agaci.glb"
+const TREE_LIGHTS := "res://assets/models/noel/yilbasi_ledler.json"
+## Mikro LED renk grupları (ağaç dosyasındaki malzemeler)
+const LED_COLORS := {"bal": Color(1.0, 0.55, 0.18), "buzlu beyaz": Color(0.82, 0.9, 1.0), "şampanya": Color(1.0, 0.86, 0.62)}
 const TREE_POS := Vector3(-5.5, 0.07, 6.5)     ## sol ön kaldırım
 const FRONT_Z := 4.92                          ## vitrin camının dış yüzü
 const STRAND_Y := 1.9
@@ -26,7 +29,13 @@ void vertex() {
 	v_phase = INSTANCE_CUSTOM.x;
 }
 void fragment() {
-	float tw = 0.55 + 0.45 * sin(TIME * (1.6 + fract(v_phase * 7.3) * 2.2) + v_phase * 6.283);
+	// Yanıp sönme: yavaş nefes (yan-sön) + rastgele kısa sönmeler (flicker) + ara sıra kıvılcım
+	float speed = 0.35 + fract(v_phase * 13.7) * 0.6;
+	float breathe = 0.5 + 0.5 * sin(TIME * speed * 6.283 + v_phase * 40.0);
+	float h = fract(sin(floor(TIME * 4.0 + v_phase * 97.0) * 12.9898 + v_phase * 78.233) * 43758.5453);
+	float blink = step(0.1, h);
+	float spark = step(0.985, h) * 0.8;
+	float tw = (0.2 + 0.8 * breathe) * blink + spark;
 	// Gündüz de renkli ampul gibi görünsün (kararmasın); gece parlak yanıp söner
 	float glow = mix(1.25 + 0.5 * tw, 0.4 + 3.0 * tw, night);
 	ALBEDO = v_col.rgb * glow;
@@ -67,7 +76,8 @@ func build() -> void:
 			var basis := Basis(Vector3.UP, 0.4)
 			var i := 0
 			for p in arr:
-				points.append([TREE_POS + basis * Vector3(p[0], p[1], p[2]), COLORS[i % COLORS.size()]])
+				var col: Color = LED_COLORS.get(str(p[3]), COLORS[i % COLORS.size()]) if p.size() > 3 else COLORS[i % COLORS.size()]
+				points.append([TREE_POS + basis * Vector3(p[0], p[1], p[2]), col])
 				i += 1
 		var tl := OmniLight3D.new()
 		tl.light_color = Color(1.0, 0.75, 0.5)

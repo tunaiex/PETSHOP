@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dtdr0w80udmh4"
-path="res://.godot/imported/noel_agaci.glb-90b1ba3c380f5683701c3c9321947c34.scn"
+uid="uid://cd7ijx0v3ttpf"
+path="res://.godot/imported/yilbasi_agaci.glb-a36ec56ade37fd0ea058267e45ea42d8.scn"
 
 [deps]
 
-source_file="res://assets/models/noel/noel_agaci.glb"
-dest_files=["res://.godot/imported/noel_agaci.glb-90b1ba3c380f5683701c3c9321947c34.scn"]
+source_file="res://assets/models/noel/yilbasi_agaci.glb"
+dest_files=["res://.godot/imported/yilbasi_agaci.glb-a36ec56ade37fd0ea058267e45ea42d8.scn"]
 
 [params]
 
