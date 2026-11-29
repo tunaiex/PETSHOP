@@ -14,6 +14,7 @@ signal carry_changed()
 signal settings_changed()
 signal power_changed(on: bool)
 signal adoption_changed()
+signal kennels_changed()
 
 const SAVE_PATH := "user://kayit.json"
 const OPEN_MINUTE := 9 * 60
@@ -108,6 +109,92 @@ const ADOPT_KINDS := {
 	"kedi": {"title": "Kedi", "fee": 750, "names": ["Pamuk", "Sütlaç", "Mırmır", "Lokum", "Pembe"], "ages": ["6 aylık", "1 yaşında", "2 yaşında"]},
 }
 const ADOPT_CARE_COST := 15   ## Günlük mama ve bakım
+
+
+# ---------------------------------------------------------------- Kedi & köpek bölmeleri (eski depo)
+## Satılık köpek ve kediler. Fiyatı oyuncu belirler; müşteri fiyat değerine yakınsa alır.
+## Her bölme: {} (boş) ya da {"uid","kind","name","age","price","care","cared_day","day"}
+const KENNEL_COUNT := 6
+const KENNEL_KINDS := {
+	"alman_kurdu": {"title": "Alman Kurdu yavrusu", "buy": 4500, "value": 9000, "dog": true, "names": ["Kurt", "Rex", "Duman", "Asi"], "ages": ["3 aylık", "4 aylık"]},
+	"shiba": {"title": "Shiba Inu yavrusu", "buy": 6000, "value": 12000, "dog": true, "names": ["Hachi", "Mochi", "Kiri", "Tofu"], "ages": ["3 aylık", "5 aylık"]},
+	"labrador": {"title": "Labrador yavrusu", "buy": 3500, "value": 7000, "dog": true, "names": ["Bal", "Cookie", "Fındık", "Max"], "ages": ["2 aylık", "3 aylık"]},
+	"munchkin": {"title": "Munchkin kedi", "buy": 3000, "value": 6500, "dog": false, "names": ["Minnoş", "Tekir", "Boncuk", "Kısa"], "ages": ["3 aylık", "4 aylık"]},
+	"sfenks": {"title": "Sfenks (tüysüz) kedi", "buy": 4000, "value": 8500, "dog": false, "names": ["Kel", "Pembe", "Gizem", "Nil"], "ages": ["4 aylık", "6 aylık"]},
+}
+var kennels: Array = []
+var _kuid: int = 1
+
+
+func kennel_reset() -> void:
+	kennels = []
+	for i in KENNEL_COUNT:
+		kennels.append({})
+
+
+## Bölmeye yeni hayvan getirir (toptancıdan); satış fiyatı varsayılan olarak piyasa değeri.
+func order_kennel_pet(slot: int, kind: String) -> bool:
+	if slot < 0 or slot >= kennels.size() or not (kennels[slot] as Dictionary).is_empty():
+		return false
+	var info: Dictionary = KENNEL_KINDS[kind]
+	if not spend(int(info.buy)):
+		return false
+	var names: Array = info.names
+	kennels[slot] = {"uid": _kuid, "kind": kind, "name": names[randi() % names.size()], "age": info.ages[randi() % info.ages.size()],
+		"price": int(info.value), "care": 70.0, "cared_day": 0, "day": day}
+	_kuid += 1
+	kennels_changed.emit()
+	notify.emit("%s bölmesine yerleşti. Satış fiyatını bölmeye bakarak ayarlayabilirsin." % info.title, "good")
+	return true
+
+
+func set_kennel_price(slot: int, price: int) -> void:
+	if slot >= 0 and slot < kennels.size() and not (kennels[slot] as Dictionary).is_empty():
+		kennels[slot].price = clampi(price, 100, 99999)
+		kennels_changed.emit()
+
+
+func care_kennel(slot: int) -> bool:
+	var k: Dictionary = kennels[slot]
+	if k.is_empty():
+		return false
+	if int(k.cared_day) == day:
+		notify.emit("%s bugün zaten beslendi." % k.name, "info")
+		return false
+	if not spend(ADOPT_CARE_COST * 2):
+		return false
+	k.care = min(100.0, float(k.care) + 35.0)
+	k.cared_day = day
+	kennels_changed.emit()
+	return true
+
+
+## Müşterinin gözünde hayvanın değeri (bakım düşükse değer düşer)
+func kennel_value(k: Dictionary) -> int:
+	return int(float(KENNEL_KINDS[k.kind].value) * (0.7 + float(k.care) / 100.0 * 0.4))
+
+
+## Satış: para kasaya, bölme boşalır
+func sell_kennel_pet(slot: int) -> int:
+	var k: Dictionary = kennels[slot]
+	if k.is_empty():
+		return 0
+	var price: int = int(k.price)
+	kennels[slot] = {}
+	add_money(price)
+	stats.sales += 1
+	stats.revenue += price
+	stats.happy += 1
+	change_reputation(1.0)
+	kennels_changed.emit()
+	notify.emit("%s satıldı! +%d ₺" % [k.name, price], "good")
+	return price
+
+
+func _kennels_new_day() -> void:
+	for k in kennels:
+		if not (k as Dictionary).is_empty() and int(k.cared_day) < day - 1:
+			k.care = max(0.0, float(k.care) - 20.0)
 
 
 func new_adoption_pet(kind: String = "") -> Dictionary:
@@ -220,6 +307,8 @@ func new_game() -> void:
 	adoption = []
 	_auid = 1
 	refill_adoption(true)
+	kennel_reset()
+	_kuid = 1
 	_reset_stats()
 	roll_day()
 
@@ -891,6 +980,7 @@ func run_contest() -> Dictionary:
 func next_day() -> void:
 	day += 1
 	_adoption_new_day()
+	_kennels_new_day()
 	minute = PREP_MINUTE
 	_reset_stats()
 	roll_day()
@@ -910,7 +1000,7 @@ func to_dict() -> Dictionary:
 		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid,
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
-		"adoption": adoption, "auid": _auid,
+		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid,
 	}
 
 
@@ -995,6 +1085,14 @@ func from_dict(d: Dictionary) -> bool:
 	_auid = int(d.get("auid", adoption.size() + 1))
 	if not d.has("adoption"):
 		refill_adoption(true)
+	kennel_reset()
+	var ks: Array = d.get("kennels", [])
+	for i in mini(ks.size(), KENNEL_COUNT):
+		var k: Dictionary = ks[i]
+		if not k.is_empty() and KENNEL_KINDS.has(str(k.get("kind", ""))):
+			kennels[i] = {"uid": int(k.uid), "kind": str(k.kind), "name": str(k.name), "age": str(k.get("age", "")),
+				"price": int(k.price), "care": float(k.get("care", 60.0)), "cared_day": int(k.get("cared_day", 0)), "day": int(k.get("day", 1))}
+	_kuid = int(d.get("kuid", 1))
 	roll_day()
 	minute = PREP_MINUTE
 	phase = "prep"

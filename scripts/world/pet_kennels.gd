@@ -1,0 +1,287 @@
+class_name PetKennels
+extends Node3D
+## Kedi & Köpek Odası (eski depo): arka duvar boyunca camlı bölmeler.
+##
+## - Bölme verisi Game.kennels'ta. Bu düğüm görüntü, etkileşim ve satış müşterisini yönetir.
+## - Bölmeye bakıp etkileşince menü açılır: boşsa hayvan sipariş et; doluysa besle, fiyat belirle, tasma tak.
+## - Tasmalı hayvan oyuncunun peşinden gelir; bölmesine dönüp "Geri koy" deyince yerine girer.
+## - Dükkân açıkken arada bir müşteri odaya gelir, bölmeye bakar, sorar. Fiyat değerine yakınsa satın alır.
+## Model: assets/models/props/kedi_kopek_bolme.glb (Blender, tools/blender/kedi_kopek_bolme.py)
+
+const MODEL := "res://assets/models/props/kedi_kopek_bolme.glb"
+const W := 1.38      ## bölme genişliği
+const D := 1.15      ## derinlik
+const H := 1.95
+const PET_RADIUS := 0.3
+
+var shop: Shop
+var _pets: Dictionary = {}      ## slot -> AdoptionPen.PenPet
+var _plates: Array = []         ## slot -> Label3D (plakanın üstünde)
+var leash_slot: int = -1
+var _buyer: KennelBuyer
+var _buyer_timer: float = 40.0
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(s: Shop) -> void:
+	shop = s
+	_rng.randomize()
+	for i in Game.KENNEL_COUNT:
+		var x: float = i * W
+		if ResourceLoader.exists(MODEL):
+			var m: Node3D = (load(MODEL) as PackedScene).instantiate()
+			m.position = Vector3(x, 0, 0)
+			add_child(m)
+		_build_colliders(x)
+		var plate := Label3D.new()
+		plate.position = Vector3(x, 1.72, D * 0.5 + 0.0075)
+		plate.font_size = 40
+		plate.pixel_size = 0.0011
+		plate.modulate = Color(0.12, 0.14, 0.16)
+		plate.outline_size = 0
+		plate.double_sided = false
+		add_child(plate)
+		_plates.append(plate)
+		var slot := i
+		Interactable.create(self, Vector3(W - 0.1, 1.8, 0.14), Vector3(x, 0.95, D * 0.5 + 0.09),
+			func(): return _prompt(slot), func(_p): _interact(slot))
+	Game.kennels_changed.connect(sync)
+	sync()
+
+
+## Yanlar, arka ve ön cam: yürünmez (ön cam yüksek, hayvan çıkamaz)
+func _build_colliders(x: float) -> void:
+	var body := StaticBody3D.new()
+	add_child(body)
+	var parts := [[Vector3(0.03, H, D), Vector3(x - W * 0.5 + 0.015, H * 0.5, 0)], [Vector3(0.03, H, D), Vector3(x + W * 0.5 - 0.015, H * 0.5, 0)],
+		[Vector3(W, H, 0.04), Vector3(x, H * 0.5, D * 0.5 - 0.02)]]
+	for p in parts:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = p[0]
+		cs.shape = sh
+		cs.position = p[1]
+		body.add_child(cs)
+
+
+func slot_center(i: int) -> Vector3:
+	return to_global(Vector3(i * W, 0.05, -0.02))
+
+
+## Bölmenin önünde durulacak nokta (müşteri, geri koyma)
+func slot_front(i: int) -> Vector3:
+	return to_global(Vector3(i * W, 0, D * 0.5 + 0.75))
+
+
+func sync() -> void:
+	for i in Game.KENNEL_COUNT:
+		var k: Dictionary = Game.kennels[i]
+		var have: AdoptionPen.PenPet = _pets.get(i, null)
+		if have and (k.is_empty() or int(have.data.uid) != int(k.uid)):
+			if i == leash_slot:
+				leash_slot = -1
+			if not have.leaving:
+				have.queue_free()
+			_pets.erase(i)
+			have = null
+		if not k.is_empty() and have == null:
+			var p := AdoptionPen.PenPet.new()
+			add_child(p)
+			p.center = Vector3(i * W, 0.05, -0.02)
+			p.setup(self, k, PET_RADIUS)
+			p.set_meta("home", p.position)
+			_pets[i] = p
+		if _pets.has(i):
+			(_pets[i] as AdoptionPen.PenPet).data = k
+		_plates[i].text = "BOŞ BÖLME" if k.is_empty() else "%s  ·  %s\n%d ₺" % [k.name, Game.KENNEL_KINDS[k.kind].title, int(k.price)]
+
+
+func _prompt(i: int) -> String:
+	var k: Dictionary = Game.kennels[i]
+	if leash_slot == i:
+		return "%s'i bölmesine geri koy" % k.name
+	if k.is_empty():
+		return "Boş bölme: hayvan getir"
+	return "%s (%s) · bakım %%%d · fiyat %d ₺" % [k.name, k.age, int(k.care), int(k.price)]
+
+
+func _interact(i: int) -> void:
+	if leash_slot == i:
+		put_back()
+		return
+	if shop.main and shop.main.hud:
+		shop.main.hud.open_kennel(self, i)
+
+
+# ------------------------------------------------------------------ Tasma
+
+func leash(i: int, who: Node3D) -> void:
+	if leash_slot >= 0 or not _pets.has(i):
+		return
+	var p: AdoptionPen.PenPet = _pets[i]
+	leash_slot = i
+	p.radius = 0.0
+	var gp: Vector3 = p.global_position
+	remove_child(p)
+	shop.add_child(p)
+	p.global_position = gp
+	p.follow(who)
+	Sfx.play3d("kopek_nefes" if Game.KENNEL_KINDS[p.data.kind].dog else "kedi_mirlama", gp + Vector3(0, 0.3, 0), -8.0)
+	Game.notify.emit("%s tasmayla peşinden geliyor. Bölmesine dönünce 'Geri koy' de." % p.data.name, "info")
+
+
+func put_back() -> void:
+	if leash_slot < 0 or not _pets.has(leash_slot):
+		leash_slot = -1
+		return
+	var i: int = leash_slot
+	var p: AdoptionPen.PenPet = _pets[i]
+	leash_slot = -1
+	p.queue_free()
+	_pets.erase(i)
+	# Gezdirmek hayvanı mutlu eder
+	var k: Dictionary = Game.kennels[i]
+	if not k.is_empty():
+		k.care = min(100.0, float(k.care) + 15.0)
+	sync()
+
+
+func is_leashed() -> bool:
+	return leash_slot >= 0
+
+
+# ------------------------------------------------------------------ Satın almaya gelen müşteri
+
+func _process(delta: float) -> void:
+	if shop == null or Game.phase != "open":
+		return
+	if _buyer and is_instance_valid(_buyer):
+		return
+	var full: Array = []
+	for i in Game.KENNEL_COUNT:
+		if not (Game.kennels[i] as Dictionary).is_empty() and i != leash_slot:
+			full.append(i)
+	if full.is_empty():
+		return
+	_buyer_timer -= delta * clamp(Game.time_scale, 1.0, 3.0)
+	if _buyer_timer > 0.0:
+		return
+	_buyer_timer = _rng.randf_range(80.0, 200.0)
+	_buyer = KennelBuyer.new()
+	shop.add_child(_buyer)
+	_buyer.setup(self, full[_rng.randi_range(0, full.size() - 1)], _rng)
+
+
+func release_to(slot: int, who: Node3D) -> void:
+	if not _pets.has(slot):
+		return
+	var p: AdoptionPen.PenPet = _pets[slot]
+	_pets.erase(slot)
+	p.leaving = true
+	var gp: Vector3 = p.global_position
+	remove_child(p)
+	shop.add_child(p)
+	p.global_position = gp
+	p.follow(who)
+
+
+class KennelBuyer:
+	extends Node3D
+	var room: PetKennels
+	var slot: int
+	var _path: Array = []
+	var _state: String = "come"   ## come | look | leave
+	var _look: float = 0.0
+	var _asked: int = 0
+	var _ap: AnimationPlayer
+	var _voice: String = ""
+	var _rng: RandomNumberGenerator
+
+	func setup(r: PetKennels, s: int, rng: RandomNumberGenerator) -> void:
+		room = r
+		slot = s
+		_rng = rng
+		var female: bool = rng.randf() < 0.5
+		var pool: Array = []
+		for i in range(1, 11):
+			var p: String = Customer.CHAR_DIR + "musteri_%s_%02d.glb" % ["kadin" if female else "erkek", i]
+			if ResourceLoader.exists(p):
+				pool.append(p)
+		if not pool.is_empty():
+			var m: Node3D = (load(pool[rng.randi_range(0, pool.size() - 1)]) as PackedScene).instantiate()
+			m.rotation.y = PI
+			add_child(m)
+			_ap = RocketboxAnim.setup(m, rng)
+		_voice = (["kadin_genc", "kadin_orta"] if female else ["erkek_genc", "erkek_orta"])[rng.randi_range(0, 1)]
+		global_position = room.shop.outside
+		_path = room.shop.path(global_position, room.slot_front(slot))
+		Sfx.play("chime", -12.0)
+
+	func _say(n: int) -> float:
+		return Sfx.voice(_voice, n, global_position + Vector3(0, 1.6, 0))
+
+	func _play(n: String) -> void:
+		if _ap and _ap.has_animation(n) and _ap.current_animation != n:
+			_ap.play(n, 0.3)
+
+	func _process(delta: float) -> void:
+		var dt: float = delta * clamp(Game.time_scale, 1.0, 3.0)
+		match _state:
+			"come", "leave":
+				if _walk(dt):
+					if _state == "leave":
+						queue_free()
+						return
+					_state = "look"
+					_look = 0.0
+					_play("bak_orta")
+					var c: Vector3 = room.slot_center(slot)
+					look_at(Vector3(c.x, global_position.y, c.z), Vector3.UP)
+			"look":
+				_look += dt
+				var k: Dictionary = Game.kennels[slot]
+				if k.is_empty() or room.leash_slot == slot:
+					_leave()
+					return
+				var dog: bool = Game.KENNEL_KINDS[k.kind].dog
+				if _look > 1.0 and _asked == 0:
+					_asked = 1
+					_say(([27, 28, 30, 31] if dog else [29, 32, 30])[_rng.randi_range(0, 2)])
+				elif _look > 6.0 and _asked == 1:
+					_asked = 2
+					_say([33, 28, 29][_rng.randi_range(0, 2)])
+				elif _look > 11.0:
+					_decide(k)
+
+	func _decide(k: Dictionary) -> void:
+		var ratio: float = float(k.price) / float(max(1, Game.kennel_value(k)))
+		var chance: float = 0.9 if ratio <= 1.0 else (0.5 if ratio <= 1.2 else (0.15 if ratio <= 1.4 else 0.0))
+		if _rng.randf() < chance:
+			_say(34)
+			Game.sell_kennel_pet(slot)
+			room.release_to(slot, self)
+			Sfx.play("kaching", -8.0)
+		else:
+			_say(4)
+			Game.notify.emit("Müşteri %s'e baktı ama fiyatı pahalı buldu (%d ₺)." % [k.name, int(k.price)], "info")
+		_leave()
+
+	func _leave() -> void:
+		_state = "leave"
+		_path = room.shop.path(global_position, room.shop.outside)
+
+	func _walk(dt: float) -> bool:
+		if _path.is_empty():
+			return true
+		var t: Vector3 = _path[0]
+		var to: Vector3 = t - global_position
+		to.y = 0.0
+		var d: float = to.length()
+		if d < 0.1:
+			_path.pop_front()
+			return _path.is_empty()
+		global_position += to / d * min(d, RocketboxAnim.WALK_SPEED * dt)
+		var want := Basis.looking_at(to / d, Vector3.UP)
+		transform.basis = transform.basis.orthonormalized().slerp(want, clamp(dt * 6.0, 0.0, 1.0))
+		_play("walk")
+		return false

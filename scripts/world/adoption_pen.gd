@@ -23,6 +23,17 @@ const PETS := {
 		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"]},
 	"kedi": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.46,
 		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"]},
+	# Satılık bölme hayvanları (pet_kennels.gd)
+	"alman_kurdu": {"model": "res://assets/models/animals/kopek_alman_kurdu.glb", "fwd": Vector3(0, 0, 1), "length": 0.82,
+		"walk": "Walk", "idle": "Idle", "extra": ["Play"], "sound": "kopek_buyuk_havlama"},
+	"shiba": {"model": "res://assets/models/animals/kopek_shiba.glb", "fwd": Vector3(0, 0, 1), "length": 0.62,
+		"walk": "", "idle": "standing_skeletal.3", "extra": ["sitting_skeletal.3", "shake_skeletal.3"], "static": true, "sound": "kopek_kucuk_havlama"},
+	"labrador": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.62,
+		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"], "sound": "yavru_havlama"},
+	"munchkin": {"model": "res://assets/models/animals/kedi_munchkin.glb", "fwd": Vector3(0, 0, 1), "length": 0.42,
+		"walk": "", "idle": "", "extra": [], "static": true, "sound": "kedi_miyav"},
+	"sfenks": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.46,
+		"walk": "Cat_Walk", "idle": "Cat_Idle", "extra": ["Cat_Lick_Paw"], "sound": "kedi_miyav"},
 }
 
 var shop: Shop
@@ -203,7 +214,11 @@ func release_pet(uid: int, owner_node: Node3D) -> void:
 class PenPet:
 	extends Node3D
 	var data: Dictionary
-	var pen: AdoptionPen
+	var pen: Node
+	var radius: float = AdoptionPen.INNER
+	var center := Vector3.ZERO      ## dolaştığı alanın merkezi (ebeveyne göre)
+	var _holder: Node3D
+	var _t: float = 0.0
 	var leaving: bool = false
 	var _cfg: Dictionary
 	var _ap: AnimationPlayer
@@ -215,9 +230,10 @@ class PenPet:
 	var _speed: float = 0.35
 	var _tag: Label3D
 
-	func setup(p: AdoptionPen, d: Dictionary) -> void:
+	func setup(p: Node, d: Dictionary, r: float = AdoptionPen.INNER) -> void:
 		pen = p
 		data = d
+		radius = r
 		_rng.seed = int(d.uid) * 3571 + Time.get_ticks_msec()
 		_cfg = AdoptionPen.PETS[d.kind]
 		var m: Node3D = (load(_cfg.model) as PackedScene).instantiate()
@@ -231,12 +247,28 @@ class PenPet:
 		elif fwd.is_equal_approx(Vector3(-1, 0, 0)):
 			holder.rotation.y = -PI * 0.5
 		var box: AABB = MeshKit.model_aabb(m)
+		# Deri giydirilmiş modelde mesh kutusu yanıltabilir: iskeletin dinlenme pozundan ölç
+		for skn in m.find_children("*", "Skeleton3D", true, false):
+			var sk: Skeleton3D = skn
+			var sxf := Transform3D.IDENTITY
+			var q: Node = sk
+			while q != m and q != null:
+				sxf = (q as Node3D).transform * sxf
+				q = q.get_parent()
+			var bb := AABB(sxf * sk.get_bone_global_rest(0).origin, Vector3.ZERO)
+			for bi in sk.get_bone_count():
+				bb = bb.expand(sxf * sk.get_bone_global_rest(bi).origin)
+			var ratio: float = bb.size.length() / max(box.size.length(), 0.0001)
+			if ratio > 3.0 or ratio < 0.33:
+				box = bb.grow(bb.size.length() * 0.06)
+			break
 		var along: float = abs(box.size.dot(fwd.abs()))
 		var k: float = float(_cfg.length) / max(along, 0.001)
 		m.scale = Vector3.ONE * k
 		m.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z) * k
 		holder.add_child(m)
 		add_child(holder)
+		_holder = holder
 		for c in m.find_children("*", "MeshInstance3D", true, false):
 			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for a in m.find_children("*", "AnimationPlayer", true, false):
@@ -269,8 +301,8 @@ class PenPet:
 
 	func _random_spot() -> Vector3:
 		var a: float = _rng.randf() * TAU
-		var r: float = sqrt(_rng.randf()) * AdoptionPen.INNER
-		return Vector3(cos(a) * r, 0, sin(a) * r)
+		var r: float = sqrt(_rng.randf()) * radius
+		return center + Vector3(cos(a) * r, 0, sin(a) * r)
 
 	func _play(n: String, blend: float = 0.25) -> void:
 		if _ap == null:
@@ -304,7 +336,10 @@ class PenPet:
 	}
 
 	func _random_sound() -> void:
-		var list: Array = SOUNDS.get(str(data.kind), [])
+		if _cfg.has("sound") and _rng.randf() < 0.6:
+			Sfx.play3d(_cfg.sound, global_position + Vector3(0, 0.3, 0), -14.0, _rng.randf_range(0.95, 1.08))
+			return
+		var list: Array = SOUNDS.get(str(data.kind), SOUNDS.kedi if not bool(Game.KENNEL_KINDS.get(str(data.kind), {}).get("dog", true)) else SOUNDS.kopek)
 		if list.is_empty():
 			return
 		var s: Array = list[_rng.randi_range(0, list.size() - 1)]
@@ -321,8 +356,13 @@ class PenPet:
 				if me:
 					Sfx.play3d("kopek_su", me.global_position + Vector3(0, 0.3, 0), -10.0))
 		_update_tag()
+		if _cfg.get("static", false):
+			var extra: Array = _cfg.extra
+			if not extra.is_empty():
+				_play(extra[0])
+			return
 		_state = "walk"
-		_target = Vector3(_rng.randf_range(-0.3, 0.3), 0, AdoptionPen.INNER * 0.8)  # öne, oyuncuya doğru koşar
+		_target = center + Vector3(_rng.randf_range(-0.3, 0.3) * radius, 0, radius * 0.8)  # öne, oyuncuya doğru koşar
 		_play(_cfg.walk)
 
 	func follow(n: Node3D) -> void:
@@ -346,9 +386,23 @@ class PenPet:
 			var behind: Vector3 = _follow.global_position + _follow.global_transform.basis.z * 0.7
 			_move_to(behind, dt, 1.25, 0.25)
 			return
+		if _ap == null and _holder:
+			# Animasyonsuz model: hafif nefes alma ve kafa sallama
+			_t += delta
+			_holder.scale = Vector3(1.0, 1.0 + 0.018 * sin(_t * 2.4), 1.0)
 		if _state == "idle":
 			_timer -= dt
 			if _timer <= 0.0:
+				if _cfg.get("static", false):
+					# Dolaşmayan model: yerinde döner, başka bir poz alır
+					_timer = _rng.randf_range(3.0, 8.0)
+					rotation.y += _rng.randf_range(-0.9, 0.9)
+					var extra: Array = _cfg.extra
+					if not extra.is_empty() and _rng.randf() < 0.5:
+						_play(extra[_rng.randi_range(0, extra.size() - 1)])
+					else:
+						_play(_cfg.idle)
+					return
 				_state = "walk"
 				_target = _random_spot()
 				_play(_cfg.walk)

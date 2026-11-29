@@ -76,3 +76,6 @@ SOFTWARE.
 |---|---|---|
 | `sesler/*.ogg`, `sesler/konusma/*.ogg` | ElevenLabs ile üretildi (ses efektleri: eleven_text_to_sound_v3; Türkçe konuşmalar: eleven_v4, sesler Elif, Sevimino, Alp, Fuat, Seyfullah Kartal) | ElevenLabs ücretsiz plan: ticari kullanım yok, oyunda "ElevenLabs" adı belirtilmeli. Oyun satılacaksa ücretli plana geçilmeli. |
 | `models/props/para/*.glb` | Türk lirası banknot ve madeni para modelleri – proje sahibinin yüklediği dosyalar (turk_lirasi_oyun_paralari) | Proje sahibine ait |
+| `models/animals/kopek_shiba.glb`, `kedi_munchkin.glb`, `cennet_papagani.glb` | Nyilonelycompany (sketchfab.com/Nyilonelycompany) – hafifletildi, biçim animasyonu çıkarıldı | **CC-BY-NC** (ticari olmayan) |
+| `models/animals/kopek_alman_kurdu.glb` | "RSG Dogs Pack – German Shepherd" – proje sahibinin yüklediği dosya, animasyonlar tek dosyada birleştirildi | **Lisansı doğrulanmalı** |
+| `models/props/kedi_kopek_bolme.glb`, `avlu_citi.glb` | Bu proje için Blender'da yapıldı (`tools/blender/kedi_kopek_bolme.py`) | Proje sahibine ait |

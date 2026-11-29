@@ -1890,3 +1890,50 @@ Emeği geçenler: Karakterler Microsoft Rocketbox (MIT). Balıklar polyy.ai, mob
 	l.custom_minimum_size.x = 780
 	body.add_child(l)
 	_btn(body, "Başla", close_panel)
+
+
+# ------------------------------------------------------------------ Kedi & köpek bölmesi
+
+## Bölme menüsü: boşsa hayvan getir; doluysa bilgi, besle, satış fiyatı, tasma.
+func open_kennel(room: PetKennels, slot: int) -> void:
+	var body := _open("Kedi & Köpek Bölmesi %d" % (slot + 1), 700)
+	_fill_kennel(body, room, slot)
+
+
+func _fill_kennel(body: VBoxContainer, room: PetKennels, slot: int) -> void:
+	_clear(body)
+	var k: Dictionary = Game.kennels[slot]
+	if k.is_empty():
+		body.add_child(_lbl("Bu bölme boş. Toptancıdan bir yavru getir (bugün gelir).", 22))
+		for kind in Game.KENNEL_KINDS:
+			var info: Dictionary = Game.KENNEL_KINDS[kind]
+			var row := _row(body)
+			var l := _lbl("%s\nalış %d ₺ · piyasa değeri %d ₺" % [info.title, int(info.buy), int(info.value)], 20)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(l)
+			_btn(row, "Getir", func():
+				if Game.order_kennel_pet(slot, kind):
+					_fill_kennel(body, room, slot), Game.can_afford(int(info.buy)))
+		return
+	var info2: Dictionary = Game.KENNEL_KINDS[k.kind]
+	body.add_child(_lbl("%s · %s · %s" % [k.name, info2.title, k.age], 24))
+	_bar(body, "Bakım / mutluluk", float(k.care))
+	var value: int = Game.kennel_value(k)
+	body.add_child(_lbl("Satış fiyatı: %d ₺   (müşterinin gözündeki değeri ~%d ₺)" % [int(k.price), value], 22))
+	body.add_child(_lbl("Değerine yakın fiyat hemen satar. Çok pahalı koyarsan müşteriler pazarlık eder ya da vazgeçer.", 17, Color(0.7, 0.75, 0.8)))
+	var row := _row(body)
+	for d in [-1000, -100, -10, 10, 100, 1000]:
+		_btn(row, ("%+d" % d), func():
+			Game.set_kennel_price(slot, int(Game.kennels[slot].price) + d)
+			_fill_kennel(body, room, slot))
+	_btn(row, "Değerinden sat", func():
+		Game.set_kennel_price(slot, Game.kennel_value(Game.kennels[slot]))
+		_fill_kennel(body, room, slot))
+	var row2 := _row(body)
+	_btn(row2, "Besle ve sev (%d ₺)" % (Game.ADOPT_CARE_COST * 2), func():
+		if Game.care_kennel(slot):
+			Sfx.play3d("kopek_mama" if info2.dog else "kedi_mirlama", room.slot_center(slot), -6.0)
+		_fill_kennel(body, room, slot), int(k.cared_day) != Game.day)
+	_btn(row2, "Tasma tak, gezdir", func():
+		room.leash(slot, main.player)
+		close_panel(), not room.is_leashed())

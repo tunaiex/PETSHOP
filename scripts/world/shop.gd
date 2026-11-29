@@ -50,7 +50,7 @@ func build() -> void:
 	nm.cell_height = 0.05
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = 1
-	nm.filter_baking_aabb = AABB(Vector3(-11.0, -0.5, -7.3), Vector3(22.0, 3.0, 24.0))
+	nm.filter_baking_aabb = AABB(Vector3(-11.0, -0.5, -13.2), Vector3(22.0, 3.0, 30.0))   ## arka avlu dahil
 	_geo.navigation_mesh = nm
 	add_child(_geo)
 	_furn_root = Node3D.new()
@@ -80,7 +80,13 @@ func build() -> void:
 	dog.rotation.y = PI * 0.5
 	add_child(dog)
 	dog.setup(self)
-	# Dükkânın önündeki sahiplendirme köşesi (yeri: magaza.tscn > SahiplendirmeKosesi)
+	# Kedi & Köpek Odası (eski depo) ve arka avlu
+	_build_backyard()
+	kennels = PetKennels.new()
+	kennels.position = KENNEL_POS
+	_geo.add_child(kennels)
+	kennels.setup(self)
+	# Arka avludaki sahiplendirme köşesi (yeri: magaza.tscn > SahiplendirmeKosesi)
 	adoption_pen = AdoptionPen.new()
 	adoption_pen.position = ADOPTION_POS
 	_geo.add_child(adoption_pen)
@@ -204,6 +210,45 @@ func _wall_strip(parent: Node3D, mat: Material, axis: String, a0: float, a1: flo
 		a += w
 
 
+# ------------------------------------------------------------------ Arka avlu
+## Binanın arkası (z -7.2'den -12.8'e): beton zemin, galvaniz çit, koli yığını (sahnedeki raf/palet), sahiplendirme parkı.
+const YARD := Rect2(-7.2, -12.8, 14.4, 5.6)
+const FENCE := "res://assets/models/props/avlu_citi.glb"
+
+
+func _build_backyard() -> void:
+	var yard := Node3D.new()
+	yard.name = "ArkaAvlu"
+	_geo.add_child(yard)
+	var ground := MeshKit.box(yard, Vector3(YARD.size.x, 0.04, YARD.size.y), Vector3(YARD.get_center().x, -0.015, YARD.get_center().y), pbr("concrete"))
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Çit: arka kenar ve iki yan
+	var fence_scene: PackedScene = load(FENCE) if ResourceLoader.exists(FENCE) else null
+	var spots: Array = []
+	for i in 6:
+		spots.append([Vector3(YARD.position.x + 1.2 + i * 2.4, 0, YARD.position.y), 0.0])
+	for sx in [YARD.position.x, YARD.end.x]:
+		spots.append([Vector3(sx, 0, YARD.position.y + 1.2), PI * 0.5])
+		spots.append([Vector3(sx, 0, YARD.position.y + 3.6), PI * 0.5])
+		spots.append([Vector3(sx, 0, YARD.position.y + 5.0), PI * 0.5])
+	for sp in spots:
+		if fence_scene:
+			var f: Node3D = fence_scene.instantiate()
+			f.position = sp[0]
+			f.rotation.y = sp[1]
+			yard.add_child(f)
+	_collider(yard, Vector3(YARD.size.x, 2.0, 0.1), Vector3(YARD.get_center().x, 1.0, YARD.position.y))
+	for sx in [YARD.position.x, YARD.end.x]:
+		_collider(yard, Vector3(0.1, 2.0, YARD.size.y), Vector3(sx, 1.0, YARD.get_center().y))
+	# Avlu lambası (akşam da görünsün)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0.0, 3.0, -9.6)
+	lamp.omni_range = 9.0
+	lamp.light_energy = 0.7
+	lamp.light_color = Color(1.0, 0.92, 0.8)
+	yard.add_child(lamp)
+
+
 func _collider(parent: Node3D, size: Vector3, pos: Vector3) -> void:
 	var b := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -225,7 +270,9 @@ static var DOOR := Vector3(1.2, 0, 4.8)
 static var DELIVERY := Vector3(-1.45, 0, 5.4)
 static var PLAYER_START := Vector3(1.2, 0.05, 8.0)
 static var DOG_START := Vector3(3.0, 0, 3.6)
-static var ADOPTION_POS := Vector3(4.4, 0, 6.5)
+static var ADOPTION_POS := Vector3(-3.8, 0, -10.0)
+static var KENNEL_POS := Vector3(-6.48, 0, -6.53)
+var kennels: PetKennels
 var adoption_pen: AdoptionPen
 
 ## Mağaza paketindeki parçalara dosya adına göre verilen çarpışma
@@ -250,7 +297,7 @@ func _store_shell() -> void:
 	var alan = _magaza.get_node_or_null("SatisAlani")
 	if alan and alan.has_method("alan"):
 		ROOM = alan.alan()
-	for pair in [["Kapi", "DOOR"], ["KoliAlani", "DELIVERY"], ["OyuncuBaslangic", "PLAYER_START"], ["KopekBaslangic", "DOG_START"], ["SahiplendirmeKosesi", "ADOPTION_POS"]]:
+	for pair in [["Kapi", "DOOR"], ["KoliAlani", "DELIVERY"], ["OyuncuBaslangic", "PLAYER_START"], ["KopekBaslangic", "DOG_START"], ["SahiplendirmeKosesi", "ADOPTION_POS"], ["KediKopekOdasi", "KENNEL_POS"]]:
 		var m: Node3D = _magaza.get_node_or_null(pair[0])
 		if m:
 			set(pair[1], m.global_position)

@@ -299,6 +299,19 @@ func _test_adoption(game: Node) -> void:
 	for sp in ["yengec", "aksolotl", "mamba"]:
 		check(FishDB.LAND_MODELS.has(sp) and ResourceLoader.exists(FishDB.LAND_MODELS[sp][0]), "%s modeli var" % sp)
 	check(FishDB.habitat("mamba") == "kuru" and FishDB.habitat("aksolotl") == "su", "Mamba kuru, aksolotl sulu teraryumda")
+	# Kedi & köpek bölmeleri: getir, fiyat ver, sat, kaydet
+	game.new_game()
+	game.money = 50000
+	check(game.kennels.size() == 6 and game.kennels[0].is_empty(), "6 boş kedi-köpek bölmesi var")
+	var m2: int = game.money
+	check(game.order_kennel_pet(0, "shiba") and game.money == m2 - int(game.KENNEL_KINDS.shiba.buy), "Bölmeye Shiba getirildi")
+	game.set_kennel_price(0, 15000)
+	check(int(game.kennels[0].price) == 15000, "Satış fiyatı oyuncu tarafından belirlendi")
+	var d2: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d2) and str(game.kennels[0].kind) == "shiba" and int(game.kennels[0].price) == 15000, "Bölmeler kayda girer")
+	var m3: int = game.money
+	check(game.sell_kennel_pet(0) == 15000 and game.money == m3 + 15000 and game.kennels[0].is_empty(), "Satışta belirlenen fiyat kasaya girer")
 	var sfx: Node = root.get_node("Sfx")
 	check(sfx._streams.has("kapi_zili") and sfx._streams.has("akvaryum_fokurtu") and sfx._streams.has("kopek_havlama"), "Ses kayıtları yüklendi")
 	var n_voice := 0

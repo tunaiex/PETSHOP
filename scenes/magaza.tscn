@@ -1296,8 +1296,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0, -7.2)
 [node name="wall_243" parent="Bina/Duvarlar" unique_id=1821463615 instance=ExtResource("8_140vh")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0, -7.2)
 
-[node name="wall_244" parent="Bina/Duvarlar" unique_id=977521482 instance=ExtResource("8_140vh")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 0, -7.2)
+[node name="arka_kapi" parent="Bina/Duvarlar" unique_id=977521482 instance=ExtResource("10_fvbmc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -7.2)
+
+[node name="arka_kapi_duvar" parent="Bina/Duvarlar" unique_id=853086389 instance=ExtResource("11_kwqur")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0, -7.2)
 
 [node name="wall_245" parent="Bina/Duvarlar" unique_id=181250964 instance=ExtResource("8_140vh")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -7.2)
@@ -1652,16 +1655,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.7, 0, 4.3)
 [node name="Depo" type="Node3D" parent="Bina" unique_id=2081184829]
 
 [node name="backroom_rack" parent="Bina/Depo" unique_id=864794949 instance=ExtResource("38_4s244")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 0, -6.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0, -12.35)
 
 [node name="backroom_rack2" parent="Bina/Depo" unique_id=2089287798 instance=ExtResource("38_4s244")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.35, 0, -6.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0, -12.35)
 
 [node name="backroom_rack3" parent="Bina/Depo" unique_id=1912880376 instance=ExtResource("38_4s244")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 0, -6.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0, -12.35)
 
 [node name="backroom_rack4" parent="Bina/Depo" unique_id=679824903 instance=ExtResource("38_4s244")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.85, 0, -6.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.7, 0, -12.35)
 
 [node name="staff_lockers" parent="Bina/Depo" unique_id=1933067204 instance=ExtResource("39_pa0eo")]
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, 6.85, 0, -6)
@@ -1673,19 +1676,19 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 0, -6.6)
 transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, 6.8, 0, -4.6)
 
 [node name="pallet" parent="Bina/Depo" unique_id=444009900 instance=ExtResource("42_0rbhq")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0, -5.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.3, 0, -9.9)
 
 [node name="shipping_box2" parent="Bina/Depo" unique_id=654580020 instance=ExtResource("43_ba6sd")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.14, -5.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.14, -9.9)
 
 [node name="shipping_box3" parent="Bina/Depo" unique_id=1418231271 instance=ExtResource("43_ba6sd")]
-transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 0.95, 0.14, -5.4)
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 5.45, 0.14, -9.9)
 
 [node name="shipping_box4" parent="Bina/Depo" unique_id=1481817742 instance=ExtResource("43_ba6sd")]
-transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, 0.5, 0.49, -5.4)
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, 5, 0.49, -9.9)
 
 [node name="hand_truck_a2" parent="Bina/Depo" unique_id=253008835 instance=ExtResource("44_c76sd")]
-transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 2.2, 0, -5)
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 6.4, 0, -8.4)
 
 [node name="Isiklar" type="Node3D" parent="." unique_id=1926786375]
 
@@ -1923,7 +1926,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.05, 8)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 3.6)
 
 [node name="SahiplendirmeKosesi" type="Marker3D" parent="." unique_id=1490548374]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0, 6.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0, -10)
+
+[node name="KediKopekOdasi" type="Marker3D" parent="." unique_id=1407809875]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.48, 0, -6.53)
 
 [node name="KoliAlani" type="Marker3D" parent="." unique_id=2002076855]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.45, 0, 5.4)
