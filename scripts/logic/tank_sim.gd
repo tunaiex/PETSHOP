@@ -271,7 +271,7 @@ static func step(tank: Dictionary, minutes: float, rng: RandomNumberGenerator) -
 					f.alive = false
 					f.health = 0.0
 					f["eaten"] = true
-					events.append("Tank %d: %s bir %s balığını parçaladı!" % [tank.id + 1, att.name, s.name])
+					events.append("Tank %d: %s saldırdı, bir %s öldü!" % [tank.id + 1, att.name, s.name])
 					break
 			elif att.aggression >= 0.5 and s.small and other != f.species:
 				stress += 0.03

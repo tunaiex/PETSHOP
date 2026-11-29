@@ -199,6 +199,21 @@ static func instance_path(m: String, part: String, height: float) -> Node3D:
 	return wrap
 
 
+## Elde/sepette taşınan ürün: kendi gerçek boyunda, ama en uzun kenarı 'max_side'ı geçmez
+## (yassı mama kabı gibi ürünler yüksekliğe göre büyütülünce dev görünmesin).
+static func instance_fit(pid: String, max_side: float = 0.2) -> Node3D:
+	var p: Dictionary = get_product(pid)
+	var h: float = float(p.get("h", 0.15))
+	var n := instance_model(pid, h if h > 0.0 else -1.0)
+	if n == null:
+		return null
+	var box: AABB = MeshKit.model_aabb(n)
+	var side: float = max(box.size.x, max(box.size.y, box.size.z))
+	if side > max_side:
+		n.scale *= max_side / side
+	return n
+
+
 ## Yem ürünleri (depoda bulunan ve tanka verilebilen)
 static func food_ids() -> Array:
 	return PRODUCTS.keys().filter(func(k): return PRODUCTS[k].has("food"))

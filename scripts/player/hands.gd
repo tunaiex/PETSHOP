@@ -110,7 +110,7 @@ func hold_food(pid: String = "yem") -> void:
 	_clear_item()
 	_kind = "food"
 	_item = Node3D.new()
-	var model: Node3D = ProductDB.instance_model(pid, 0.12)
+	var model: Node3D = ProductDB.instance_fit(pid, 0.14)
 	if model:
 		model.position.y = -0.06
 		model.rotation_degrees.y = -25.0

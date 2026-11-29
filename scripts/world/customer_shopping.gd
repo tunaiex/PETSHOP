@@ -83,7 +83,7 @@ func collect(items: Array) -> void:
 		if item.type == "fish":
 			groups[item.species] = int(groups.get(item.species, 0)) + 1
 		else:
-			var obj := ProductDB.instance_model(item.id, .17)
+			var obj := ProductDB.instance_fit(item.id, 0.2)
 			if obj == null:
 				obj = Node3D.new()
 				MeshKit.box(obj, Vector3(.10,.16,.06),Vector3.UP*.08,MeshKit.mat(ProductDB.get_product(item.id).get("color",Color.WHEAT)))

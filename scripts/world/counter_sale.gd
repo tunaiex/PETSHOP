@@ -49,7 +49,7 @@ func setup(register: Node3D, shopper: Customer, agreed_price: int) -> void:
 		if item.type == "fish":
 			model = AnimalBag.new().setup(item.species)
 		else:
-			model = ProductDB.instance_model(item.id,.14)
+			model = ProductDB.instance_fit(item.id, 0.18)
 			if model == null:
 				model = Node3D.new()
 				MeshKit.box(model,Vector3(.085,.14,.075),Vector3.UP*.07,MeshKit.mat(Color.WHEAT))
