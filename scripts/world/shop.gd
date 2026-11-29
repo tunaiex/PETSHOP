@@ -90,6 +90,7 @@ func build() -> void:
 				(v as VisualInstance3D).layers = CCTV.HIDE_LAYER
 	# Kedi & Köpek Odası (eski depo) ve arka avlu
 	_build_backyard()
+	_wall_decor()
 	# Mahalle: komşu apartmanlar, karşı sıra, yol ve ağaçlar
 	city = City.new()
 	city.name = "Mahalle"
@@ -833,3 +834,65 @@ func _process(delta: float) -> void:
 		_door_l.position.x = float(_door_l.get_meta("x0")) - _door_open * 0.9
 	if _door_r:
 		_door_r.position.x = float(_door_r.get_meta("x0")) + _door_open * 0.9
+
+
+## Duvar süsleri: lambri üstüne ceviz küpeşte, çerçeveli hayvan fotoğrafları (PatiGram portreleri).
+## Mobilyaların üstünde kalsın diye 1,75 m'den yukarıda.
+func _wall_decor() -> void:
+	var root := Node3D.new()
+	root.name = "DuvarSusleri"
+	add_child(root)
+	var walnut := StandardMaterial3D.new()
+	walnut.albedo_texture = load("res://assets/models/store/magaza_wood_walnut.jpg")
+	walnut.albedo_color = Color(0.55, 0.4, 0.3)
+	walnut.roughness = 0.45
+	walnut.uv1_triplanar = true
+	walnut.uv1_scale = Vector3(2, 2, 2)
+	var x0 := ROOM.position.x
+	var x1 := ROOM.end.x
+	var z0 := ROOM.position.y
+	var z1 := ROOM.end.y
+	# Küpeşte (lambri üst çıtası): sol, sağ ve arka duvar (arka duvarda kapı boşluğu atlanır)
+	for seg in [[Vector3(x0 + 0.02, 1.0, (z0 + z1) * 0.5), Vector3(0.035, 0.05, z1 - z0)],
+			[Vector3(x1 - 0.02, 1.0, (z0 + z1) * 0.5), Vector3(0.035, 0.05, z1 - z0)],
+			[Vector3((x0 + 4.75) * 0.5, 1.0, z0 + 0.02), Vector3(4.75 - x0, 0.05, 0.035)],
+			[Vector3((6.05 + x1) * 0.5, 1.0, z0 + 0.02), Vector3(x1 - 6.05, 0.05, 0.035)]]:
+		var r := MeshKit.box(root, seg[1], seg[0], walnut)
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Çerçeveli fotoğraflar
+	var frames := [
+		["kopek_alman_kurdu", Vector3(x0 + 0.03, 2.1, 0.2), PI * 0.5],
+		["kedi_munchkin", Vector3(x0 + 0.03, 2.1, 1.3), PI * 0.5],
+		["cennet_papagani", Vector3(x0 + 0.03, 2.1, 2.4), PI * 0.5],
+		["labrador", Vector3(-5.6, 2.1, z0 + 0.03), 0.0],
+		["kedi_sfenks", Vector3(-4.5, 2.1, z0 + 0.03), 0.0],
+		["kopek_shiba", Vector3(x1 - 0.03, 2.1, 2.2), -PI * 0.5],
+	]
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.08, 0.07, 0.07)
+	black.roughness = 0.35
+	var mat_board := StandardMaterial3D.new()
+	mat_board.albedo_color = Color(0.96, 0.95, 0.92)
+	mat_board.roughness = 0.9
+	for f in frames:
+		var path := "res://assets/ui/sosyal/%s.jpg" % f[0]
+		if not ResourceLoader.exists(path):
+			continue
+		var holder := Node3D.new()
+		holder.position = f[1]
+		holder.rotation.y = f[2]
+		root.add_child(holder)
+		MeshKit.box(holder, Vector3(0.66, 0.66, 0.03), Vector3(0, 0, 0.015), black)
+		MeshKit.box(holder, Vector3(0.6, 0.6, 0.005), Vector3(0, 0, 0.032), mat_board)
+		var pic := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.46, 0.46)
+		pic.mesh = q
+		var pm := StandardMaterial3D.new()
+		pm.albedo_texture = load(path)
+		pm.roughness = 0.25
+		pm.uv1_scale = Vector3(0.66, 0.66, 1)     # fotoğrafın ortasını kırp: hayvan kadrajı doldursun
+		pm.uv1_offset = Vector3(0.17, 0.2, 0)
+		pic.material_override = pm
+		pic.position = Vector3(0, 0, 0.036)
+		holder.add_child(pic)
