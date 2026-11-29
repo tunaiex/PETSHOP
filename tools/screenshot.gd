@@ -26,6 +26,7 @@ var _shots := [
 	["cadde", Vector3(3.0, 0.05, 17.5), -10.0, 6.0, true],
 	["cadde_sol", Vector3(-12.0, 0.05, 12.0), 60.0, 4.0, true],
 	["cadde_gece", Vector3(3.0, 0.05, 17.5), -10.0, 6.0, true, "gece"],
+	["kus", Vector3(-2.4, 0.05, 3.6), 0.0, -12.0, true],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
@@ -127,6 +128,7 @@ func _build() -> void:
 	var hk: Dictionary = g.add_furniture("hamster_kafesi", 0.4, -0.2, 0.0)
 	var ck: Dictionary = g.add_furniture("civciv_kafesi", 0.5, 2.2, 0.0)
 	g.add_furniture("kedi_agaci", -0.4, 3.9, 0.0)
+	var kk: Dictionary = g.add_furniture("kus_kafesi_yesil", -2.4, 2.4, 0.0)
 	g.employees = {"kasiyer": true, "bakimci": false}
 	var t: Dictionary = g.tanks[int(a.tank)]
 	t.gravel = "natural"; t.light = true; t.air = true; t.filter = 2
@@ -154,6 +156,9 @@ func _build() -> void:
 		g.tanks[int(hk.tank)].fish.append(TankSim.new_fish("hamster", 0.9))
 	for i in 7:
 		g.tanks[int(ck.tank)].fish.append(TankSim.new_fish("civciv", 0.9))
+	if kk.has("tank"):
+		for i in 3:
+			g.tanks[int(kk.tank)].fish.append(TankSim.new_fish("cennet_papagani", 0.9))
 	for pid in ProductDB.ids():
 		g.add_stock(pid, 80)
 	var first_wall := true

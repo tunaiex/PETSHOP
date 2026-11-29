@@ -654,7 +654,7 @@ func _fill_grid() -> void:
 	match tab:
 		"fish":
 			var order: Array = FishDB.salt_ids(false) + FishDB.salt_ids(true) + FishDB.ids_in_habitat("turtle") \
-				+ FishDB.ids_in_habitat("kuru") + FishDB.ids_in_habitat("hamster") + FishDB.ids_in_habitat("civciv")
+				+ FishDB.ids_in_habitat("kuru") + FishDB.ids_in_habitat("hamster") + FishDB.ids_in_habitat("civciv") + FishDB.ids_in_habitat("kus")
 			for sp in order:
 				if filter == "all" or _fish_group(sp) == filter:
 					_grid.add_child(_fish_card(sp))

@@ -1674,7 +1674,8 @@ func _fill_fish(body: VBoxContainer, target_tank: int) -> void:
 		["Tatlı su balıkları", FishDB.salt_ids(false)],
 		["Tuzlu su balıkları", FishDB.salt_ids(true)],
 		["Kaplumbağa (teraryum)", FishDB.ids_in_habitat("turtle")],
-		["Örümcek (kuru teraryum)", FishDB.ids_in_habitat("kuru")],
+		["Kuru teraryum (örümcek, yılan)", FishDB.ids_in_habitat("kuru")],
+		["Kuş (kuş kafesi)", FishDB.ids_in_habitat("kus")],
 		["Hamster (hamster kafesi)", FishDB.ids_in_habitat("hamster")],
 		["Civciv (civciv kafesi)", FishDB.ids_in_habitat("civciv")],
 	]

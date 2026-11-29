@@ -221,7 +221,71 @@ func _build_walker() -> void:
 	_pause = _rng.randf_range(0.5, 3.0)
 
 
+# ------------------------------------------------------------------ Kuş (kafeste)
+## Kuş: tünekte durur, başını yana eğer, tüy kabartır; arada başka tüneğe ya da yere uçar.
+## Modelde iskelet yok, hareket prosedürel: uçarken hızlı kanat titreşimi, konunca sekme.
+var _fly_t: float = -1.0
+var _fly_from := Vector3.ZERO
+var _fly_to := Vector3.ZERO
+var _tilt_t: float = 0.0
+
+
+func _bird_spot(feed: Vector3) -> Vector3:
+	var lo := _lo()
+	var hi := _hi()
+	var ground: float = bounds.position.y
+	if feed != Vector3.INF:
+		return Vector3(clamp(feed.x + _rng.randf_range(-0.05, 0.05), lo.x, hi.x), ground, clamp(feed.z, lo.z, hi.z))
+	var h: float = bounds.size.y
+	var r: float = _rng.randf()
+	var y: float = ground if r < 0.3 else ground + h * (0.36 if r < 0.65 else 0.6)
+	return Vector3(_rng.randf_range(lo.x, hi.x), y, _rng.randf_range(lo.z * 0.4, hi.z * 0.4) if y > ground else _rng.randf_range(lo.z, hi.z))
+
+
+func _bird_process(delta: float) -> void:
+	var feed: Vector3 = aquarium.get_food_point() if aquarium and aquarium.has_method("get_food_point") else Vector3.INF
+	var t := Time.get_ticks_msec() * 0.001
+	if _fly_t >= 0.0:
+		_fly_t += delta * 1.8
+		var k: float = smoothstep(0.0, 1.0, min(_fly_t, 1.0))
+		position = _fly_from.lerp(_fly_to, k) + Vector3.UP * sin(k * PI) * 0.07
+		var flat := Vector3(_fly_to.x - _fly_from.x, 0, _fly_to.z - _fly_from.z)
+		if flat.length() > 0.01:
+			transform.basis = Basis.looking_at(flat.normalized(), Vector3.UP).scaled(scale)
+		if _visual:
+			_visual.rotation.x = -0.35 + sin(t * 46.0) * 0.12   # öne eğik, titreşen gövde
+			_visual.scale = Vector3(1.0 + sin(t * 46.0) * 0.06, 1.0, 1.0)
+		if _fly_t >= 1.0:
+			_fly_t = -1.0
+			_pause = _rng.randf_range(2.5, 8.0) if feed == Vector3.INF else 1.0
+			if _visual:
+				_visual.scale = Vector3.ONE
+		return
+	# Tünekte: baş eğme, tüy kabartma, küçük sekmeler
+	_tilt_t += delta
+	if _visual:
+		_visual.rotation.x = lerp(_visual.rotation.x, 0.0, clamp(delta * 8.0, 0.0, 1.0))
+		_visual.rotation.z = sin(_tilt_t * 1.7 + _phase) * 0.12 * (1.0 if fmod(_tilt_t + _phase, 6.0) < 2.5 else 0.2)
+		var puff: float = 1.0 + 0.04 * max(0.0, sin(_tilt_t * 0.6 + _phase * 2.0))
+		_visual.scale = Vector3(puff, puff, 1.0)
+	_pause -= delta
+	if _pause <= 0.0:
+		_fly_from = position
+		_fly_to = _bird_spot(feed)
+		if _fly_to.distance_to(_fly_from) < 0.06:
+			_pause = 1.5
+			return
+		_fly_t = 0.0
+		if _rng.randf() < 0.4:
+			var sfx := get_node_or_null("/root/Sfx")
+			if sfx:
+				sfx.call("play3d", "kus_civilti", global_position, -22.0, _rng.randf_range(1.1, 1.35))
+
+
 func _walker_process(delta: float) -> void:
+	if FishDB.habitat(species) == "kus" and alive:
+		_bird_process(delta)
+		return
 	var ground: float = bounds.position.y
 	if not alive:
 		# Ölü hayvan yan yatar

@@ -219,6 +219,13 @@ const SPECIES := {
 		"aggression": 0.0, "long_fins": false, "small": true, "schooling": 0.6, "speed": 0.45,
 		"desc": "Cıvıl cıvıl. Civciv kafesinde toplu yaşar, ucuzdur ama çok satar.",
 	},
+	"cennet_papagani": {
+		"name": "Cennet Papağanı", "latin": "Agapornis roseicollis", "habitat": "kus",
+		"buy": 250, "value": 650, "length": 0.16,
+		"temp_min": 18.0, "temp_max": 30.0, "dirt_rate": 1.1, "hardiness": 0.75,
+		"aggression": 0.2, "long_fins": false, "small": false, "schooling": 0.5, "speed": 0.5,
+		"desc": "Şeftali yüzlü, cıvıl cıvıl. Kuş kafesinde tünekten tüneğe uçar; çift alınırsa daha mutlu olur.",
+	},
 	"yengec": {
 		"name": "Kemancı Yengeç", "latin": "Uca mjoebergi",
 		"buy": 45, "value": 120, "length": 0.07,
@@ -299,6 +306,7 @@ const LAND_MODELS := {
 	# Suda dipte yürüyenler (habitat "su") de burada: yüzmek yerine zeminde yürürler
 	"yengec": ["res://assets/models/animals/yengec.glb", Vector3(0, 0, 1), "Dance", "Dance"],
 	"aksolotl": ["res://assets/models/animals/aksolotl.glb", Vector3(0, 0, 1), "Axolotl_Walk", "Axolotl_Idle_Breathe"],
+	"cennet_papagani": ["res://assets/models/animals/cennet_papagani.glb", Vector3(0, 0, 1), "", ""],
 	"mamba": ["res://assets/models/animals/mamba.glb", Vector3(0, 0, -1), "04_Move_Slow", "06_Coiled_Rest"],
 }
 
