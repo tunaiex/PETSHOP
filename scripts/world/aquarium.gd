@@ -747,6 +747,8 @@ func _rebuild_content() -> void:
 				shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_content.add_child(shaft)
 	_gravel_mat.set_shader_parameter("caustic_strength", 0.35 if d.get("light", false) else 0.0)
+	if _water_mat:
+		_water_mat.set_shader_parameter("light_on", 1.0 if d.get("light", false) else 0.0)
 
 	# Görünür ekipman: ısıtıcı (sol arka), filtre (sağ arka)
 	var black := MeshKit.mat(Color(0.06, 0.06, 0.07), 0.3)

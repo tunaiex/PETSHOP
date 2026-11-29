@@ -33,6 +33,8 @@ var _shots := [
 	["noel_gece", Vector3(-0.5, 0.05, 11.5), 28.0, 6.0, true, "gece"],
 	["yagmur", Vector3(1.2, 0.05, 2.0), 180.0, 0.0, true, "yagmur"],
 	["kasa_pos", Vector3(3.6, 0.05, 3.6), -90.0, -14.0, true, "kasa_pos"],
+	["akv_yakin", Vector3(2.6, 0.05, 1.45), 0.0, -8.0, true],
+	["akv_cok_yakin", Vector3(2.75, -0.35, 0.95), 0.0, -2.0, true],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
