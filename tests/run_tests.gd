@@ -42,6 +42,7 @@ func _process(_delta: float) -> bool:
 			_test_save(game)
 			_test_adoption(game)
 			_test_markup(game)
+			_test_vet(game)
 			print("== Dükkân sistemleri ==")
 			_test_shop_systems(game)
 			print("== Balık sistemleri ==")
@@ -693,4 +694,18 @@ func _test_markup(game: Node) -> void:
 	game.new_game()
 	game.from_dict(d)
 	check(is_equal_approx(game.get_markup("neon"), 3.0) and is_equal_approx(game.get_markup("mama"), 0.8), "Fiyatlar kayıtla saklanır")
+	game.new_game()
+
+
+func _test_vet(game: Node) -> void:
+	game.new_game()
+	game.money = 99999
+	check(game.order_kennel_pet(0, "shiba"), "Bölmeye hayvan gelir")
+	var v0: int = game.kennel_value(game.kennels[0])
+	var cost: int = game.vet_cost()
+	var m0: int = game.money
+	check(game.call_vet() and game.money == m0 - cost, "Veteriner ücreti ödenir")
+	check(game.kennels[0].asi and float(game.kennels[0].care) == 100.0, "Bölmedeki hayvan aşılanır, bakımı tamamlanır")
+	check(game.kennel_value(game.kennels[0]) > v0, "Aşılı hayvanın değeri artar")
+	check(not game.call_vet(), "Veteriner günde bir kez gelir")
 	game.new_game()

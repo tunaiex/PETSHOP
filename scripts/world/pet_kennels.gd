@@ -135,7 +135,7 @@ func sync() -> void:
 			pl[2].text = ""
 		else:
 			pl[0].text = str(k.name).to_upper()
-			pl[1].text = "%s · %s" % [Game.KENNEL_KINDS[k.kind].title, k.age]
+			pl[1].text = "%s · %s%s" % [Game.KENNEL_KINDS[k.kind].title, k.age, " · AŞILI" if k.get("asi", false) else ""]
 			pl[2].text = "%s ₺" % Aquarium._fmt(int(k.price))
 
 
@@ -226,6 +226,81 @@ func release_to(slot: int, who: Node3D) -> void:
 	shop.add_child(p)
 	p.global_position = gp
 	p.follow(who)
+
+
+## Veteriner ziyareti: içeri girer, dolu bölmelerin önünde tek tek durup muayene eder, çıkar.
+func spawn_vet() -> void:
+	var v := VetVisit.new()
+	add_child(v)
+	v.setup(self, _rng)
+
+
+class VetVisit:
+	extends Node3D
+	var room: PetKennels
+	var _stops: Array = []
+	var _path: Array = []
+	var _wait: float = 0.0
+	var _leaving := false
+	var _ap: AnimationPlayer
+
+	func setup(r: PetKennels, rng: RandomNumberGenerator) -> void:
+		room = r
+		var p: String = Customer.CHAR_DIR + "musteri_kadin_%02d.glb" % rng.randi_range(1, 10)
+		if ResourceLoader.exists(p):
+			var m: Node3D = (load(p) as PackedScene).instantiate()
+			m.rotation.y = PI
+			add_child(m)
+			_ap = RocketboxAnim.setup(m, rng)
+		for i in Game.KENNEL_COUNT:
+			if not (Game.kennels[i] as Dictionary).is_empty():
+				_stops.append(i)
+		global_position = room.shop.outside
+		_next()
+
+	func _next() -> void:
+		if _stops.is_empty():
+			_leaving = true
+			_path = room.shop.path(global_position, room.shop.outside)
+			return
+		_path = room.shop.path(global_position, room.slot_front(int(_stops[0])))
+
+	func _process(delta: float) -> void:
+		var dt: float = delta * clamp(Game.time_scale, 1.0, 3.0)
+		if _wait > 0.0:
+			_wait -= dt
+			if _wait <= 0.0:
+				_stops.pop_front()
+				_next()
+			return
+		if _path.is_empty():
+			if _leaving:
+				queue_free()
+				return
+			# Muayene: bölmeye dönüp eğilir, hayvan sesi
+			var i: int = int(_stops[0])
+			var c: Vector3 = room.slot_center(i)
+			look_at(Vector3(c.x, global_position.y, c.z), Vector3.UP)
+			if _ap and _ap.has_animation("bak_alt"):
+				_ap.play("bak_alt", 0.3)
+			elif _ap and _ap.has_animation("bak_orta"):
+				_ap.play("bak_orta", 0.3)
+			var k: Dictionary = Game.kennels[i]
+			if not k.is_empty():
+				Sfx.play3d("kopek_sizlanma" if Game.KENNEL_KINDS[k.kind].dog else "kedi_miyav", c + Vector3(0, 0.3, 0), -12.0)
+			_wait = 3.5
+			return
+		var t: Vector3 = _path[0]
+		var to: Vector3 = t - global_position
+		to.y = 0.0
+		var d: float = to.length()
+		if d < 0.1:
+			_path.pop_front()
+			return
+		global_position += to / d * min(d, RocketboxAnim.WALK_SPEED * dt)
+		transform.basis = transform.basis.orthonormalized().slerp(Basis.looking_at(to / d, Vector3.UP), clamp(dt * 6.0, 0.0, 1.0))
+		if _ap and _ap.has_animation("walk") and _ap.current_animation != "walk":
+			_ap.play("walk", 0.3)
 
 
 class KennelBuyer:

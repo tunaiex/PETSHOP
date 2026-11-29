@@ -2185,6 +2185,22 @@ func _fill_kennel(body: VBoxContainer, room: PetKennels, slot: int) -> void:
 	_btn(row2, "Tasma tak, gezdir", func():
 		room.leash(slot, main.player)
 		close_panel(), not room.is_leashed())
+	_vet_row(body, func(): _fill_kennel(body, room, slot))
+
+
+## Veteriner çağır: muayene, aşı karnesi, tank ilaçlama (günde bir)
+func _vet_row(body: VBoxContainer, refresh: Callable) -> void:
+	_section(body, "Veteriner")
+	var p: Dictionary = Game.vet_patients()
+	var txt := "Bugün geldi, herkes muayene edildi." if Game.vet_day == Game.day else \
+		"%d hayvan muayene/aşı, %d hasta tank, %d halsiz balık." % [int(p.pets), int(p.tanks), int(p.fish)]
+	body.add_child(_lbl(txt, 18, Color(0.8, 0.85, 0.87)))
+	_btn(body, "Veterineri çağır (%d ₺)" % Game.vet_cost(), func():
+		if Game.call_vet():
+			Sfx.play("kapi_zili")
+			if main and main.shop and main.shop.kennels:
+				main.shop.kennels.spawn_vet()
+		refresh.call(), Game.vet_day != Game.day and Game.money >= Game.vet_cost())
 
 
 # ------------------------------------------------------------------ Güvenlik kameraları

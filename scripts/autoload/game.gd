@@ -258,7 +258,71 @@ func care_kennel(slot: int) -> bool:
 
 ## Müşterinin gözünde hayvanın değeri (bakım düşükse değer düşer)
 func kennel_value(k: Dictionary) -> int:
-	return int(float(KENNEL_KINDS[k.kind].value) * (0.7 + float(k.care) / 100.0 * 0.4))
+	var v: float = float(KENNEL_KINDS[k.kind].value) * (0.7 + float(k.care) / 100.0 * 0.4)
+	if k.get("asi", false):
+		v *= 1.12     # aşılı, karnesi hazır hayvan daha değerli
+	return int(v)
+
+
+# ---------------------------------------------------------------- Veteriner
+## Veteriner günde bir kez çağrılır: bölme ve parktaki hayvanları muayene eder, aşılar (karne),
+## hasta tankları ilaçlar, halsiz balıkları toparlar. Ücret hasta sayısına göre.
+const VET_BASE := 250
+var vet_day: int = 0
+
+
+func vet_patients() -> Dictionary:
+	var pets := 0
+	for k in kennels:
+		if not k.is_empty() and (float(k.care) < 90.0 or not k.get("asi", false)):
+			pets += 1
+	for a in adoption:
+		if float(a.care) < 90.0:
+			pets += 1
+	var tanks_sick := 0
+	var weak := 0
+	for t in tanks:
+		if t.get("sick", false):
+			tanks_sick += 1
+		for f in t.get("fish", []):
+			if f.get("alive", true) and float(f.get("health", 100.0)) < 60.0:
+				weak += 1
+	return {"pets": pets, "tanks": tanks_sick, "fish": weak}
+
+
+func vet_cost() -> int:
+	var p := vet_patients()
+	return VET_BASE + int(p.pets) * 120 + int(p.tanks) * 150 + int(p.fish) * 15
+
+
+func call_vet() -> bool:
+	if vet_day == day:
+		notify.emit("Veteriner bugün zaten geldi.", "info")
+		return false
+	var p := vet_patients()
+	if int(p.pets) + int(p.tanks) + int(p.fish) == 0:
+		notify.emit("Herkes sağlıklı, veterinere gerek yok.", "info")
+		return false
+	if not spend(vet_cost()):
+		return false
+	vet_day = day
+	for k in kennels:
+		if not k.is_empty():
+			k.care = 100.0
+			k.asi = true
+	for a in adoption:
+		a.care = max(float(a.care), 95.0)
+	for t in tanks:
+		t.sick = false
+		t.sick_level = 0.0
+		for f in t.get("fish", []):
+			if f.get("alive", true):
+				f.health = max(float(f.get("health", 100.0)), 85.0)
+	kennels_changed.emit()
+	adoption_changed.emit()
+	change_reputation(1.0)
+	notify.emit("Veteriner muayeneyi bitirdi: %d hayvan aşılandı, %d tank ilaçlandı." % [int(p.pets), int(p.tanks)], "good")
+	return true
 
 
 ## Satış: para kasaya, bölme boşalır
@@ -372,6 +436,7 @@ func _adoption_new_day() -> void:
 
 func new_game() -> void:
 	money = START_MONEY
+	vet_day = 0
 	markup = {}
 	social = []
 	day = 1
@@ -1095,7 +1160,7 @@ func to_dict() -> Dictionary:
 		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid,
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
-		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social,
+		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
 	}
 
 
@@ -1186,8 +1251,10 @@ func from_dict(d: Dictionary) -> bool:
 		var k: Dictionary = ks[i]
 		if not k.is_empty() and KENNEL_KINDS.has(str(k.get("kind", ""))):
 			kennels[i] = {"uid": int(k.uid), "kind": str(k.kind), "name": str(k.name), "age": str(k.get("age", "")),
-				"price": int(k.price), "care": float(k.get("care", 60.0)), "cared_day": int(k.get("cared_day", 0)), "day": int(k.get("day", 1))}
+				"price": int(k.price), "care": float(k.get("care", 60.0)), "cared_day": int(k.get("cared_day", 0)), "day": int(k.get("day", 1)),
+				"asi": bool(k.get("asi", false))}
 	_kuid = int(d.get("kuid", 1))
+	vet_day = int(d.get("vet_day", 0))
 	social = []
 	for p in d.get("social", []):
 		if p is Dictionary and p.has("user"):
