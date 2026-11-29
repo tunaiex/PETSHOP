@@ -144,6 +144,23 @@ func voice(who: String, line: int, pos: Vector3, pitch: float = 1.0) -> float:
 	return _play_at(_voices[key], pos, 2.0, pitch)
 
 
+## Akvaryumun kendi fokurtusu/filtre sesi (sırayla dağıtılır ki hepsi aynı duyulmasın). Elektrik kesilince susar.
+var _aq_loops: Array = []
+var _power_on: bool = true
+
+
+func attach_aquarium(parent: Node3D, pos: Vector3, volume_db: float) -> AudioStreamPlayer3D:
+	var name: String = "akvaryum_filtre" if _aq_loops.size() % 3 == 2 else "akvaryum_fokurtu"
+	var p := attach_loop(parent, name, volume_db, 1.1)
+	if p:
+		p.position = pos
+		p.max_distance = 9.0
+		p.attenuation_filter_cutoff_hz = 6000.0
+		p.stream_paused = not _power_on
+		_aq_loops.append(weakref(p))
+	return p
+
+
 ## Bir düğüme bağlı, sürekli çalan döngü sesi (kafesteki kuşlar, hamster çarkı...)
 func attach_loop(parent: Node3D, name: String, volume_db: float = -8.0, unit_size: float = 1.5) -> AudioStreamPlayer3D:
 	if not _streams.has(name):
@@ -172,9 +189,16 @@ func play(name: String, volume_db: float = -6.0) -> void:
 
 ## Filtre/hava motoru uğultusu, tank sayısına göre
 func set_hum(tanks: int, power_on: bool) -> void:
-	_hum.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-32.0 + tanks * 0.5, -32.0, -20.0)
+	# Genel uğultu sadece hafif bir taban; asıl ses her akvaryumun kendi yerinden gelir
+	_hum.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-40.0 + tanks * 0.25, -40.0, -32.0)
 	if _filter:
-		_filter.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-36.0 + tanks * 0.4, -36.0, -24.0)
+		_filter.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-44.0 + tanks * 0.2, -44.0, -36.0)
+	if power_on != _power_on:
+		_power_on = power_on
+		for w in _aq_loops:
+			var p := (w as WeakRef).get_ref() as AudioStreamPlayer3D
+			if p:
+				p.stream_paused = not power_on
 
 
 func set_rain(on: bool) -> void:

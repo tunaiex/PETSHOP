@@ -21,6 +21,10 @@ func setup(uid: int, type: String = "tank_rafi") -> void:
 	_build_frame()
 	_build_blocker()
 	refresh()
+	# Akvaryum sesi rafın kendisinden gelir (yaklaştıkça duyulur, rafların tonu biraz farklı)
+	var snd := Sfx.attach_aquarium(self, Vector3(0, 1.1, 0.2), -13.0)
+	if snd:
+		snd.pitch_scale = 0.92 + float(uid % 7) * 0.025
 
 
 func entry() -> Dictionary:

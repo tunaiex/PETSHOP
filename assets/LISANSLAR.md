@@ -75,3 +75,4 @@ SOFTWARE.
 | Dosya | Kaynak | Lisans |
 |---|---|---|
 | `sesler/*.ogg`, `sesler/konusma/*.ogg` | ElevenLabs ile üretildi (ses efektleri: eleven_text_to_sound_v3; Türkçe konuşmalar: eleven_v4, sesler Elif, Sevimino, Alp, Fuat, Seyfullah Kartal) | ElevenLabs ücretsiz plan: ticari kullanım yok, oyunda "ElevenLabs" adı belirtilmeli. Oyun satılacaksa ücretli plana geçilmeli. |
+| `models/props/para/*.glb` | Türk lirası banknot ve madeni para modelleri – proje sahibinin yüklediği dosyalar (turk_lirasi_oyun_paralari) | Proje sahibine ait |

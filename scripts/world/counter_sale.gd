@@ -147,9 +147,60 @@ func _show_display(message: String) -> void:
 	counter.set_sale_display(message)
 
 
+## Türk lirası modelleri (assets/models/props/para/): müşteri tutarı banknot ve bozuk para olarak tezgâha bırakır
+const MONEY_DIR := "res://assets/models/props/para/"
+const BILLS := [[200, "Banknote_200TL"], [100, "Banknote_100TL"], [50, "Banknote_50TL"], [20, "Banknote_20TL"], [10, "Banknote_10TL"], [5, "Banknote_5TL"]]
+
+
 func _show_payment() -> void:
-	token = MeshKit.cylinder(self,.055,.012,Vector3(-.82,.944,-.22),MeshKit.mat(Color(.82,.62,.30),.31,.58),24)
+	token = _money_stack(price)
+	add_child(token)
+	token.position = Vector3(-.82, .926, -.22)
 	_show_display("NAKİT\n%d ₺" % price)
+
+
+## Tutarı en büyük banknottan başlayarak böler; kalan 1-4 lira madeni para olur.
+static func _money_stack(amount: int) -> Node3D:
+	var root := Node3D.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = amount
+	var rem: int = amount
+	var n := 0
+	for b in BILLS:
+		var path: String = MONEY_DIR + b[1] + ".glb"
+		while rem >= int(b[0]) and n < 14 and ResourceLoader.exists(path):
+			var bill: Node3D = (load(path) as PackedScene).instantiate()
+			bill.position = Vector3(rng.randf_range(-.008, .008), .0006 + n * .0009, rng.randf_range(-.006, .006))
+			bill.rotation.y = PI * 0.5 + rng.randf_range(-.18, .18)
+			_double_sided(bill)
+			root.add_child(bill)
+			rem -= int(b[0])
+			n += 1
+	if n == 0 and rem >= 5:
+		rem = 0   # model yoksa aşağıdaki yedek jetona düşer
+	var coin_path: String = MONEY_DIR + "Coin_1TL.glb"
+	var c := 0
+	while rem > 0 and c < 6 and ResourceLoader.exists(coin_path):
+		var coin: Node3D = (load(coin_path) as PackedScene).instantiate()
+		coin.position = Vector3(.11 + (c % 3) * .03, .001 + (c / 3) * .002, -.04 + (c / 3) * .02)
+		root.add_child(coin)
+		rem -= 1
+		c += 1
+	if root.get_child_count() == 0:
+		MeshKit.cylinder(root, .055, .012, Vector3(0, .018, 0), MeshKit.mat(Color(.82, .62, .30), .31, .58), 24)
+	return root
+
+
+## Banknot ince bir düzlem: iki yüzü de görünsün
+static func _double_sided(n: Node) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for s in m.get_surface_override_material_count():
+			var mat := m.get_active_material(s)
+			if mat is BaseMaterial3D:
+				var d := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+				d.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.set_surface_override_material(s, d)
 
 
 func hand_off() -> void:

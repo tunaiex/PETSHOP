@@ -53,6 +53,10 @@ var terrarium: bool = false
 
 
 func setup(id: int, wood: bool = false, terra: bool = false) -> void:
+	if not terra:
+		var snd := Sfx.attach_aquarium(self, Vector3(0, 1.0, 0), -16.0)
+		if snd:
+			snd.pitch_scale = 0.9 + float(id % 9) * 0.025
 	tank_id = id
 	terrarium = terra
 	if terra:
