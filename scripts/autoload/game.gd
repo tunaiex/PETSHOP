@@ -779,6 +779,7 @@ func change_reputation(d: float) -> void:
 
 func record_sale(amount: int, fair_value: int) -> void:
 	add_money(amount)
+	Sfx.play("poset", -14.0)
 	stats.sales += 1
 	stats.revenue += amount
 	stats.happy += 1

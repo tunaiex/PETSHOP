@@ -66,6 +66,11 @@ func _process(delta: float) -> void:
 		var ins := spawn_customer()
 		ins.make_inspector()
 		Game.notify.emit("Belediye müfettişi geldi! Tanklarını inceleyecek.", "warn")
+	_chat_timer -= delta
+	if _chat_timer <= 0.0:
+		_chat_timer = 2.0
+		_try_chat()
+		Sfx.set_crowd(customers.size())
 	if Game.phase == "open":
 		_spawn_timer -= delta * Game.time_scale
 		if _spawn_timer <= 0.0:
@@ -95,6 +100,9 @@ func _next_spawn_delay() -> float:
 	minutes *= 1.0 - min(Game.followers / 2500.0, 0.4)
 	var dusk: float = smoothstep(17.5 * 60.0, 19.0 * 60.0, Game.minute)
 	minutes *= 1.0 + dusk * 0.5
+	# Gün içi yoğunluk: sabah sakin, öğlen (12-15) kalabalık
+	var noon: float = 1.0 - clamp(abs(Game.minute - 13.5 * 60.0) / 150.0, 0.0, 1.0)
+	minutes *= lerp(1.25, 0.7, noon)
 	return minutes * Game.SECONDS_PER_MINUTE
 
 
@@ -142,6 +150,13 @@ func _spawn_varied() -> void:
 			spawn_customer().make_special(o)
 			return
 	var c := spawn_customer()
+	# Bazen çift, anne-çocuk ya da arkadaş grubu gelir: biri hemen arkasından girer
+	if Game.rng.randf() < 0.28 and customers.size() < MAX_CUSTOMERS - 1:
+		var n: int = 1 if Game.rng.randf() < 0.75 else 2
+		for i in n:
+			get_tree().create_timer(1.2 + i * 1.1).timeout.connect(func():
+				if Game.phase == "open" and customers.size() < MAX_CUSTOMERS:
+					spawn_customer(false))
 	var r: float = Game.rng.randf()
 	if r < 0.06 and not shop.shelves.is_empty():
 		c.make_thief()
@@ -154,15 +169,57 @@ func _spawn_varied() -> void:
 			c.make_regular(reg)
 
 
-func spawn_customer() -> Customer:
-	Sfx.play("chime", -12.0)
+func spawn_customer(bell: bool = true) -> Customer:
+	if bell:
+		Sfx.play("chime", -12.0)
 	var c := Customer.new()
 	add_child(c)
 	_seed += 1
 	c.setup(self, shop, Game.rng.randi() + _seed)
 	c.left_shop.connect(_on_customer_left)
 	customers.append(c)
+	# İçeri girerken bazıları selam verir
+	if Game.rng.randf() < 0.45:
+		var wr: WeakRef = weakref(c)
+		get_tree().create_timer(Game.rng.randf_range(3.0, 5.0)).timeout.connect(func():
+			var cc := wr.get_ref() as Customer
+			if cc and cc.state != Customer.State.LEAVE:
+				cc.voice_line(1))
 	return c
+
+
+# ------------------------------------------------------------------ Müşteri sohbetleri
+## İki müşteri birbirine yakın dolaşıyorsa kısa bir sohbet eder (kayıtlı cümle çiftleri).
+const CHATS := [[12, 13], [14, 15], [16, 17], [18, 19], [20, 3], [9, 3], [8, 7]]
+var _chat_timer: float = 2.0
+var _last_chat: Dictionary = {}   ## müşteri id -> son sohbet zamanı (ms)
+
+
+func _try_chat() -> void:
+	if customers.size() < 2:
+		return
+	var now: int = Time.get_ticks_msec()
+	var free: Array = customers.filter(func(c): return is_instance_valid(c) \
+		and c.state in [Customer.State.BROWSE, Customer.State.LOOK, Customer.State.SHELF] \
+		and now - int(_last_chat.get(c.get_instance_id(), -999999)) > 60000)
+	for i in free.size():
+		for j in range(i + 1, free.size()):
+			var a: Customer = free[i]
+			var b: Customer = free[j]
+			if a.global_position.distance_to(b.global_position) > 2.4 or Game.rng.randf() > 0.35:
+				continue
+			_last_chat[a.get_instance_id()] = now
+			_last_chat[b.get_instance_id()] = now
+			var pair: Array = CHATS[Game.rng.randi_range(0, CHATS.size() - 1)]
+			var d: float = a.voice_line(pair[0])
+			if d > 0.0:
+				var wb: WeakRef = weakref(b)
+				var line2: int = pair[1]
+				get_tree().create_timer(d + 0.35).timeout.connect(func():
+					var bb := wb.get_ref() as Customer
+					if bb:
+						bb.voice_line(line2))
+			return
 
 
 func _on_customer_left(c: Customer) -> void:

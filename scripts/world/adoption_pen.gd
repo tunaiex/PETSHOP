@@ -293,7 +293,19 @@ class PenPet:
 		else:
 			_play(_cfg.idle)
 
+	var _sound_timer: float = 0.0
+
+	func _random_sound() -> void:
+		var kind: String = str(data.kind)
+		if kind == "kedi":
+			Sfx.play3d("kedi_miyav", global_position + Vector3(0, 0.3, 0), -10.0, _rng.randf_range(0.95, 1.1))
+		elif kind == "yavru":
+			Sfx.play3d("kopek_sizlanma", global_position + Vector3(0, 0.3, 0), -14.0, 1.15)
+		else:
+			Sfx.play3d("kopek_havlama", global_position + Vector3(0, 0.4, 0), -12.0)
+
 	func cheer() -> void:
+		Sfx.play3d("kedi_mirlama" if str(data.kind) == "kedi" else "kopek_nefes", global_position + Vector3(0, 0.3, 0), -8.0)
 		_update_tag()
 		_state = "walk"
 		_target = Vector3(_rng.randf_range(-0.3, 0.3), 0, AdoptionPen.INNER * 0.8)  # öne, oyuncuya doğru koşar
@@ -308,6 +320,11 @@ class PenPet:
 
 	func _process(delta: float) -> void:
 		var dt: float = delta * clamp(Game.time_scale, 1.0, 3.0)
+		_sound_timer -= delta
+		if _sound_timer <= 0.0:
+			if _sound_timer > -1.0 and _state != "follow":
+				_random_sound()
+			_sound_timer = _rng.randf_range(25.0, 70.0)
 		if _state == "follow":
 			if not is_instance_valid(_follow):
 				queue_free()

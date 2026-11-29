@@ -1,6 +1,8 @@
 extends Node
-## Ses efektleri. Hiç ses dosyası yok: hepsi açılışta kodla sentezlenir (AudioStreamWAV).
-## Kullanım: Sfx.play("kaching")
+## Ses efektleri ve ortam sesleri.
+## - Gerçek kayıtlar assets/sesler/ klasöründe (ElevenLabs ile üretildi). Varsa kodla üretilen bip seslerinin yerine geçer.
+## - Kullanım: Sfx.play("kaching"), Sfx.play3d("kopek_havlama", konum), Sfx.voice("kadin_genc", 1, konum)
+## - Ortam: dükkân uğultusu, akvaryum fokurtusu (tank sayısına göre), sokak / gece, yağmur, kalabalık mırıltısı.
 
 const RATE := 22050
 
@@ -9,6 +11,23 @@ var _pool: Array = []
 var _hum: AudioStreamPlayer
 var _rain: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
+var _pool3d: Array = []
+var _amb: AudioStreamPlayer       ## dükkân içi uğultu
+var _street: AudioStreamPlayer    ## sokak (gündüz) / cırcır böceği (gece)
+var _crowd: AudioStreamPlayer     ## müşteri mırıltısı
+var _filter: AudioStreamPlayer    ## filtre şırıltısı
+var _night: bool = false
+var _voices: Dictionary = {}
+
+const DIR := "res://assets/sesler/"
+## Kayıt dosyaları (assets/sesler/<ad>.ogg)
+const FILES := ["akvaryum_fokurtu", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
+	"kus_civilti", "civciv", "hamster_carki", "kedi_mirlama", "kopek_nefes", "ayak_sesi", "gece_havlama", "kapi_zili",
+	"kedi_miyav", "koli", "kopek_havlama", "kopek_sizlanma", "otomatik_kapi", "poset", "su_sicrama", "yazar_kasa"]
+const LOOPS := ["akvaryum_fokurtu", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
+	"kus_civilti", "civciv", "hamster_carki", "kedi_mirlama", "kopek_nefes"]
+## Eski sentez adı -> gerçek kayıt
+const REPLACE := {"splash": "su_sicrama", "kaching": "yazar_kasa", "chime": "kapi_zili"}
 
 
 func _ready() -> void:
@@ -23,19 +42,118 @@ func _ready() -> void:
 	_streams["bad"] = _wav(_buzz())
 	_streams["good"] = _wav(_arpeggio())
 	_streams["scan"] = _wav(_tone(1800.0, 0.105, 0.42))
+	for f in FILES:
+		if ResourceLoader.exists(DIR + f + ".ogg"):
+			var st: AudioStream = load(DIR + f + ".ogg")
+			if st is AudioStreamOggVorbis:
+				(st as AudioStreamOggVorbis).loop = LOOPS.has(f)
+			_streams[f] = st
+	for k in REPLACE:
+		if _streams.has(REPLACE[k]):
+			_streams[k] = _streams[REPLACE[k]]
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
+	for i in 10:
+		var p3 := AudioStreamPlayer3D.new()
+		p3.unit_size = 3.0
+		p3.max_distance = 22.0
+		add_child(p3)
+		_pool3d.append(p3)
 	_hum = AudioStreamPlayer.new()
-	_hum.stream = _wav(_hum_loop(), true)
+	_hum.stream = _streams.get("akvaryum_fokurtu", _wav(_hum_loop(), true))
 	_hum.volume_db = -60.0
 	add_child(_hum)
 	_hum.play()
 	_rain = AudioStreamPlayer.new()
-	_rain.stream = _wav(_rain_loop(), true)
-	_rain.volume_db = -14.0
+	_rain.stream = _streams.get("yagmur", _wav(_rain_loop(), true))
+	_rain.volume_db = -16.0
 	add_child(_rain)
+	_filter = _loop_player("akvaryum_filtre", -60.0)
+	_amb = _loop_player("dukkan_ortam", -30.0)
+	_street = _loop_player("sokak", -30.0)
+	_crowd = _loop_player("kalabalik", -60.0)
+	var game := get_node_or_null("/root/Game")
+	if game:
+		game.time_changed.connect(_on_time)
+
+
+func _loop_player(name: String, db: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	add_child(p)
+	if _streams.has(name):
+		p.stream = _streams[name]
+		p.volume_db = db
+		p.play()
+	return p
+
+
+## Gündüz sokak, akşam (19:30 sonrası) cırcır böcekleri
+func _on_time(minute: int) -> void:
+	var night: bool = minute >= 19 * 60 + 30 or minute < 6 * 60 + 30
+	if night == _night or _street == null:
+		return
+	_night = night
+	var key: String = "gece" if night else "sokak"
+	if _streams.has(key):
+		_street.stream = _streams[key]
+		_street.play()
+
+
+## Dükkândaki müşteri sayısına göre arka plan mırıltısı
+func set_crowd(n: int) -> void:
+	if _crowd:
+		_crowd.volume_db = -60.0 if n < 2 else clamp(-34.0 + n * 2.0, -34.0, -22.0)
+
+
+## Bir noktadan gelen ses (uzaklaştıkça kısılır). Süresini döndürür.
+func play3d(name: String, pos: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> float:
+	if not _streams.has(name):
+		return 0.0
+	return _play_at(_streams[name], pos, volume_db, pitch)
+
+
+func _play_at(st: AudioStream, pos: Vector3, volume_db: float, pitch: float) -> float:
+	var best: AudioStreamPlayer3D = null
+	for p in _pool3d:
+		if not p.playing:
+			best = p
+			break
+	if best == null:
+		return 0.0
+	best.stream = st
+	best.global_position = pos
+	best.volume_db = volume_db
+	best.pitch_scale = pitch
+	best.play()
+	return st.get_length() / max(pitch, 0.01)
+
+
+## Müşteri konuşması: ses (kadin_genc, kadin_orta, erkek_genc, erkek_orta, erkek_yasli) ve cümle no (1-20).
+## Cümleler: tools/ses/satirlar.txt
+func voice(who: String, line: int, pos: Vector3, pitch: float = 1.0) -> float:
+	var key := "%s_%02d" % [who, line]
+	if not _voices.has(key):
+		var path := DIR + "konusma/" + key + ".ogg"
+		_voices[key] = load(path) if ResourceLoader.exists(path) else null
+	if _voices[key] == null:
+		return 0.0
+	return _play_at(_voices[key], pos, 2.0, pitch)
+
+
+## Bir düğüme bağlı, sürekli çalan döngü sesi (kafesteki kuşlar, hamster çarkı...)
+func attach_loop(parent: Node3D, name: String, volume_db: float = -8.0, unit_size: float = 1.5) -> AudioStreamPlayer3D:
+	if not _streams.has(name):
+		return null
+	var p := AudioStreamPlayer3D.new()
+	p.stream = _streams[name]
+	p.volume_db = volume_db
+	p.unit_size = unit_size
+	p.max_distance = 12.0
+	parent.add_child(p)
+	p.play(_rng.randf() * 5.0)
+	return p
 
 
 func play(name: String, volume_db: float = -6.0) -> void:
@@ -52,7 +170,9 @@ func play(name: String, volume_db: float = -6.0) -> void:
 
 ## Filtre/hava motoru uğultusu, tank sayısına göre
 func set_hum(tanks: int, power_on: bool) -> void:
-	_hum.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-30.0 + tanks * 1.5, -30.0, -18.0)
+	_hum.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-32.0 + tanks * 0.5, -32.0, -20.0)
+	if _filter:
+		_filter.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-36.0 + tanks * 0.4, -36.0, -24.0)
 
 
 func set_rain(on: bool) -> void:

@@ -299,6 +299,14 @@ func _test_adoption(game: Node) -> void:
 	for sp in ["yengec", "aksolotl", "mamba"]:
 		check(FishDB.LAND_MODELS.has(sp) and ResourceLoader.exists(FishDB.LAND_MODELS[sp][0]), "%s modeli var" % sp)
 	check(FishDB.habitat("mamba") == "kuru" and FishDB.habitat("aksolotl") == "su", "Mamba kuru, aksolotl sulu teraryumda")
+	var sfx: Node = root.get_node("Sfx")
+	check(sfx._streams.has("kapi_zili") and sfx._streams.has("akvaryum_fokurtu") and sfx._streams.has("kopek_havlama"), "Ses kayıtları yüklendi")
+	var n_voice := 0
+	for v in ["kadin_genc", "kadin_orta", "erkek_genc", "erkek_orta", "erkek_yasli"]:
+		for i in range(1, 21):
+			if ResourceLoader.exists("res://assets/sesler/konusma/%s_%02d.ogg" % [v, i]):
+				n_voice += 1
+	check(n_voice == 100, "100 Türkçe müşteri cümlesi var (%d)" % n_voice)
 
 
 func _test_save(game: Node) -> void:

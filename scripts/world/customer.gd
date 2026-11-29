@@ -480,11 +480,64 @@ func _capsule(r: float, h: float, m: Material) -> MeshInstance3D:
 func say(text: String, secs: float = 3.5) -> void:
 	_bubble.text = text
 	_bubble_timer = secs
+	_speak_for(text)
+
+
+# ------------------------------------------------------------------ Sesli konuşma
+## Kayıtlı cümleler (assets/sesler/konusma/<ses>_<no>.ogg):
+## 1 Merhaba, iyi günler. 2 Bu ne kadar? 3 Çok güzelmiş bunlar. 4 Biraz pahalı değil mi? 5 Tamam, bunu alıyorum.
+## 6 Teşekkürler, kolay gelsin. 7 Hmm, bir bakayım. 8 Bunlar neyle besleniyor? 9 Vay, ne kadar renkli! 10 Ne tatlı şey!
+## 11 Başka zaman uğrarım. 12-20: iki müşteri arasındaki sohbet cümleleri (Main._try_chat).
+const VOICE_MAP := [
+	["merhaba", [1]], ["ne kadar", [2]], ["güzelmiş", [3, 9]], ["çok güzel", [3, 9]], ["tatlı", [10]],
+	["pahalı", [4]], ["indirim", [4]], ["alayım", [5]], ["istiyorum", [5]], ["teşekkür", [6]], ["kolay gelsin", [6]],
+	["yine gelirim", [6]], ["hmm", [7]], ["emin değilim", [7]], ["fiyatlara bakıyorum", [7]], ["uğrarım", [11]],
+	["bakmaya geldim", [11]], ["almayayım", [11]], ["aradığımı", [11]], ["balıklar", [9]],
+]
+var voice_key: String = ""
+var voice_pitch: float = 1.0
+var _voice_busy: float = 0.0
+
+
+func _pick_voice() -> void:
+	var f: String = appearance_path.get_file()
+	var female: bool = f.contains("kadin")
+	if f.begins_with("cocuk"):
+		voice_key = "kadin_genc"
+		voice_pitch = 1.28 if not female else 1.35
+	elif f.begins_with("yasli"):
+		voice_key = "kadin_orta" if female else "erkek_yasli"
+		voice_pitch = 0.95
+	else:
+		var young: bool = f.begins_with("genc") or _rng.randf() < 0.5
+		voice_key = ("kadin_genc" if young else "kadin_orta") if female else ("erkek_genc" if young else "erkek_orta")
+		voice_pitch = _rng.randf_range(0.96, 1.05)
+
+
+func _speak_for(text: String) -> void:
+	var t: String = text.to_lower()
+	for pair in VOICE_MAP:
+		if t.contains(pair[0]):
+			var opts: Array = pair[1]
+			voice_line(opts[_rng.randi_range(0, opts.size() - 1)])
+			return
+
+
+## Kayıtlı cümleyi sesli söyler; süresini döndürür (konuşuyorsa 0)
+func voice_line(n: int) -> float:
+	if voice_key == "" and appearance_path != "":
+		_pick_voice()
+	if voice_key == "" or _voice_busy > 0.0:
+		return 0.0
+	var d: float = Sfx.voice(voice_key, n, global_position + Vector3(0, 1.6, 0), voice_pitch)
+	_voice_busy = d
+	return d
 
 
 # ------------------------------------------------------------------ Davranış
 
 func _process(delta: float) -> void:
+	_voice_busy = maxf(0.0, _voice_busy - delta)
 	if _bubble_timer > 0.0:
 		_bubble_timer -= delta
 		if _bubble_timer <= 0.0 and state != State.REGISTER:

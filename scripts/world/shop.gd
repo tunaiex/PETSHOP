@@ -64,6 +64,10 @@ func build() -> void:
 	sync_furniture()
 	Game.furniture_changed.connect(sync_furniture)
 	Game.settings_changed.connect(apply_settings)
+	# Kapanışta hayvanlar huzursuzlanır: uzaktan havlama
+	Game.phase_changed.connect(func(p):
+		if p == "closing":
+			Sfx.play3d("gece_havlama", ADOPTION_POS + Vector3(0, 0.5, 0), -10.0))
 	_boxes_root = Node3D.new()
 	add_child(_boxes_root)
 	sync_boxes()
@@ -741,6 +745,8 @@ func _process(delta: float) -> void:
 	var want: float = 0.0
 	if main and main.someone_near_door():
 		want = 1.0
+	if want > 0.5 and _door_open <= 0.001:
+		Sfx.play3d("otomatik_kapi", DOOR + Vector3(0, 2.2, 0), -8.0)
 	_door_open = move_toward(_door_open, want, delta * (3.8 if want > _door_open else 1.8))
 	if _door_l:
 		_door_l.position.x = float(_door_l.get_meta("x0")) - _door_open * 0.9

@@ -113,6 +113,10 @@ const BIRD_W := 0.72       ## kafes tabanı genişliği
 func setup_pen(id: int, kind: String, colors: Array = []) -> void:
 	pen = kind
 	_pen_colors = colors
+	# Kafesin kendi sesi: kuş cıvıltısı, civciv, hamster çarkı (yaklaşınca duyulur)
+	var loop_name: String = {"kus": "kus_civilti", "civciv": "civciv", "hamster": "hamster_carki", "kucuk_hayvan": "hamster_carki"}.get(kind, "")
+	if loop_name != "":
+		Sfx.attach_loop(self, loop_name, -14.0, 1.2)
 	if kind == "kus":
 		_tw = BIRD_W - 0.08
 		_td = BIRD_W * 0.8 - 0.08

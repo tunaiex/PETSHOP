@@ -69,3 +69,9 @@ SOFTWARE.
 | `models/animals/aksolotl.glb` | "Pink Axolotl (Ambystoma mexicanum)" – Sketchfab, proje sahibinin yüklediği dosya – solungaç telleri azaltıldı | **Lisansı doğrulanmalı** |
 | `models/animals/mamba.glb` | "Black Mamba – Rigged Snake (6 anims)" – Sketchfab, proje sahibinin yüklediği dosya – hafifletildi | **Lisansı doğrulanmalı** |
 | `models/props/oyun_parki.glb`, `pet_minder.glb` | Bu proje için Blender'da yapıldı (`tools/blender/oyun_parki.py`) | Proje sahibine ait |
+
+## Sesler
+
+| Dosya | Kaynak | Lisans |
+|---|---|---|
+| `sesler/*.ogg`, `sesler/konusma/*.ogg` | ElevenLabs ile üretildi (ses efektleri: eleven_text_to_sound_v3; Türkçe konuşmalar: eleven_v4, sesler Elif, Sevimino, Alp, Fuat, Seyfullah Kartal) | ElevenLabs ücretsiz plan: ticari kullanım yok, oyunda "ElevenLabs" adı belirtilmeli. Oyun satılacaksa ücretli plana geçilmeli. |
