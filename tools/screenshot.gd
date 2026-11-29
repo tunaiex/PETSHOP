@@ -29,6 +29,9 @@ var _shots := [
 	["kus", Vector3(-2.4, 0.05, 3.6), 0.0, -12.0, true],
 	["fiyat", Vector3(1.4, 0.05, 2.0), 0.0, -4.0, true, "fiyat"],
 	["patigram", Vector3(1.4, 0.05, 2.0), 0.0, -4.0, true, "patigram"],
+	["noel", Vector3(-0.5, 0.05, 11.5), 28.0, 6.0, true],
+	["noel_gece", Vector3(-0.5, 0.05, 11.5), 28.0, 6.0, true, "gece"],
+	["yagmur", Vector3(1.2, 0.05, 2.0), 180.0, 0.0, true, "yagmur"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0
@@ -96,6 +99,9 @@ func _process(_d: float) -> bool:
 				_main.hud.open_prices()
 			"patigram":
 				_main.hud.open_phone("social")
+			"yagmur":
+				_game.weather = "yagmurlu"
+				_game.time_changed.emit(int(_game.minute))
 			"kepce":
 				_main.hud._open_catch(null, 100, "", 0, {"neon": 2})
 			"telefon":

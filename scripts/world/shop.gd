@@ -96,6 +96,11 @@ func build() -> void:
 	city.name = "Mahalle"
 	_geo.add_child(city)
 	city.build()
+	# Yılbaşı: süslü çam ağacı ve vitrin ışıkları
+	var xmas := Christmas.new()
+	xmas.name = "Yilbasi"
+	_geo.add_child(xmas)
+	xmas.build()
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)
@@ -648,13 +653,14 @@ func _build_rain() -> void:
 	drop.material = dm
 	_rain = CPUParticles3D.new()
 	_rain.mesh = drop
-	_rain.amount = 900
+	_rain.amount = 1400
 	_rain.lifetime = 0.8
+	# Sadece dükkânın dışı: ön cephe z=4,8; yağmur z=5,2'den sokağa doğru yağar (içeri girmez)
 	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_rain.emission_box_extents = Vector3(16, 0.5, 6)
-	_rain.position = Vector3(0, 7, 8.0)
+	_rain.emission_box_extents = Vector3(22, 0.5, 7.5)
+	_rain.position = Vector3(0, 7, 12.7)
 	_rain.direction = Vector3(0, -1, 0)
-	_rain.spread = 2.0
+	_rain.spread = 0.0
 	_rain.initial_velocity_min = 9.0
 	_rain.initial_velocity_max = 11.0
 	_rain.gravity = Vector3(0, -9.8, 0)
