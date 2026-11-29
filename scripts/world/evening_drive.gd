@@ -11,6 +11,7 @@ var _shop: Shop
 var _player: Player
 var _hud: HUD
 var _parked := Vector3(-3.4, 0, 11.2)
+var _park_rot := PI
 var _overlay: CanvasLayer
 var _fade: ColorRect
 var _old_mouse := Input.MOUSE_MODE_VISIBLE
@@ -23,6 +24,8 @@ func setup(shop: Shop, player: Player, hud: HUD) -> void:
 	_car = shop._magaza.get_node_or_null("Bina/DisMekan/car_hatchback")
 	if _car:
 		_parked = _car.global_position
+		_park_rot = _car.rotation.y
+		CarPaint.apply(_car, Color(0.08, 0.2, 0.42))   # oyuncunun arabası: gece mavisi
 	var target := Interactable.create(self, Vector3(4.4, 1.6, 2.4), _parked + Vector3(0, 0.8, 0),
 		func(): return "Arabaya bin • Eve git" if Game.phase == "report" and not running and not at_home else "",
 		func(_actor): depart())
@@ -85,12 +88,12 @@ func depart() -> void:
 	Sfx.play("araba", -4.0)
 	var shot := create_tween().set_parallel()
 	shot.tween_method(func(t: float):
-		camera.position = (_parked + Vector3(-3.2, 2.0, 3.0)).lerp(Vector3(-8, 8, 21), t)
+		camera.position = (_parked + Vector3(-3.2, 2.0, 3.0)).lerp(Vector3(-7, 6.2, 18.4), t)
 		camera.look_at((_parked + Vector3(0, 0.9, 0)).lerp(Vector3(-1.2, 1.45, 6.5), t)),
 		0.0, 1.0, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	shot.tween_callback(func(): _shop._on_power(false)).set_delay(1.35)
 	if _car:
-		shot.tween_property(_car, "global_position", _parked + Vector3(13, 0, 0), 2.5).set_delay(1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		shot.tween_method(_depart_pose, 0.0, 1.0, 3.2).set_delay(1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	shot.tween_property(_fade, "modulate:a", 1.0, 0.8).set_delay(3.0)
 	await shot.finished
 	camera.queue_free()
@@ -165,19 +168,58 @@ func _arrive(camera: Camera3D) -> void:
 	camera.look_at(_parked + Vector3(0, 0.8, 0))
 	camera.make_current()
 	if _car:
-		_car.global_position = _parked + Vector3(-14, 0, 0)
+		_arrive_pose(0.0)
 	Sfx.play("araba", -6.0)
 	var t := create_tween().set_parallel()
 	t.tween_property(_fade, "modulate:a", 0.0, 0.7)
 	if _car:
-		t.tween_property(_car, "global_position", _parked, 3.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.tween_method(_arrive_pose, 0.0, 1.0, 3.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_method(func(k: float): camera.look_at(_parked + Vector3(-4.0 * (1.0 - k), 0.8, 0)), 0.0, 1.0, 3.0)
 	await t.finished
 	await get_tree().create_timer(0.6).timeout
 	await _fade_to(1.0, 0.5)
 	if _car:
 		_car.global_position = _parked
+		_car.rotation.y = _park_rot
 	_place_player(Shop.PLAYER_START, 0.0)
 	await _fade_to(0.0, 0.6)
 	_lock(false)
 	_hud.toast("Günaydın! Dükkânı hazırla.", "info")
+
+
+# ------------------------------------------------------------------ Araba hareketi
+## Akşam: park yerinden geri geri çıkar, kavisle yola döner, sokak boyunca uzaklaşır.
+## Sabah: sokaktan gelir, kavisle dönüp burnu dükkâna bakacak şekilde park eder.
+const LANE_Z_OFF := 3.5      ## park yerinden yolun şeridine uzaklık
+
+func _bez(a: Vector3, c: Vector3, b: Vector3, t: float) -> Vector3:
+	return a.lerp(c, t).lerp(c.lerp(b, t), t)
+
+
+func _depart_pose(t: float) -> void:
+	if _car == null:
+		return
+	var p0 := _parked
+	var p1 := _parked + Vector3(1.6, 0, LANE_Z_OFF)
+	if t < 0.4:
+		var k := t / 0.4
+		_car.global_position = _bez(p0, _parked + Vector3(0, 0, LANE_Z_OFF * 0.8), p1, k)
+		_car.rotation.y = lerp_angle(_park_rot, _park_rot - PI * 0.5, smoothstep(0.0, 1.0, k))
+	else:
+		var k2 := (t - 0.4) / 0.6
+		_car.global_position = p1 + Vector3(16.0 * k2 * k2, 0, 0)
+		_car.rotation.y = _park_rot - PI * 0.5
+
+
+func _arrive_pose(t: float) -> void:
+	if _car == null:
+		return
+	var lane := _parked + Vector3(-3.4, 0, LANE_Z_OFF)
+	if t < 0.55:
+		var k := t / 0.55
+		_car.global_position = lane + Vector3(-14.0 * (1.0 - k), 0, 0)
+		_car.rotation.y = _park_rot - PI * 0.5
+	else:
+		var k2 := (t - 0.55) / 0.45
+		_car.global_position = _bez(lane, _parked + Vector3(0, 0, LANE_Z_OFF), _parked, k2)
+		_car.rotation.y = lerp_angle(_park_rot - PI * 0.5, _park_rot, smoothstep(0.0, 1.0, k2))

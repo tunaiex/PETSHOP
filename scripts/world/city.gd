@@ -215,6 +215,7 @@ func _street_props() -> void:
 			c.position = Vector3(cx, 0, 17.3)
 			c.rotation.y = PI * 0.5 if rng.randf() < 0.5 else -PI * 0.5
 			add_child(c)
+			CarPaint.apply(c, CarPaint.random_color(rng))
 
 
 func _lamp(scene: PackedScene, pos: Vector3, rot: float) -> void:
