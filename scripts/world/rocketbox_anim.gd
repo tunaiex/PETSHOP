@@ -125,5 +125,9 @@ static func _fix_materials(model: Node3D, key: String) -> void:
 				continue
 			if m.resource_name.contains("opacity"):
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				m.alpha_scissor_threshold = 0.45
+				# Saç dokusunun saydam kenarları siyah: eşiği yükselt ki uçlarda siyah hare kalmasın,
+				# MSAA açıksa kenarlar alpha-to-coverage ile yumuşar.
+				m.alpha_scissor_threshold = 0.62
+				m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+				m.alpha_antialiasing_edge = 0.3
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED

@@ -2129,6 +2129,13 @@ GÜN
 • Tuzlu su tankında Nemo, Dory, mandarin, deniz atı, fener balığı satılır.
 • Her akşam artan kira ve elektrik ödenir. 3 gün üst üste borçta kalırsan dükkân kapanır.
 
+DÜKKÂN HAYATI
+• Fiyat listesi (Menü ya da raf/kafes paneli): her balık, hayvan ve ürünün satış fiyatını sen belirle. Pahalıysa müşteri almaz.
+• Kedi & köpek bölmeleri: hayvan getir, besle, tasma takıp gezdir. Veterineri çağırırsan aşılar, değerleri artar.
+• Üstteki kamera düğmesi: 6 güvenlik kamerasını izle, birine dokunup tam ekran bak.
+• Telefon > PatiGram: tank fotoğrafların, müşteri yorumları ve sahiplendirilen dostlar. Kalbe dokunup beğen.
+• Gün bitince arabaya bin, eve git. Yatağa uzanınca uyursun; sabah alarmla uyanıp dükkâna dönersin.
+
 Kontroller: WASD + fare, E etkileşim, ESC menü. Yerleştirirken R / fare tekeri döndürür.
 Telefonda: sol taraf yürü, sağ taraf bak.
 
