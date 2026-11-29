@@ -39,6 +39,7 @@ static func build_mesh(parent: Node3D, d: Dictionary) -> void:
 		l.modulate = Color(0.1, 0.08, 0.06)
 		l.outline_size = 0
 		l.position = Vector3(-0.08, 0.2, 0.192)
+		l.visible = false   # eşya üstü yazı yok
 		parent.add_child(l)
 
 

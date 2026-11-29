@@ -41,6 +41,7 @@ var _shots := [
 	["cephe", Vector3(1.2, 0.05, 12.0), 0.0, 8.0, false, "starter"],
 	["cephe_gece", Vector3(1.2, 0.05, 12.0), 0.0, 8.0, false, "gece"],
 	["on_alan", Vector3(-1.0, 0.05, 8.6), 20.0, -18.0, false, "starter"],
+	["akv_duvar", Vector3(-5.3, -0.25, 0.3), 90.0, -4.0, false, "starter"],
 	["raf_yakin", Vector3(4.3, -0.6, -1.0), 0.0, -30.0, true],
 ]
 var _idx := 0

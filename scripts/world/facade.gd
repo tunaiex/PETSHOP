@@ -187,6 +187,7 @@ func _feeding_station(pos: Vector3) -> void:
 	plate.outline_size = 0
 	plate.modulate = Color(0.98, 0.95, 0.85)
 	plate.position = Vector3(0.22, 0.27, 0.165)
+	plate.visible = false   # eşya üstü yazı yok (kullanıcı isteği)
 	holder.add_child(plate)
 	Interactable.create(holder, Vector3(0.9, 0.5, 0.5), Vector3(0, 0.25, 0),
 		func(): return "Sokak dostları: bugün mama ve su konuldu ✓" if _station_full_day == Game.day else "Sokak dostlarına mama ve su koy (1 kedi maması)",

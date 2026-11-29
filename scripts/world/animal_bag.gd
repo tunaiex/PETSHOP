@@ -112,6 +112,7 @@ func _build_carrier(count: int) -> void:
 	l.modulate = Color(0.15, 0.1, 0.05)
 	l.outline_size = 0
 	l.position = Vector3(0, h * 0.55, d * 0.5 + 0.002)
+	l.visible = false   # eşya üstü yazı yok
 	add_child(l)
 	var arrow := Label3D.new()
 	arrow.text = "↑ ↑"
@@ -120,6 +121,7 @@ func _build_carrier(count: int) -> void:
 	arrow.modulate = Color(0.75, 0.1, 0.1)
 	arrow.outline_size = 0
 	arrow.position = Vector3(w * 0.32, h * 0.8, d * 0.5 + 0.002)
+	arrow.visible = false
 	add_child(arrow)
 
 

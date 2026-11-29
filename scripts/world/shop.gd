@@ -396,6 +396,7 @@ func _build_depot_fittings() -> void:
 	sign.position = Vector3(0,.14,-.10)
 	sign.pixel_size = .0012
 	sign.font_size = 22
+	sign.visible = false
 	laptop.add_child(sign)
 	Interactable.create(laptop,Vector3(.50,.33,.38),Vector3(0,.12,0),
 		func(): return "Depo laptopu · AkvaPazar",

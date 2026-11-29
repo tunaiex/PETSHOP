@@ -689,7 +689,12 @@ func _rebuild_content() -> void:
 			_gravel_mat.set_shader_parameter("color_b", Color(0.84, 0.81, 0.74))
 			_gravel_mat.set_shader_parameter("scale", 95.0)
 		"natural":
-			pass
+			# Kullanıcı tasarımı: açık renk dere kumu + serpiştirilmiş çakıllar (tools/doku_dere_kumu.py)
+			_gravel_mat.set_shader_parameter("bed_color", load("res://assets/textures/aquarium/dere_kumu_color.jpg"))
+			_gravel_mat.set_shader_parameter("bed_normal", load("res://assets/textures/aquarium/dere_kumu_normal.png"))
+			_gravel_mat.set_shader_parameter("bed_roughness", load("res://assets/textures/aquarium/dere_kumu_rough.jpg"))
+			_gravel_mat.set_shader_parameter("color_a", Color(0.84, 0.78, 0.66))
+			_gravel_mat.set_shader_parameter("color_b", Color(0.8, 0.74, 0.6))
 		_:
 			_gravel_mat.set_shader_parameter("color_a", Color(0.12, 0.14, 0.15))
 			_gravel_mat.set_shader_parameter("color_b", Color(0.08, 0.09, 0.1))
@@ -823,6 +828,11 @@ func _plant_carpet(bed: Rect2, used: Array[Vector3], y: float) -> void:
 			var point := bed.position + bed.size * uv
 			var bank := 0.5 + 0.5 * sin(uv.x * 8.0 + uv.y * 3.0 + float(tank_id))
 			var density := 0.83 + 0.16 * bank - 0.25 * smoothstep(0.65, 1.0, uv.y)
+			# Ortada kıvrılan kum patikası (kullanıcı tasarımı): çim iki yana açılır
+			var path_x := 0.5 + 0.14 * sin(uv.y * 3.2 + float(tank_id) * 1.7)
+			var path_w := 0.09 + 0.05 * uv.y
+			if abs(uv.x - path_x) < path_w:
+				density -= 0.92 * (1.0 - abs(uv.x - path_x) / path_w)
 			if rng.randf() > density:
 				continue
 			var blocked := false
@@ -946,7 +956,8 @@ func _build_decor(rng: RandomNumberGenerator) -> void:
 				_place_decor("dalgac_koku", span * fit, Vector3(slot.x, y0 - 0.003, slot.y), rot)
 			_:
 				var size := span * fit
-				var model_id: String = "nehir_tasi" if id == "kaya" else info.model
+				# Dere kayası: kullanıcının Akvaryum.blend tasarımındaki yosunlu dere taşları (4 çeşit)
+				var model_id: String = ("aegean_tasi_%d" % (1 + rng.randi() % 4)) if id == "kaya" else info.model
 				if not _place_decor(model_id, size, Vector3(slot.x, y0, slot.y), rot):
 					var mi := MeshInstance3D.new()
 					mi.mesh = MeshKit.rock(rng.randi(), Vector3(size, size * 0.6, size * 0.7))
@@ -1121,6 +1132,9 @@ func sync() -> void:
 
 
 func _update_label() -> void:
+	# Tank üstü bilgi yazısı kaldırıldı (kullanıcı isteği): bilgi tanka bakınca panelde
+	if _label:
+		_label.visible = false
 	var d: Dictionary = data()
 	var counts := {}
 	for f in TankSim.living(d):
