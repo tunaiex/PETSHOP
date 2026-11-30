@@ -345,6 +345,7 @@ func complete_sale(c: Customer, price: int) -> void:
 	var sick_sold := false
 	var touched := {}
 	for item in c.basket:
+		Game.note_sold(str(item.get("species", item.get("pid", item.get("id", "")))))
 		if item.type == "fish":
 			var t: Dictionary = Game.tanks[int(item.tank)]
 			var f: Dictionary = find_fish(int(item.tank), int(item.uid))

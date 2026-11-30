@@ -1093,6 +1093,7 @@ func finish_sale() -> void:
 		Game.special_orders.erase(special_order)
 		Game.notify.emit("Özel sipariş teslim edildi!", "good")
 		Game.add_xp(60, "özel sipariş")
+		Game.stats.specials = int(Game.stats.get("specials", 0)) + 1
 	haggle = null
 	say(["Teşekkürler, iyi günler!", "Kolay gelsin!", "Yine gelirim."][_rng.randi_range(0, 2)])
 	basket.clear()

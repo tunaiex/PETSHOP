@@ -18,6 +18,7 @@ signal kennels_changed()
 signal xp_changed(xp: int)
 signal level_up(level: int)
 signal licenses_changed()
+signal goals_changed()
 
 const SAVE_PATH := "user://kayit.json"
 const OPEN_MINUTE := 9 * 60
@@ -108,6 +109,11 @@ var rng := RandomNumberGenerator.new()
 
 var _accum: float = 0.0
 var store_xp: int = 0            ## dükkân deneyimi (LicenseDB.LEVEL_XP)
+var tutorial_step: int = -1      ## ilk gün rehberinin adımı (-1: bitti)
+var daily_goals: Array = []      ## bugünün hedefleri (Goals.make_daily)
+var goals_day: int = 0
+var lifetime: Dictionary = {}    ## toplam: sales, revenue, kennel_sales, species {id: adet}
+var _goal_t: float = 0.0
 var licenses: Array = []         ## sahip olunan ruhsat id'leri
 
 
@@ -407,6 +413,10 @@ func sell_kennel_pet(slot: int) -> int:
 	stats.sales += 1
 	stats.revenue += price
 	stats.happy += 1
+	stats.kennel_sales = int(stats.get("kennel_sales", 0)) + 1
+	lifetime.sales = int(lifetime.get("sales", 0)) + 1
+	lifetime.kennel_sales = int(lifetime.get("kennel_sales", 0)) + 1
+	note_sold(str(k.kind))
 	change_reputation(1.0)
 	kennels_changed.emit()
 	notify.emit("%s satıldı! +%d ₺" % [k.name, price], "good")
@@ -550,9 +560,67 @@ func new_game() -> void:
 	pet_returns = []
 	store_xp = 0
 	licenses = _free_licenses()
+	tutorial_step = 0
+	daily_goals = []
+	goals_day = 0
+	lifetime = {"sales": 0, "revenue": 0, "kennel_sales": 0, "species": {}}
 	_reset_stats()
 	roll_day()
 	_social_seed()
+
+
+# ---------------------------------------------------------------- Rehber ve günlük hedefler
+
+## Saniyede bir çağrılır: rehber adımı ya da günlük hedef tamamlandı mı
+func check_goals() -> void:
+	var changed := false
+	while tutorial_step >= 0 and tutorial_step < Goals.TUTORIAL.size() and Goals.tutorial_done(self, tutorial_step):
+		add_money(Goals.STEP_MONEY)
+		add_xp(Goals.STEP_XP, "rehber")
+		notify.emit("Görev tamam: %s (+%d ₺)" % [Goals.TUTORIAL[tutorial_step].text, Goals.STEP_MONEY], "good")
+		tutorial_step += 1
+		changed = true
+		if tutorial_step >= Goals.TUTORIAL.size():
+			tutorial_step = -1
+			add_money(Goals.TUTORIAL_BONUS)
+			notify.emit("İlk gün rehberi bitti! Bonus +%d ₺. Artık her sabah günlük hedeflerin var." % Goals.TUTORIAL_BONUS, "good")
+			roll_daily_goals()
+			break
+	if tutorial_step < 0 and goals_day != day:
+		roll_daily_goals()
+		changed = true
+	for gl in daily_goals:
+		if gl.done or gl.get("end", false):
+			continue
+		var p: Array = Goals.progress(self, gl)
+		if p[0] >= p[1]:
+			_goal_reward(gl)
+			changed = true
+	if changed:
+		goals_changed.emit()
+
+
+func _goal_reward(gl: Dictionary) -> void:
+	gl.done = true
+	var r: int = Goals.reward(store_level())
+	add_money(r)
+	add_xp(40, "hedef")
+	Sfx.play("good")
+	notify.emit("Günlük hedef: %s ✓ (+%d ₺)" % [gl.text, r], "good")
+
+
+func roll_daily_goals() -> void:
+	goals_day = day
+	var has_k: bool = has_license("kedi") or has_license("kopek")
+	daily_goals = Goals.make_daily(rng, store_level(), has_k, not special_orders.is_empty())
+	goals_changed.emit()
+
+
+## Satılan tür/ürün: koleksiyon ve istatistik
+func note_sold(id: String, n: int = 1) -> void:
+	var sp: Dictionary = lifetime.get("species", {})
+	sp[id] = int(sp.get(id, 0)) + n
+	lifetime.species = sp
 
 
 # ---------------------------------------------------------------- Seviye ve ruhsatlar
@@ -874,7 +942,8 @@ func decor_appeal() -> float:
 
 
 func _reset_stats() -> void:
-	stats = {"sales": 0, "revenue": 0, "purchases": 0, "deaths": 0, "lost_customers": 0, "happy": 0, "stolen": 0, "fines": 0, "refunds": 0, "tips": 0}
+	stats = {"sales": 0, "revenue": 0, "purchases": 0, "deaths": 0, "lost_customers": 0, "happy": 0, "stolen": 0, "fines": 0, "refunds": 0, "tips": 0,
+		"kennel_sales": 0, "specials": 0}
 
 
 # ---------------------------------------------------------------- Günlük olaylar
@@ -1131,6 +1200,10 @@ func change_loyalty(name_: String, d: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_goal_t += delta
+	if _goal_t >= 1.0 and session_active:
+		_goal_t = 0.0
+		check_goals()
 	# Otomatik kayıt (gerçek zaman; testlerde/sunucu modunda kapalı)
 	if session_active and DisplayServer.get_name() != "headless":
 		_autosave_t += delta
@@ -1239,6 +1312,8 @@ func record_sale(amount: int, fair_value: int) -> void:
 	stats.sales += 1
 	stats.revenue += amount
 	stats.happy += 1
+	lifetime.sales = int(lifetime.get("sales", 0)) + 1
+	lifetime.revenue = int(lifetime.get("revenue", 0)) + amount
 	# Değerinin çok üstünde satış itibarı biraz düşürür, makul satış artırır.
 	var ratio: float = float(amount) / float(max(1, fair_value))
 	if ratio > 1.35:
@@ -1306,6 +1381,16 @@ func end_day() -> Dictionary:
 	report["money"] = money
 	report["reputation"] = reputation
 	report["debt_days"] = debt_days
+	# Günlük hedefler: gün-sonu hedefleri burada değerlendirilir
+	var gdone: Array = []
+	for gl in daily_goals:
+		if not gl.done and gl.get("end", false) and Goals.end_ok(self, gl):
+			_goal_reward(gl)
+		if gl.done:
+			gdone.append(gl.text)
+	report["goals_done"] = gdone
+	report["goals_total"] = daily_goals.size()
+	goals_changed.emit()
 	if debt_days >= 3:
 		set_phase("over")
 		report["over"] = true
@@ -1374,6 +1459,7 @@ func to_dict() -> Dictionary:
 		"followers": followers, "loan": loan, "branches": branches,
 		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
 		"store_xp": store_xp, "licenses": licenses, "pet_returns": pet_returns,
+		"tutorial_step": tutorial_step, "daily_goals": daily_goals, "goals_day": goals_day, "lifetime": lifetime,
 	}
 
 
@@ -1461,6 +1547,12 @@ func from_dict(d: Dictionary) -> bool:
 		o.due = int(o.due)
 		special_orders.append(o)
 	followers = int(d.get("followers", 0))
+	tutorial_step = int(d.get("tutorial_step", -1))
+	daily_goals = d.get("daily_goals", [])
+	goals_day = int(d.get("goals_day", 0))
+	lifetime = d.get("lifetime", {"sales": 0, "revenue": 0, "kennel_sales": 0, "species": {}})
+	if not lifetime.has("species"):
+		lifetime.species = {}
 	pet_returns = d.get("pet_returns", [])
 	for rt in pet_returns:
 		rt.day = int(rt.day)

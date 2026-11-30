@@ -44,6 +44,7 @@ func _process(_delta: float) -> bool:
 			_test_licenses(game)
 			_test_twitch(game)
 			_test_match(game)
+			_test_goals(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -329,6 +330,30 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_goals(game: Node) -> void:
+	game.new_game()
+	check(game.tutorial_step == 0, "Yeni oyunda rehber başlar")
+	game.money = 50000
+	game.add_furniture("kasa", 5.6, 3.3, -90.0)
+	var m0: int = game.money
+	game.check_goals()
+	check(game.tutorial_step == 1 and game.money == m0 + Goals.STEP_MONEY, "Kasa koyunca rehber adımı geçti, ödül verildi")
+	game.tutorial_step = -1
+	game.check_goals()
+	check(game.daily_goals.size() == 3 and game.goals_day == game.day, "Rehber bitince 3 günlük hedef")
+	game.daily_goals = [{"id": "sales", "text": "2 satış yap", "stat": "sales", "check": "", "target": 2, "end": false, "done": false}]
+	game.record_sale(100, 100)
+	game.record_sale(100, 100)
+	var m1: int = game.money
+	game.check_goals()
+	check(game.daily_goals[0].done and game.money > m1, "Günlük hedef tamamlandı ve ödül verildi")
+	check(int(game.lifetime.sales) >= 2, "Toplam satış sayılır")
+	var d: Dictionary = game.to_dict()
+	d.erase("tutorial_step")
+	game.from_dict(d)
+	check(game.tutorial_step == -1, "Eski kayıtta rehber gösterilmez")
 
 
 func _test_match(game: Node) -> void:

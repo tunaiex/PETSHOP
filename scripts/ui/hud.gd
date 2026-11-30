@@ -81,6 +81,7 @@ func _ready() -> void:
 	vig.material = vm
 	_root.add_child(vig)
 	_build_topbar()
+	_build_goals()
 	_build_center()
 	_build_touch()
 	_build_build_bar()
@@ -113,7 +114,8 @@ func _ready() -> void:
 		_drop_btn.text = "YERE BIRAK" if _touch else "YERE BIRAK [B]")
 	Game.money_changed.connect(func(v):
 		_on_money(v)
-		_refresh_top())
+		_refresh_top()
+		_refresh_goals.call_deferred())
 	Game.time_changed.connect(func(_m): _refresh_top())
 	Game.phase_changed.connect(func(_p): _refresh_top())
 	Game.notify.connect(toast)
@@ -121,6 +123,84 @@ func _ready() -> void:
 	Game.level_up.connect(_on_level_up)
 	_refresh_top()
 	_refresh_level()
+
+
+# ------------------------------------------------------------------ Görev listesi (sol üst)
+## Rehber adımı ya da bugünün 3 hedefi; başlığa dokununca katlanır.
+func _build_goals() -> void:
+	_goals_box = PanelContainer.new()
+	var sb := _chip_style(Color(C_ACCENT, 0.45), 14)
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	_goals_box.add_theme_stylebox_override("panel", sb)
+	_goals_box.position = Vector2(14, 82)
+	_goals_box.custom_minimum_size = Vector2(330, 0)
+	_goals_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_goals_box)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	_goals_box.add_child(vb)
+	var head := Button.new()
+	head.flat = true
+	head.focus_mode = Control.FOCUS_NONE
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.pressed.connect(func():
+		_goals_open = not _goals_open
+		_refresh_goals())
+	vb.add_child(head)
+	_goals_title = _lbl("", 16, C_WARN)
+	_goals_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(_goals_title)
+	head.custom_minimum_size = Vector2(300, 24)
+	_goals_list = VBoxContainer.new()
+	_goals_list.add_theme_constant_override("separation", 3)
+	vb.add_child(_goals_list)
+	Game.goals_changed.connect(_refresh_goals)
+	_refresh_goals()
+
+
+func _refresh_goals() -> void:
+	if _goals_box == null:
+		return
+	for c in _goals_list.get_children():
+		c.queue_free()
+	var items: Array = []     ## [metin, bitti, ilerleme metni, ipucu]
+	if Game.tutorial_step >= 0 and Game.tutorial_step < Goals.TUTORIAL.size():
+		_goals_title.text = "İLK GÜN  %d/%d  %s" % [Game.tutorial_step, Goals.TUTORIAL.size(), "▾" if _goals_open else "▸"]
+		var st: Dictionary = Goals.TUTORIAL[Game.tutorial_step]
+		items.append([st.text, false, "", st.hint])
+		if Game.tutorial_step + 1 < Goals.TUTORIAL.size():
+			items.append([Goals.TUTORIAL[Game.tutorial_step + 1].text, false, "", "", true])
+	else:
+		var done: int = Game.daily_goals.filter(func(g): return g.done).size()
+		_goals_title.text = "GÜNLÜK HEDEFLER  %d/%d  %s" % [done, Game.daily_goals.size(), "▾" if _goals_open else "▸"]
+		for gl in Game.daily_goals:
+			var p: Array = Goals.progress(Game, gl)
+			var prog := "" if gl.get("end", false) or gl.done else "%d/%d" % [mini(p[0], p[1]), p[1]]
+			items.append([gl.text, gl.done, prog, "gün sonunda" if gl.get("end", false) and not gl.done else ""])
+	_goals_box.visible = not items.is_empty()
+	if not _goals_open:
+		return
+	for it in items:
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 8)
+		var faded: bool = it.size() > 4 and it[4]
+		var ic := PhoneIcon.make("check" if it[1] else "star", C_GOOD if it[1] else (Color(1, 1, 1, 0.3) if faded else C_WARN), 16)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(ic)
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", 0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var l := _lbl(str(it[0]), 16, Color(0.6, 0.7, 0.72) if it[1] or faded else Color(0.93, 0.96, 0.97))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 230
+		tv.add_child(l)
+		if str(it[3]) != "":
+			tv.add_child(_lbl(str(it[3]), 13, Color(0.6, 0.72, 0.75)))
+		hb.add_child(tv)
+		if str(it[2]) != "":
+			hb.add_child(_lbl(str(it[2]), 15, C_ACCENT.lightened(0.35)))
+		_goals_list.add_child(hb)
 
 
 func _refresh_level() -> void:
@@ -288,6 +368,11 @@ var _day_bar: ProgressBar
 var _stars: Array = []
 var _phase_chip: PanelContainer
 var _brand: Label
+var _goals_box: PanelContainer
+var _goals_list: VBoxContainer
+var _goals_title: Label
+var _goals_open := true
+var _goals_t: float = 0.0
 var _lv_lbl: Label
 var _xp_bar: ProgressBar
 var _lv_queue: Array = []        ## sırada bekleyen seviye kutlamaları
@@ -2241,6 +2326,12 @@ func show_report(r: Dictionary) -> void:
 		a.custom_minimum_size.x = 360
 		row.add_child(a)
 		row.add_child(_lbl(l[1], 22))
+	var gd: Array = r.get("goals_done", [])
+	if int(r.get("goals_total", 0)) > 0:
+		var gl := _lbl("Günlük hedefler: %d/%d tamam%s" % [gd.size(), int(r.goals_total), (" — " + ", ".join(gd)) if not gd.is_empty() else ""], 20, C_GOOD if gd.size() == int(r.goals_total) else C_WARN)
+		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gl.custom_minimum_size.x = 580
+		body.add_child(gl)
 	var ct: Dictionary = r.get("contest", {})
 	if not ct.is_empty():
 		var txt: String = "Akvaryum yarışması: %d. oldun (puan %d)" % [ct.place, ct.score]
