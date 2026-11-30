@@ -8,6 +8,10 @@ const CRATE = preload("res://assets/models/props/kirmizi_sepet.glb")
 const CartGrip := preload("res://scripts/world/cart_grip.gd")
 var _cart_grip: SkeletonModifier3D
 var cart_mode := false       ## çok alışveriş yapan müşteri arabayı önünde iter
+var parked := false          ## müşteri durdu (raf/akvaryum önü): araba yanına, rafa paralel çekilir
+var _park_on := false
+var _park_side := Vector3.RIGHT
+var _grip_w := 0.0           ## ellerin sapa yapışma ağırlığı (yumuşak geçiş)
 const HANDLE := 0.35        ## Sepet sapının tepesi ile dibi arası (kirmizi_sepet.glb)
 const BAG_HANDLE := 0.33    ## Poşet sapının tepesi
 ## Sepet/poşet merkezinin vücut ekseninden en az uzaklığı (yarım genişlik + kalça), içine girmesin
@@ -60,10 +64,14 @@ func bind_model(model: Node3D) -> void:
 	skeleton.add_child(_cart_grip)
 
 
-func set_cart_grip(enabled: bool, both_hands: bool) -> void:
+func set_cart_grip(enabled: bool, both_hands: bool, dt: float = 0.016) -> void:
 	if not is_instance_valid(_cart_grip):
 		return
-	_cart_grip.active = enabled and cart_mode and is_instance_valid(crate) and crate.visible and _crate_wait <= 0.0
+	# Eller yalnızca araba önündeyken (iterken) sapta; park edince bırakır. Geçiş yumuşak.
+	var want := enabled and cart_mode and is_instance_valid(crate) and crate.visible and _crate_wait <= 0.0 and not _park_on and not desk
+	_grip_w = move_toward(_grip_w, 1.0 if want else 0.0, dt * 4.0)
+	_cart_grip.influence = _grip_w
+	_cart_grip.active = _grip_w > 0.01
 	_cart_grip.use_right_hand = both_hands
 
 
@@ -210,9 +218,42 @@ func _tick_cart(dt: float, return_point: Vector3) -> void:
 		return
 	f = f.normalized()
 	var target := return_point if return_point != Vector3.INF else holder.global_position + f * 0.89
+	var yaw := atan2(f.x, f.z)
+	if return_point == Vector3.INF and parked:
+		# Durunca araba rafın içine girmesin: müşterinin yanına, baktığı yöne dik (rafa paralel)
+		if not _park_on:
+			_park_on = true
+			var side := holder.global_transform.basis.x
+			side.y = 0.0
+			side = side.normalized()
+			if _blocked(holder.global_position, side, 1.5):
+				side = -side
+			_park_side = side
+		target = holder.global_position + _park_side * 0.92 - f * 0.12
+		yaw = atan2(_park_side.x, _park_side.z)
+	else:
+		_park_on = false
 	target.y = holder.global_position.y
 	crate.global_position = crate.global_position.lerp(target, 1.0 - exp(-dt * 8.0))
-	crate.rotation.y = lerp_angle(crate.rotation.y, atan2(f.x, f.z), 1.0 - exp(-dt * 8.0))
+	crate.rotation.y = lerp_angle(crate.rotation.y, yaw, 1.0 - exp(-dt * 8.0))
+
+
+## Müşterinin yanında (arabanın gideceği tarafta) duvar/raf var mı (diz hizasında ışın)
+func _blocked(from: Vector3, dir: Vector3, dist: float) -> bool:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null:
+		return false
+	var o := from + Vector3.UP * 0.5
+	var q := PhysicsRayQueryParameters3D.create(o, o + dir * dist)
+	var ex: Array[RID] = []
+	for c in crate.find_children("*", "CollisionObject3D", true, false):
+		ex.append((c as CollisionObject3D).get_rid())
+	for c in holder.find_children("*", "CollisionObject3D", true, false):
+		ex.append((c as CollisionObject3D).get_rid())
+	if holder is CollisionObject3D:
+		ex.append((holder as CollisionObject3D).get_rid())
+	q.exclude = ex
+	return not space.intersect_ray(q).is_empty()
 
 
 func _tick_packages(dt: float) -> void:

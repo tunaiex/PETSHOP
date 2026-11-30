@@ -574,7 +574,15 @@ func _process(delta: float) -> void:
 		if _bubble_timer <= 0.0 and state != State.REGISTER:
 			_bubble.text = ""
 	var moving := _follow_path(delta * Game.time_scale)
-	carry.set_cart_grip(not carry.desk and not (_returning and _dropping), _gesture <= 0.0)
+	if carry.cart_mode:
+		# Hedefe 0,9 m kala araba yana çekilir (rafa gömülmesin)
+		var left := 0.0
+		var p0 := position
+		for q in _path:
+			left += Vector2(p0.x - q.x, p0.z - q.z).length()
+			p0 = q
+		carry.parked = not moving or left < 0.9
+	carry.set_cart_grip(not carry.desk and not (_returning and _dropping), _gesture <= 0.0, delta * Game.time_scale)
 	_animate(delta, moving)
 	_gesture = maxf(0,_gesture-delta*Game.time_scale)
 	carry.tick(delta*Game.time_scale,shop.counter,_stand_base() if _returning and not moving else Vector3.INF)
