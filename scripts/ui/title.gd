@@ -264,40 +264,8 @@ func _slider(body: VBoxContainer, label: String, mn: float, mx: float, val: floa
 
 
 func _settings() -> void:
-	GameSettings.load_settings()
 	var body := _open_panel("Ayarlar")
-	_slider(body, "Ses düzeyi", 0.0, 1.0, GameSettings.volume, 0.05, func(v): GameSettings.volume = v)
-	_slider(body, "Bakış hassasiyeti", 0.4, 2.0, GameSettings.sensitivity, 0.05, func(v): GameSettings.sensitivity = v)
-	body.add_child(_lbl("Grafik kalitesi", 20, Color(0.85, 0.9, 0.93)))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	body.add_child(row)
-	for i in 3:
-		var b := Button.new()
-		b.text = ["Düşük (pil dostu)", "Orta", "Yüksek"][i]
-		b.toggle_mode = true
-		b.button_pressed = GameSettings.quality == i
-		b.pressed.connect(func():
-			GameSettings.quality = i
-			GameSettings.save_settings()
-			GameSettings.apply(get_tree())
-			_settings())
-		row.add_child(b)
-	body.add_child(_lbl("FPS sınırı", 20, Color(0.85, 0.9, 0.93)))
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 10)
-	body.add_child(row2)
-	for f in [30, 60, 120]:
-		var b := Button.new()
-		b.text = "%d" % f
-		b.toggle_mode = true
-		b.button_pressed = GameSettings.fps_cap == f
-		b.pressed.connect(func():
-			GameSettings.fps_cap = f
-			GameSettings.save_settings()
-			GameSettings.apply(get_tree())
-			_settings())
-		row2.add_child(b)
+	GameSettings.build_ui(body, get_tree(), _lbl, _settings)
 
 
 func _credits() -> void:

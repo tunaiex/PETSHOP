@@ -178,7 +178,7 @@ func _refresh_goals() -> void:
 			var p: Array = Goals.progress(Game, gl)
 			var prog := "" if gl.get("end", false) or gl.done else "%d/%d" % [mini(p[0], p[1]), p[1]]
 			items.append([gl.text, gl.done, prog, "gün sonunda" if gl.get("end", false) and not gl.done else ""])
-	_goals_box.visible = not items.is_empty()
+	_goals_box.visible = not items.is_empty() and GameSettings.show_goals
 	if not _goals_open:
 		return
 	for it in items:
@@ -2358,6 +2358,7 @@ func open_menu() -> void:
 	_btn(body, "Devam et", close_panel)
 	_btn(body, "Fiyat listesi (satış fiyatları)", open_prices)
 	_btn(body, "Nasıl oynanır?", show_help)
+	_btn(body, "Ayarlar (ses, grafik, kontrol)", open_settings)
 	_btn(body, "Yayıncı modu (Twitch)", open_streamer)
 	_btn(body, "Kaydet", func(): Game.save_game(); toast("Kaydedildi.", "good"))
 	_btn(body, "Ana menü", func():
@@ -2371,6 +2372,14 @@ func open_menu() -> void:
 
 ## Yayıncı modu: Twitch kanal adını gir, sohbet okunur; izleyiciler !gel yazınca adlarıyla
 ## müşteri olarak gelir, yazdıkları kafalarının üstünde balon olur, !isim ile yavrulara ad verir.
+func open_settings() -> void:
+	var body := _open("Ayarlar", 820)
+	GameSettings.build_ui(body, get_tree(), _lbl, open_settings)
+	_btn(body, "Tamam", func():
+		_refresh_goals()
+		close_panel())
+
+
 func open_streamer() -> void:
 	var body := _open("Yayıncı Modu (Twitch)", 760)
 	var tw: TwitchChat = main.twitch if main else null

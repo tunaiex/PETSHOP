@@ -60,14 +60,17 @@ func _ready() -> void:
 	for k in REPLACE:
 		if _streams.has(REPLACE[k]):
 			_streams[k] = _streams[REPLACE[k]]
+	GameSettings.ensure_buses()
 	for i in 8:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Efekt"
 		add_child(p)
 		_pool.append(p)
 	for i in 10:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.unit_size = 3.0
 		p3.max_distance = 22.0
+		p3.bus = "Efekt"
 		add_child(p3)
 		_pool3d.append(p3)
 	for i in 6:
@@ -75,16 +78,19 @@ func _ready() -> void:
 		speaker.unit_size = 5.0
 		speaker.max_distance = 24.0
 		speaker.attenuation_filter_cutoff_hz = 7000.0
+		speaker.bus = "Konusma"
 		add_child(speaker)
 		_voice_pool.append(speaker)
 	_hum = AudioStreamPlayer.new()
 	_hum.stream = _streams.get("akvaryum_fokurtu", _wav(_hum_loop(), true))
 	_hum.volume_db = -60.0
+	_hum.bus = "Ortam"
 	add_child(_hum)
 	_hum.play()
 	_rain = AudioStreamPlayer.new()
 	_rain.stream = _streams.get("yagmur", _wav(_rain_loop(), true))
 	_rain.volume_db = -16.0
+	_rain.bus = "Ortam"
 	add_child(_rain)
 	_filter = _loop_player("akvaryum_filtre", -60.0)
 	_amb = _loop_player("dukkan_ortam", -30.0)
@@ -97,6 +103,7 @@ func _ready() -> void:
 
 func _loop_player(name: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = "Ortam"
 	add_child(p)
 	if _streams.has(name):
 		p.stream = _streams[name]
@@ -181,6 +188,7 @@ func attach_loop(parent: Node3D, name: String, volume_db: float = -8.0, unit_siz
 		return null
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _streams[name]
+	p.bus = "Ortam"
 	p.volume_db = volume_db
 	p.unit_size = unit_size
 	p.max_distance = 12.0
