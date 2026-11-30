@@ -62,8 +62,15 @@ func build() -> void:
 		t.position = TREE_POS
 		t.rotation.y = 0.4
 		add_child(t)
+		# Ağaç tam kalitede (kullanıcının isteği); telefon için gölgesi sadece "Yüksek" kalitede,
+		# düşük kalitede uzaktan (dükkânın arka tarafından) çizilmez
+		GameSettings.load_settings()
 		for mi in t.find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var g := mi as MeshInstance3D
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if GameSettings.quality >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if GameSettings.quality == 0:
+				g.visibility_range_end = 16.0
+				g.visibility_range_end_margin = 2.0
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
