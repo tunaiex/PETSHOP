@@ -28,11 +28,11 @@ static func attach(model: Node3D, cat: bool, root: Node3D) -> PetRig:
 	rig.body = root
 	for i in sk.get_bone_count():
 		var n := sk.get_bone_name(i).to_lower()
-		if "tail" in n and not "pony" in n:
+		if ("tail" in n and not "pony" in n) or n.begins_with("kuyruk"):
 			rig.tail.append(i)
-		elif rig.head < 0 and (n == "head" or n.begins_with("head_") or n.ends_with("-head_05") or "head_jnt" in n):
+		elif rig.head < 0 and (n == "head" or n == "kafa" or n.begins_with("head_") or n.ends_with("-head_05") or "head_jnt" in n):
 			rig.head = i
-		elif rig.neck < 0 and "neck" in n and not "fat" in n:
+		elif rig.neck < 0 and (("neck" in n and not "fat" in n) or n == "boyun"):
 			rig.neck = i
 	if rig.tail.is_empty() and rig.head < 0:
 		rig.free()

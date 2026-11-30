@@ -288,6 +288,9 @@ class VetVisit:
 			var k: Dictionary = Game.kennels[i]
 			if not k.is_empty():
 				Sfx.play3d("kopek_sizlanma" if Game.KENNEL_KINDS[k.kind].dog else "kedi_miyav", c + Vector3(0, 0.3, 0), -12.0)
+				var pet = room._pets.get(i)
+				if pet and is_instance_valid(pet):
+					pet.greet_visitor(self)
 			_wait = 3.5
 			return
 		var t: Vector3 = _path[0]

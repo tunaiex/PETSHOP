@@ -30,15 +30,16 @@ const PETS := {
 		"walk": "", "idle": "standing_skeletal_3", "extra": ["sitting_skeletal_3", "shake_skeletal_3", "rollover_skeletal_3"], "static": true, "gait": "trot", "tricks": ["play_dead_skeletal_3", "rollover_skeletal_3"], "sound": "kopek_kucuk_havlama"},
 	"labrador": {"model": "res://assets/models/animals/labrador.glb", "fwd": Vector3(0, 0, 1), "length": 0.62, "scale": 0.32, "offset": Vector2(0.001, -0.036),
 		"walk": "Walk", "idle": "Idle", "extra": ["Sit_Idle", "Lie_Idle", "Sniff"], "tricks": ["Play_Bow", "Bark", "Shake"], "sound": "yavru_havlama"},
-	# Köpekler2 paketi (tools/blender/kopekler2.py): baş glTF +Z, taban yerde, boy koddan
-	"corgi": {"model": "res://assets/models/animals/kopek_corgi.glb", "fwd": Vector3(0, 0, 1), "length": 0.62,
-		"walk": "", "idle": "", "extra": [], "static": true, "gait": "waddle", "sound": "kopek_kucuk_havlama"},
-	"bulldog": {"model": "res://assets/models/animals/kopek_bulldog.glb", "fwd": Vector3(0, 0, 1), "length": 0.48,
-		"walk": "", "idle": "", "extra": [], "static": true, "gait": "waddle", "sound": "yavru_havlama"},
-	"doberman": {"model": "res://assets/models/animals/kopek_doberman.glb", "fwd": Vector3(0, 0, 1), "length": 0.9,
-		"walk": "", "idle": "", "extra": [], "static": true, "gait": "trot", "sound": "kopek_buyuk_havlama"},
-	"chihuahua": {"model": "res://assets/models/animals/kopek_chihuahua.glb", "fwd": Vector3(0, 0, 1), "length": 0.3,
-		"walk": "", "idle": "Anim_0", "extra": [], "static": true, "gait": "trot", "sound": "kopek_kucuk_havlama"},
+	# Köpekler2 paketi: iskelet ve animasyonlar Blender'da (tools/blender/kopek_rig.py),
+	# boylar müşterilere göre (yetişkin insan ~1,7 m)
+	"corgi": {"model": "res://assets/models/animals/kopek_corgi.glb", "fwd": Vector3(0, 0, 1), "length": 0.66,
+		"walk": "Walk", "idle": "Idle", "extra": ["Sniff"], "tricks": ["Happy"], "chase": "Walk", "sound": "kopek_kucuk_havlama"},
+	"bulldog": {"model": "res://assets/models/animals/kopek_bulldog.glb", "fwd": Vector3(0, 0, 1), "length": 0.5,
+		"walk": "Walk", "idle": "Idle", "extra": ["Sniff"], "tricks": ["Happy"], "chase": "Walk", "sound": "yavru_havlama"},
+	"doberman": {"model": "res://assets/models/animals/kopek_doberman.glb", "fwd": Vector3(0, 0, 1), "length": 0.78,
+		"walk": "Walk", "idle": "Idle", "extra": ["Sniff"], "tricks": ["Happy"], "chase": "Walk", "sound": "kopek_buyuk_havlama"},
+	"chihuahua": {"model": "res://assets/models/animals/kopek_chihuahua.glb", "fwd": Vector3(0, 0, 1), "length": 0.32,
+		"walk": "Walk", "idle": "Idle", "extra": ["Sniff"], "tricks": ["Happy"], "chase": "Walk", "sound": "kopek_kucuk_havlama"},
 	"munchkin": {"model": "res://assets/models/animals/kedi_munchkin.glb", "fwd": Vector3(0, 0, 1), "length": 0.48, "scale": 0.6, "offset": Vector2(-0.002, -0.093),
 		"walk": "", "idle": "", "extra": [], "static": true, "gait": "waddle", "sound": "kedi_miyav"},
 	"sfenks": {"model": "res://assets/models/animals/kedi_sfenks.glb", "fwd": Vector3(0, 0, 1), "length": 0.55, "scale": 0.56, "offset": Vector2(0.0, 0.014),
@@ -250,6 +251,8 @@ class PenPet:
 	var _speed: float = 0.35
 	var _tag: Label3D
 	var _rig: PetRig
+	var _visitor: Node3D            ## bölmeye bakan müşteri (birkaç saniye ona bakar)
+	var _visitor_t: float = 0.0
 	var _excite_boost: float = 0.0
 	var _gait_t: float = 0.0
 	var _moving: bool = false
@@ -427,6 +430,25 @@ class PenPet:
 		var s: Array = list[_rng.randi_range(0, list.size() - 1)]
 		Sfx.play3d(s[0], global_position + Vector3(0, 0.3, 0), s[1], _rng.randf_range(0.95, 1.08))
 
+	## Bölmeye bir müşteri bakınca: sevinir (kuyruk + numara), müşteriye döner
+	func greet_visitor(who: Node3D = null) -> void:
+		_excite_boost = 1.0
+		if who:
+			_visitor = who
+			_visitor_t = 4.0
+		if _state in ["trick", "zoom"] or _ap == null:
+			return
+		var tricks: Array = _cfg.get("tricks", [])
+		if tricks.is_empty():
+			return
+		var n: String = tricks[_rng.randi_range(0, tricks.size() - 1)]
+		if not _ap.has_animation(n):
+			return
+		_ap.get_animation(n).loop_mode = Animation.LOOP_NONE
+		_ap.play(n, 0.25)
+		_state = "trick"
+		_timer = _ap.get_animation(n).length + 0.3
+
 	func cheer() -> void:
 		# Mama kabına koşar: önce yer, sonra su içer
 		var kedi: bool = str(data.kind) == "kedi"
@@ -473,7 +495,8 @@ class PenPet:
 		_excite_boost = max(0.0, _excite_boost - delta * 0.15)
 		if _rig:
 			var cam := get_viewport().get_camera_3d()
-			_rig.look_target = cam
+			_visitor_t -= delta
+			_rig.look_target = _visitor if (_visitor_t > 0.0 and is_instance_valid(_visitor)) else cam
 			var near: float = 0.0
 			if cam and cam.global_position.distance_to(global_position) < 2.5:
 				near = 0.45
