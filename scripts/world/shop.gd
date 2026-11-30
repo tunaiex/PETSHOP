@@ -106,7 +106,6 @@ func build() -> void:
 	fc.name = "Cephe"
 	_geo.add_child(fc)
 	fc.build(self)
-	_build_cart_row()
 	# Kargo kamyoneti (teslimat saatlerinde gelir)
 	var van := DeliveryVan.new()
 	van.name = "KargoKamyoneti"
@@ -392,12 +391,6 @@ func _build_depot_fittings() -> void:
 	var depot := _magaza.get_node_or_null("Bina/Depo") as Node3D
 	if not depot:
 		return
-	var cart: Node3D = preload("res://assets/models/props/depo_market_arabasi.glb").instantiate()
-	var box := MeshKit.model_aabb(cart)
-	var factor := .97 / maxf(box.size.y,.001)
-	cart.scale *= factor
-	cart.position = Vector3(3.32,0,-6.35) - Vector3(box.get_center().x,box.position.y,box.get_center().z)*factor
-	depot.add_child(cart)
 	# The fixed depot terminal lets an empty shop order its first counter.
 	var laptop := Node3D.new()
 	depot.add_child(laptop)
@@ -734,8 +727,9 @@ func sync_furniture() -> void:
 		if n == null or not is_instance_valid(n):
 			n = spawn(e)
 			nodes[uid] = n
-		n.position = Vector3(e.x, float(e.get("y",0)), e.z)
-		n.rotation = Vector3(0, deg_to_rad(e.rot), 0)
+		if not (n is FurnitureItem and n.player_pushing):
+			n.position = Vector3(e.x, float(e.get("y",0)), e.z)
+			n.rotation = Vector3(0, deg_to_rad(e.rot), 0)
 		if n is AquariumRack or n is Shelf:
 			n.refresh()
 	for uid in nodes.keys():
@@ -943,47 +937,6 @@ func _wall_decor() -> void:
 		_frames.append(holder)
 	Game.furniture_changed.connect(_update_frames)
 	_update_frames()
-	# Bölüm tabelaları: koyu yeşil pano, altın çerçeve, krem yazı (duvara monte, tavana yakın)
-	var signs := [
-		["AKVARYUM DÜNYASI", Vector3(x0 + 0.03, 2.68, 0.4), PI * 0.5, 2.2],
-		["KUŞ BÖLÜMÜ", Vector3(x1 - 0.03, 2.68, -1.6), -PI * 0.5, 1.5],
-		["KEDİ & KÖPEK MAMALARI", Vector3(2.4, 2.68, z0 + 0.03), 0.0, 2.4],
-		["AKSESUAR & BAKIM", Vector3(-3.2, 2.68, z0 + 0.03), 0.0, 2.0],
-		["KEDİ & KÖPEK ODASI →", Vector3(5.4, 2.52, z0 + 0.03), 0.0, 2.2],
-	]
-	var board := StandardMaterial3D.new()
-	board.albedo_color = Color(0.16, 0.27, 0.21)
-	board.roughness = 0.55
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color(0.82, 0.68, 0.38)
-	gold.metallic = 1.0
-	gold.roughness = 0.35
-	for sg in signs:
-		var hs := Node3D.new()
-		hs.position = sg[1]
-		hs.rotation.y = sg[2]
-		root.add_child(hs)
-		var w: float = sg[3]
-		MeshKit.box(hs, Vector3(w + 0.04, 0.36, 0.025), Vector3(0, 0, 0.012), gold)
-		MeshKit.box(hs, Vector3(w, 0.32, 0.03), Vector3(0, 0, 0.018), board)
-		var lb := Label3D.new()
-		lb.text = sg[0]
-		lb.font_size = 64
-		lb.pixel_size = 0.0028
-		lb.outline_size = 0
-		lb.modulate = Color(0.95, 0.9, 0.76)
-		lb.position = Vector3(0, 0, 0.035)
-		lb.double_sided = false
-		hs.add_child(lb)
-		# küçük sarı spot: tabelayı yıkar
-		var sp := SpotLight3D.new()
-		sp.light_color = Color(1.0, 0.82, 0.6)
-		sp.light_energy = 0.8
-		sp.spot_range = 1.2
-		sp.spot_angle = 50.0
-		sp.position = Vector3(0, 0.45, 0.35)
-		sp.rotation_degrees = Vector3(-60, 0, 0)
-		hs.add_child(sp)
 	# Kapının içinde "HOŞ GELDİN" paspası
 	var mat_m := StandardMaterial3D.new()
 	mat_m.albedo_texture = load("res://assets/textures/paspas_hosgeldin.jpg")
@@ -1020,51 +973,21 @@ func _update_frames() -> void:
 
 
 # ------------------------------------------------------------------ Alışveriş arabaları
-## Kapının sağında, vitrinin önünde iç içe dizili 7 alışveriş arabası (depodaki modelden).
-## Çok alışveriş yapacak müşteri en arkadakini alır; dükkândan çıkınca araba geri gelir.
-const CART_ROW_START := Vector3(2.7, 0.0, 5.45)
-const CART_GAP := 0.27
-var cart_row: Array = []
+const CART_MODEL := preload("res://assets/models/props/depo_market_arabasi.glb")
+const CART_HEIGHT := 0.97
 
 
-func _build_cart_row() -> void:
-	var sc: PackedScene = load("res://assets/models/props/depo_market_arabasi.glb")
-	for i in 7:
-		var holder := Node3D.new()
-		var m: Node3D = sc.instantiate()
-		var box := MeshKit.model_aabb(m)
-		var k := 0.97 / maxf(box.size.y, .001)
-		m.scale *= k
-		m.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z) * k
-		holder.add_child(m)
-		holder.position = CART_ROW_START + Vector3(i * CART_GAP, 0, 0)
-		holder.rotation.y = -PI * 0.5        # burun kapıya (-X), saplar dışa
-		add_child(holder)
-		cart_row.append(holder)
-	_collider(self, Vector3(0.99 + 6 * CART_GAP, 1.0, 0.62), CART_ROW_START + Vector3(3 * CART_GAP, 0.5, 0))
+static func make_cart_model() -> Node3D:
+	var model: Node3D = CART_MODEL.instantiate()
+	var bounds := MeshKit.model_aabb(model)
+	var factor := CART_HEIGHT / maxf(bounds.size.y, 0.001)
+	model.scale *= factor
+	model.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * factor
+	return model
 
 
-func has_cart() -> bool:
-	return cart_row.any(func(c): return (c as Node3D).visible)
-
-
-## Müşterinin arabayı aldığı yer: sıranın sap ucunun hemen yanı
-func cart_take_point() -> Vector3:
-	return CART_ROW_START + Vector3(6 * CART_GAP + 1.0, 0, 0)
-
-
-## En arkadaki arabayı alır (gizler) ve konumunu döner
-func take_cart() -> Vector3:
-	for i in range(cart_row.size() - 1, -1, -1):
-		var c: Node3D = cart_row[i]
-		if c.visible:
-			c.visible = false
-			return c.global_position
-	return cart_take_point()
-
-
-func return_cart() -> void:
-	for c in cart_row:
-		if not (c as Node3D).visible:
-			(c as Node3D).visible = true
-			return
+func available_cart() -> FurnitureItem:
+	for node in nodes.values():
+		if is_instance_valid(node) and node is FurnitureItem and node.cart_available():
+			return node
+	return null

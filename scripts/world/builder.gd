@@ -31,6 +31,7 @@ var _ghost: Node3D
 var _ghost_mat: StandardMaterial3D
 var _foot_mat: StandardMaterial3D
 var _orig: Dictionary = {}
+var _wall_found := false
 
 
 func start_new(t: String) -> void:
@@ -108,7 +109,15 @@ func _process(_delta: float) -> void:
 		hit = origin + Vector3(dir.x, 0, dir.z).normalized() * 3.0
 	height = 0.0
 	support_uid = -1
-	if dir.y < -.05 and (FurnitureDB.is_pen(type) or FurnitureDB.is_tank(type)):
+	_wall_found = false
+	if FurnitureDB.item(type).get("wall_sign", false):
+		var mount := _wall_mount(origin, dir)
+		if not mount.is_empty():
+			hit = mount.position
+			height = hit.y
+			rot = mount.rotation
+			_wall_found = true
+	elif dir.y < -.05 and (FurnitureDB.is_pen(type) or FurnitureDB.is_tank(type)):
 		for e in Game.furniture:
 			if not FurnitureDB.item(e.type).get("placement_surface", false) or int(e.uid) == moving_uid:
 				continue
@@ -130,9 +139,41 @@ func _process(_delta: float) -> void:
 	_foot_mat.albedo_color = Color(col, 0.6)
 
 
+## The back and side walls can accept signs; the shopfront is glass.
+func _wall_mount(origin: Vector3, direction: Vector3) -> Dictionary:
+	var room := Shop.ROOM
+	var walls := [
+		[Vector3(room.position.x, 0, 0), Vector3.RIGHT, 90.0],
+		[Vector3(room.end.x, 0, 0), Vector3.LEFT, -90.0],
+		[Vector3(0, 0, room.position.y), Vector3.BACK, 0.0],
+	]
+	var nearest := 6.0
+	var result := {}
+	for wall in walls:
+		var normal: Vector3 = wall[1]
+		var facing := normal.dot(direction)
+		if facing >= -0.001:
+			continue
+		var anchor: Vector3 = wall[0]
+		var distance := normal.dot(anchor - origin) / facing
+		if distance <= 0.1 or distance >= nearest:
+			continue
+		var hit := origin + direction * distance
+		if hit.y < 1.30 or hit.y > 2.95 or not room.grow(0.02).has_point(Vector2(hit.x, hit.z)):
+			continue
+		nearest = distance
+		hit += normal * 0.075
+		hit.y = snappedf(clampf(hit.y - 0.18, 1.35, 2.57), SNAP)
+		result = {"position": hit, "rotation": wall[2]}
+	return result
+
+
 func _validate() -> void:
 	valid = false
 	var info: Dictionary = FurnitureDB.item(type)
+	if info.get("wall_sign", false) and not _wall_found:
+		reason = "Tabelayı asmak için iç duvara bak"
+		return
 	var mine: PackedVector2Array = FurnitureDB.corners(type, pos, rot)
 	var r := Shop.ROOM
 	if type == "sepet_standi":
@@ -155,7 +196,8 @@ func _validate() -> void:
 		if int(e.uid) in [moving_uid,support_uid] or (moving_uid >= 0 and int(e.get("support",-1)) == moving_uid):
 			continue
 		var other: Dictionary = FurnitureDB.item(e.type)
-		if other.get("walkable", false) or info.get("walkable", false):
+		var both_signs: bool = info.get("wall_sign", false) and other.get("wall_sign", false)
+		if not both_signs and (other.get("walkable", false) or info.get("walkable", false)):
 			continue
 		if height < float(e.get("y",0)) + float(other.height) - .015 and float(e.get("y",0)) < height + float(info.height) - .015 and FurnitureDB.polys_overlap(mine, FurnitureDB.corners(e.type, Vector2(e.x, e.z), e.rot)):
 			reason = "Başka bir eşyaya çarpıyor"

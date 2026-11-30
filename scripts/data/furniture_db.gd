@@ -202,6 +202,11 @@ const ITEMS := {
 		"shelf": {"levels": [0.55, 0.95, 1.35], "width": 1.0, "depth": 0.12, "z": 0.12, "sides": 1},
 		"desc": "Duvara asılan delikli pano.",
 	},
+	"market_arabasi": {
+		"name": "Market arabası", "price": 0, "cat": "magaza",
+		"size": Vector2(0.72, 1.06), "height": 0.97,
+		"desc": "Alışveriş arabası. Uygun müşteriler yerinden alır ve çıkarken geri bırakır.",
+	},
 	"sepet_standi": {
 		"name": "Alışveriş sepeti standı", "price": 0, "cat": "dekor", "model": "basket_stand_a", "appeal": 1,
 		"size": Vector2(0.52, 0.4), "height": 0.75,
@@ -247,9 +252,29 @@ const ITEMS := {
 		"size": Vector2(1.8, 1.0), "height": 0.02, "appeal": 1, "walkable": true,
 		"desc": "Müşteriler ayağını siler (+itibar).",
 	},
+	"tabela_akvaryum": {
+		"name": "AKVARYUM DÜNYASI", "price": 0, "cat": "tabela", "wall_sign": true, "walkable": true,
+		"size": Vector2(2.2, 0.095), "height": 0.36, "desc": "Yerleştirmek için dükkânın duvarına bak.",
+	},
+	"tabela_kus": {
+		"name": "KUŞ BÖLÜMÜ", "price": 0, "cat": "tabela", "wall_sign": true, "walkable": true,
+		"size": Vector2(1.5, 0.095), "height": 0.36, "desc": "Yerleştirmek için dükkânın duvarına bak.",
+	},
+	"tabela_mama": {
+		"name": "KEDİ & KÖPEK MAMALARI", "price": 0, "cat": "tabela", "wall_sign": true, "walkable": true,
+		"size": Vector2(2.4, 0.095), "height": 0.36, "desc": "Yerleştirmek için dükkânın duvarına bak.",
+	},
+	"tabela_aksesuar": {
+		"name": "AKSESUAR & BAKIM", "price": 0, "cat": "tabela", "wall_sign": true, "walkable": true,
+		"size": Vector2(2.0, 0.095), "height": 0.36, "desc": "Yerleştirmek için dükkânın duvarına bak.",
+	},
+	"tabela_oda": {
+		"name": "KEDİ & KÖPEK ODASI →", "price": 0, "cat": "tabela", "wall_sign": true, "walkable": true,
+		"size": Vector2(2.2, 0.095), "height": 0.36, "desc": "Yerleştirmek için dükkânın duvarına bak.",
+	},
 }
 
-const CATEGORIES := [["akvaryum", "Akvaryumlar"], ["kafes", "Kafesler"], ["magaza", "Kasa"], ["raf", "Raflar"], ["dekor", "Dekor"]]
+const CATEGORIES := [["akvaryum", "Akvaryumlar"], ["kafes", "Kafesler"], ["magaza", "Kasa"], ["raf", "Raflar"], ["dekor", "Dekor"], ["tabela", "Tabelalar"]]
 
 ## Akvaryum ekipmanı
 const EQUIPMENT := {

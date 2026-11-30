@@ -6,35 +6,39 @@
 # Çalıştırma: python3 -I tools/blender/personel_onluk.py <karakter.glb> <çıktı.glb> <doku.png>
 import bpy, bmesh, sys, math
 from mathutils import Vector
-from PIL import Image, ImageDraw, ImageFont
+from pathlib import Path
 SRC, OUT, TEX = sys.argv[-3], sys.argv[-2], sys.argv[-1]
 
-# ---- doku
-W = H = 1024
-im = Image.new("RGB", (W, H), (28, 40, 58))
-d = ImageDraw.Draw(im)
-import random
-random.seed(3)
-px = im.load()
-for i in range(W * H // 5):
-    x = random.randrange(W); y = random.randrange(H); k = random.randint(-6, 6)
-    r, g, b = px[x, y]; px[x, y] = (r + k, g + k, b + k)
-for yy in range(0, H, 3):
-    d.line((0, yy, W, yy), fill=(31, 44, 63))
-F = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
-f1 = ImageFont.truetype(F, 54); f2 = ImageFont.truetype(F, 34)
-# logo (göğüs bölgesi: v 0.20..0.35), cep (v 0.62..0.78)
-cx = W // 2
-for k in range(3):
-    d.arc((cx - 60, 190 + k * 16, cx + 60, 250 + k * 16), 200, 340, fill=(232, 196, 120), width=7)
-t = "AEGEAN"; tw = d.textlength(t, font=f1); d.text((cx - tw / 2, 270), t, font=f1, fill=(240, 226, 196))
-t = "PET SHOP"; tw = d.textlength(t, font=f2); d.text((cx - tw / 2, 335), t, font=f2, fill=(232, 196, 120))
-for x0 in (300, 540):
-    d.rectangle((x0, 640, x0 + 184, 790), outline=(70, 88, 112), width=4)
-    for x in range(x0 + 8, x0 + 184, 12):
-        d.line((x, 646, x + 5, 646), fill=(200, 180, 140), width=2)
-d.rectangle((6, 6, W - 6, H - 6), outline=(200, 175, 120), width=8)
-im.save(TEX)
+if not Path(TEX).is_file():
+    from PIL import Image, ImageDraw, ImageFont
+    # ---- doku
+    W = H = 1024
+    im = Image.new("RGB", (W, H), (28, 40, 58))
+    d = ImageDraw.Draw(im)
+    import random
+    random.seed(3)
+    px = im.load()
+    for i in range(W * H // 5):
+        x = random.randrange(W); y = random.randrange(H); k = random.randint(-6, 6)
+        r, g, b = px[x, y]; px[x, y] = (r + k, g + k, b + k)
+    for yy in range(0, H, 3):
+        d.line((0, yy, W, yy), fill=(31, 44, 63))
+    F = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
+    if not Path(F).is_file():
+        F = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    f1 = ImageFont.truetype(F, 54); f2 = ImageFont.truetype(F, 34)
+    # logo (göğüs bölgesi: v 0.20..0.35), cep (v 0.62..0.78)
+    cx = W // 2
+    for k in range(3):
+        d.arc((cx - 60, 190 + k * 16, cx + 60, 250 + k * 16), 200, 340, fill=(232, 196, 120), width=7)
+    t = "AEGEAN"; tw = d.textlength(t, font=f1); d.text((cx - tw / 2, 270), t, font=f1, fill=(240, 226, 196))
+    t = "PET SHOP"; tw = d.textlength(t, font=f2); d.text((cx - tw / 2, 335), t, font=f2, fill=(232, 196, 120))
+    for x0 in (300, 540):
+        d.rectangle((x0, 640, x0 + 184, 790), outline=(70, 88, 112), width=4)
+        for x in range(x0 + 8, x0 + 184, 12):
+            d.line((x, 646, x + 5, 646), fill=(200, 180, 140), width=2)
+    d.rectangle((6, 6, W - 6, H - 6), outline=(200, 175, 120), width=8)
+    im.save(TEX)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -47,17 +51,20 @@ for o in list(sc.objects):
 mw = body.matrix_world
 verts = [mw @ v.co for v in body.data.vertices]
 zmax = max(v.z for v in verts)
-# Ön yön: burun ucu (baş yüksekliğindeki en uç nokta)
-head = [v for v in verts if v.z > zmax * 0.9]
-cy = sum(v.y for v in head) / len(head)
-ext = max(head, key=lambda v: abs(v.y - cy))
-FRONT = Vector((0, 1 if ext.y > cy else -1, 0))
+# Saçın çıkıntıları burundan daha uzun olabiliyor. Ön yönü ayak kemiğinden parmak kemiğine ölç.
+def toe_direction(side):
+    foot = arm.data.bones[f"Bip01 {side} Foot"]
+    toe = arm.data.bones[f"Bip01 {side} Toe0"]
+    return arm.matrix_world.to_3x3() @ (toe.head_local - foot.head_local)
+toe_y = (toe_direction("L").y + toe_direction("R").y) * 0.5
+FRONT = Vector((0, 1 if toe_y > 0 else -1, 0))
 Hh = zmax
 CHEST, WAIST, KNEE = Hh * 0.78, Hh * 0.56, Hh * 0.33
 print("ön", FRONT, "boy", round(Hh, 2))
 
 # ---- göğüs/karın: gövde yüzlerinden
 bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(mw)
+bm.normal_update()
 bm.faces.ensure_lookup_table()
 keep = []
 for f in bm.faces:

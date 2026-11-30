@@ -1,0 +1,8 @@
+AEGEAN PET SHOP — PETV5 GÜNCELLEME
+
+Küçük güncelleme ZIP’i: ZIP’i mevcut Petv5 projesinin project.godot dosyası bulunan klasörüne çıkar. Aynı adlı dosyaları değiştir. Kaynak projenin bir kopyası üzerinden ilerleyebilirsin.
+Tam oyun ZIP’i: Ayrı bir klasöre çıkar ve project.godot dosyasını Godot’a aktar. Proje Godot 4.7.2 ile test edildi.
+
+Sıfırdan dizmek için oyundan Yeni Oyun’u seç. Mevcut kayıt Devam Et ile açılabilir. İlk yerleşim için depodaki laptop üzerinden AkvaPazar’a gir. Ücretsiz kasa, market arabası ve el sepeti standı katalogda bulunur. Tabelalar kendi kategorisinden alınır ve iç duvara bakarak asılır.
+
+Arabayı kullanmak için sapının arkasında dur, Etkileş menüsünden Arabayı it’e bas. Yeniden Etkileş, arabayı bulunduğu yerde bırakır.

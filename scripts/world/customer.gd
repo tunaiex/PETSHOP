@@ -51,6 +51,7 @@ var _picking := false
 var _dropping := false
 var _bagging := false
 var _look_anim := "bak_orta"
+var _cart_fixture: FurnitureItem
 var _cart := false          ## alışveriş arabasıyla geziyor
 var _once := ""            ## Şu an oynayan tek seferlik hareket (al_*, sepet_al, sepet_birak, poset_al)
 
@@ -71,9 +72,13 @@ func _age_models(age: String) -> Array:
 	return AGE_MODELS[age].map(func(n): return model_path(n))
 
 func _stand_base() -> Vector3:
+	if _cart and is_instance_valid(_cart_fixture):
+		return _cart_fixture.global_position
 	return _stand.to_global(Vector3(0,.54,0)) if is_instance_valid(_stand) else shop.entrance + Vector3.UP*.52
 
 func _stand_front() -> Vector3:
+	if _cart and is_instance_valid(_cart_fixture):
+		return _cart_fixture.to_global(Vector3(0, 0, -0.90))
 	return _stand.to_global(Vector3(0,0,.56)) if is_instance_valid(_stand) else shop.entrance
 
 func _fish_visibility(items: Array, show_fish: bool) -> void:
@@ -490,6 +495,8 @@ func say(text: String, secs: float = 3.5) -> void:
 ## 6 Teşekkürler, kolay gelsin. 7 Hmm, bir bakayım. 8 Bunlar neyle besleniyor? 9 Vay, ne kadar renkli! 10 Ne tatlı şey!
 ## 11 Başka zaman uğrarım. 12-20: iki müşteri arasındaki sohbet cümleleri (Main._try_chat).
 const VOICE_MAP := [
+	["kaç aylık", [27]], ["aşıları", [28]], ["uysal", [29]], ["sevebilir miyim", [30]],
+	["büyüyünce", [31]], ["tuvalet eğitim", [32]], ["mamayı öner", [33]], ["onu alıyorum", [34]],
 	["merhaba", [1]], ["ne kadar", [2]], ["güzelmiş", [3, 9]], ["çok güzel", [3, 9]], ["tatlı", [10]],
 	["pahalı", [4]], ["indirim", [4]], ["alayım", [5]], ["istiyorum", [5]], ["teşekkür", [6]], ["kolay gelsin", [6]],
 	["yine gelirim", [6]], ["hmm", [7]], ["emin değilim", [7]], ["fiyatlara bakıyorum", [7]], ["uğrarım", [11]],
@@ -549,7 +556,7 @@ func _register_call(delta: float, frac: float) -> void:
 
 ## Kayıtlı cümleyi sesli söyler; süresini döndürür (konuşuyorsa 0)
 func voice_line(n: int) -> float:
-	if voice_key == "" and appearance_path != "":
+	if voice_key == "":
 		_pick_voice()
 	if voice_key == "" or _voice_busy > 0.0:
 		return 0.0
@@ -567,6 +574,7 @@ func _process(delta: float) -> void:
 		if _bubble_timer <= 0.0 and state != State.REGISTER:
 			_bubble.text = ""
 	var moving := _follow_path(delta * Game.time_scale)
+	carry.set_cart_grip(not carry.desk and not (_returning and _dropping), _gesture <= 0.0)
 	_animate(delta, moving)
 	_gesture = maxf(0,_gesture-delta*Game.time_scale)
 	carry.tick(delta*Game.time_scale,shop.counter,_stand_base() if _returning and not moving else Vector3.INF)
@@ -575,13 +583,13 @@ func _process(delta: float) -> void:
 			if not moving:
 				if inspector or kind in ["child","complainer","thief"]:
 					_next_browse()
-				elif kind in ["normal", "regular"] and _rng.randf() < 0.3 and shop.has_cart():
+				elif kind in ["normal", "regular"] and _rng.randf() < 0.3 and _reserve_cart():
 					# Çok alışveriş yapacak: kapının önündeki arabalardan birini alır, daha çok rafa uğrar
 					_cart = true
 					for sh in shop.shelves:
 						if not _to_visit.has(sh) and Game.shelf_total(sh.entry()) > 0 and _to_visit.size() < 5:
 							_to_visit.append(sh)
-					_go(shop.cart_take_point())
+					_go(_stand_front())
 					state = State.PICKUP
 				else:
 					for fixture in shop.nodes.values():
@@ -595,12 +603,13 @@ func _process(delta: float) -> void:
 				_face(_stand_base())
 				if not _picking:
 					_picking = true
-					if _cart:
-						_face(shop.cart_take_point() + Vector3(-1, 0, 0))
-						carry.pickup(shop.take_cart(), 0.4, true)
-						tree_exiting.connect(shop.return_cart)    # çıkınca araba yerine döner
+					if _cart and is_instance_valid(_cart_fixture):
+						_cart_fixture.show_parked_cart(false)
+						carry.pickup(_cart_fixture.global_position, 0.4, true)
+						carry.crate.global_rotation.y = _cart_fixture.global_rotation.y
 						_gesture = 0.6
 					else:
+						_cart = false
 						_play_once("sepet_al")
 						carry.pickup(_stand_base())
 				elif _gesture <= 0:
@@ -661,7 +670,8 @@ func _process(delta: float) -> void:
 					_face(shop.counter.register_face())
 				if carry.crate and not carry.desk:
 					carry.put_on_desk()
-					_play_once("sepet_birak")
+					if not carry.cart_mode:
+						_play_once("sepet_birak")
 				if haggle == null:
 					wait_time -= delta * Game.time_scale
 					var frac: float = wait_time / wait_max
@@ -688,7 +698,8 @@ func _process(delta: float) -> void:
 					# Ödemeden çıkan müşteri sepeti stanta geri bırakır
 					if not _dropping:
 						_face(_stand_base())
-						_play_once("sepet_birak")
+						if not carry.cart_mode:
+							_play_once("sepet_birak")
 						_dropping = true
 						return
 					if _gesture > 0:
@@ -701,6 +712,20 @@ func _process(delta: float) -> void:
 				state = State.GONE
 				left_shop.emit(self)
 				queue_free()
+
+
+func _reserve_cart() -> bool:
+	_cart_fixture = shop.available_cart()
+	if not is_instance_valid(_cart_fixture):
+		return false
+	_cart_fixture.set_cart_reserved(true)
+	tree_exiting.connect(_release_cart)
+	return true
+
+
+func _release_cart() -> void:
+	if is_instance_valid(_cart_fixture):
+		_cart_fixture.set_cart_reserved(false)
 
 
 func _next_browse() -> void:
@@ -1104,14 +1129,14 @@ func _animate(delta: float, moving: bool) -> void:
 	if _anim:
 		var holding: bool = carry.crate != null and carry.crate.visible and not carry.desk and not (_returning and _dropping)
 		var bag: bool = carry.paper != null and is_instance_valid(carry.paper)
-		var suffix := "_sepet" if holding else ("_poset" if bag else "")
+		var suffix := "_sepet" if holding and not carry.cart_mode else ("_poset" if bag else "")
 		var want_anim: String
 		if _gesture > 0 and _once != "":
 			want_anim = _once
 		elif moving:
 			want_anim = _walk_anim + suffix
 		elif state == State.LOOK and _current is Aquarium:
-			want_anim = _look_anim + ("_sepet" if holding else "")
+			want_anim = _look_anim + ("_sepet" if holding and not carry.cart_mode else "")
 		elif _phone_lover and suffix == "" and (state == State.QUEUE or state == State.REGISTER) and haggle == null:
 			want_anim = "telefon"
 		else:

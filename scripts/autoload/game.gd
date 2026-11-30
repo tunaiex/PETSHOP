@@ -442,6 +442,10 @@ func _adoption_new_day() -> void:
 
 
 func new_game() -> void:
+	_accum = 0.0
+	time_scale = 1.0
+	staff_spent.clear()
+	weather = "gunesli"
 	money = START_MONEY
 	vet_day = 0
 	markup = {}
@@ -478,48 +482,6 @@ func new_game() -> void:
 	_reset_stats()
 	roll_day()
 	_social_seed()
-
-
-## Yeni oyunda dükkân boş başlamasın: sıcak, dolu bir başlangıç düzeni (kasa, akvaryum duvarı,
-## mama rafları, kuş ve hamster kafesi, kedi ağacı, iki saksı). Sadece arayüzdeki "Yeni Oyun"dan
-## çağrılır; testler boş dükkânla çalışır.
-func starter_shop() -> void:
-	add_furniture("kasa", 5.6, 3.3, -90.0)
-	var wall: Dictionary = add_furniture("akvaryum_kabin", -6.79, 0.16, 90.0)
-	var fish_sets := [["neon", 10], ["lepistes", 7], ["zebra", 8], ["moli", 5], ["japon", 3], ["melek", 3]]
-	var i := 0
-	for id in wall.get("tanks", []):
-		var t: Dictionary = tanks[int(id)]
-		t.light = true; t.air = true; t.filter = 2; t.cycle = 100.0; t.dirt = 0.0; t.gravel = "natural"
-		var fs: Array = fish_sets[i % fish_sets.size()]
-		t.heater_on = fs[0] != "japon"
-		t.temp = 21.0 if fs[0] == "japon" else 25.0
-		t.decor = ["bitki", "kaya", "kilic_bitki", "kok"]
-		for n in fs[1]:
-			t.fish.append(TankSim.new_fish(fs[0], 0.9))
-		i += 1
-	for x in [1.95, 3.2]:
-		add_furniture("duvar_rafi_m", x, -3.27, 0.0)
-	var cage: Dictionary = add_furniture("kus_kafesi_yesil", 6.77, -1.75, -90.0)
-	if cage.has("tank"):
-		for n in 2:
-			tanks[int(cage.tank)].fish.append(TankSim.new_fish("cennet_papagani", 0.95))
-	var hk: Dictionary = add_furniture("hamster_kafesi", 6.6, 0.0, -90.0)
-	if hk.has("tank"):
-		for n in 2:
-			tanks[int(hk.tank)].fish.append(TankSim.new_fish("hamster", 0.95))
-	add_furniture("kedi_agaci", -0.8, 3.2, 0.0)
-	add_furniture("saksi_agave", 3.3, 4.2, 0.0)
-	add_furniture("saksi_egrelti", -5.9, 4.1, 0.0)
-	# Raflara başlangıç ürünleri (Aegean Eats mamaları dahil)
-	for pid in ProductDB.ids():
-		add_stock(pid, 6)
-	for f in furniture:
-		if f.has("shelf"):
-			for pid in ProductDB.ids():
-				stock_shelf(int(f.uid), pid, 3)
-	furniture_changed.emit()
-	stock_changed.emit()
 
 
 # ---------------------------------------------------------------- Mobilya
@@ -798,9 +760,14 @@ func _reset_stats() -> void:
 # ---------------------------------------------------------------- Günlük olaylar
 
 ## Her sabah: hava, fiyatlar, rastgele olaylar.
-func roll_day() -> void:
-	var r: float = rng.randf()
-	weather = "gunesli" if r < 0.55 else ("bulutlu" if r < 0.8 else "yagmurlu")
+func roll_day(keep_weather: bool = false) -> void:
+	if not keep_weather:
+		var r: float = rng.randf()
+		var can_rain := day > 1 and weather != "yagmurlu"
+		if can_rain and r < 0.12:
+			weather = "yagmurlu"
+		else:
+			weather = "gunesli" if day == 1 or r < 0.76 else "bulutlu"
 	price_mult = {}
 	for id in FishDB.ids():
 		price_mult[id] = snapped(rng.randf_range(0.75, 1.35), 0.05)
@@ -1269,7 +1236,7 @@ func next_day() -> void:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": 3, "money": money, "day": day, "reputation": reputation,
+		"version": 3, "money": money, "day": day, "reputation": reputation, "weather": weather,
 		"debt_days": debt_days, "stock": stock, "tanks": tanks,
 		"furniture": furniture, "fuid": _fuid,
 		"settings": settings, "shop_level": shop_level, "employees": employees,
@@ -1393,7 +1360,8 @@ func from_dict(d: Dictionary) -> bool:
 	var mk: Dictionary = d.get("markup", {})
 	for id in mk:
 		markup[str(id)] = clampf(float(mk[id]), 0.5, 3.0)
-	roll_day()
+	weather = str(d.get("weather", "gunesli"))
+	roll_day(weather in ["gunesli", "bulutlu", "yagmurlu"])
 	minute = PREP_MINUTE
 	phase = "prep"
 	_reset_stats()

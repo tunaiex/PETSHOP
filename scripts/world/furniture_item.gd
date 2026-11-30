@@ -7,6 +7,13 @@ const PROPS := "res://assets/models/props/%s.glb"
 var furniture_uid: int = 0
 var type: String = ""
 var main: Node
+var _cart_model: Node3D
+var _cart_reserved := false
+var player_pushing := false
+var _cash_drawer: Node3D
+var _drawer_closed: Vector3
+var _drawer_open := false
+var _drawer_tween: Tween
 
 
 func setup(uid: int, t: String, m: Node) -> void:
@@ -23,16 +30,16 @@ func setup(uid: int, t: String, m: Node) -> void:
 			_build_tank_table(info)
 		"kamera":
 			_build_camera()
+		"market_arabasi":
+			_cart_model = Shop.make_cart_model()
+			add_child(_cart_model)
 		"paspas":
 			MeshKit.box(self, Vector3(info.size.x, 0.012, info.size.y), Vector3(0, 0.006, 0), MeshKit.mat(Color(0.2, 0.22, 0.24), 0.95))
 		_:
-			var sm: Node3D = FurnitureDB.instance_model(type)
-			if sm == null and info.has("product_model"):
-				sm = ProductDB.instance_path(info.product_model, str(info.get("part", "")), float(info.get("model_h", 1.0)))
-			if sm:
-				add_child(sm)
+			if info.get("wall_sign", false):
+				_build_wall_sign(info)
 			else:
-				_build_plant(info)
+				_build_model(info)
 	if not info.get("walkable", false):
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
@@ -45,8 +52,57 @@ func setup(uid: int, t: String, m: Node) -> void:
 		add_child(body)
 	else:
 		# Üzerinden yürünebilir: sadece etkileşim için ince bir alan (2. katman, yolu kapatmaz)
-		var it := Interactable.create(self, Vector3(info.size.x, 0.1, info.size.y), Vector3(0, 0.05, 0), get_prompt, interact)
+		var it := Interactable.create(self, Vector3(info.size.x, info.height, info.size.y), Vector3(0, info.height * 0.5, 0), get_prompt, interact)
 		it.set_meta("interact", self)
+
+
+func _build_model(info: Dictionary) -> void:
+	var sm := FurnitureDB.instance_model(type)
+	if sm == null and info.has("product_model"):
+		sm = ProductDB.instance_path(info.product_model, str(info.get("part", "")), float(info.get("model_h", 1.0)))
+	if sm:
+		add_child(sm)
+	else:
+		_build_plant(info)
+
+
+func _build_wall_sign(info: Dictionary) -> void:
+	var w: float = info.size.x
+	var gold := MeshKit.mat(Color(0.82, 0.68, 0.38), 0.35, 1.0)
+	var panel := MeshKit.mat(Color(0.16, 0.27, 0.21), 0.55)
+	MeshKit.box(self, Vector3(w, 0.36, 0.025), Vector3(0, 0.18, 0.012), gold)
+	MeshKit.box(self, Vector3(w - 0.04, 0.32, 0.03), Vector3(0, 0.18, 0.018), panel)
+	var label := Label3D.new()
+	label.text = info.name
+	label.font_size = 64
+	label.pixel_size = 0.00265
+	label.outline_size = 0
+	label.modulate = Color(0.95, 0.9, 0.76)
+	label.position = Vector3(0, 0.18, 0.036)
+	label.double_sided = false
+	add_child(label)
+
+
+func cart_available() -> bool:
+	return type == "market_arabasi" and not _cart_reserved and not player_pushing and visible and not is_queued_for_deletion()
+
+
+func set_cart_reserved(reserved: bool) -> void:
+	_cart_reserved = reserved
+	if not reserved:
+		show_parked_cart(true)
+
+
+func show_parked_cart(shown: bool) -> void:
+	if is_instance_valid(_cart_model):
+		_cart_model.visible = shown
+
+
+func cart_body() -> StaticBody3D:
+	for child in get_children():
+		if child is StaticBody3D:
+			return child
+	return null
 
 
 func _build_tank_table(info: Dictionary) -> void:
@@ -75,6 +131,9 @@ var pos: PosScreen        ## yazar kasa ekranı (okutulan ürünler, toplam, par
 func _build_counter() -> void:
 	var model: Node3D = preload("res://assets/models/props/checkout_aegean.glb").instantiate()
 	add_child(model)
+	_cash_drawer = model.find_child("CashDrawer", true, false) as Node3D
+	if _cash_drawer:
+		_drawer_closed = _cash_drawer.position
 	var rack := model.find_child("BagRack",true,false) as Node3D
 	if rack:
 		rack.position.x += 1.16
@@ -90,6 +149,26 @@ func _build_counter() -> void:
 	Interactable.create(self,Vector3(.50,.36,.40),Vector3(1.3,1.10,-.67),
 		func(): return "Laptop · AkvaPazar",
 		func(player): player.hud.open_laptop_market())
+
+
+func set_cash_drawer(open: bool) -> void:
+	if not is_instance_valid(_cash_drawer) or open == _drawer_open:
+		return
+	_drawer_open = open
+	if _drawer_tween and _drawer_tween.is_valid():
+		_drawer_tween.kill()
+	# The register owns the tween so it survives the sale being freed.
+	_drawer_tween = create_tween()
+	var target := _drawer_closed + (Vector3(0, 0, -0.2) if open else Vector3.ZERO)
+	_drawer_tween.tween_property(_cash_drawer, "position", target, 0.22).set_trans(Tween.TRANS_SINE)
+
+
+func cash_drawer_target() -> Vector3:
+	if not is_instance_valid(_cash_drawer):
+		return Vector3(-1.31, 1.0, -0.52)
+	var open_offset := _cash_drawer.get_parent_node_3d().global_basis * Vector3(0, 0, -0.20)
+	var closed := _cash_drawer.get_parent_node_3d().to_global(_drawer_closed)
+	return to_local(closed + open_offset + Vector3.UP * 0.025)
 
 
 func set_sale_display(message: String) -> void:
@@ -177,6 +256,8 @@ func queue_point(i: int) -> Vector3:
 
 
 func get_prompt() -> String:
+	if type == "market_arabasi" and not cart_available():
+		return "Market arabası kullanımda"
 	if type == "kasa":
 		var wc: Customer = main.customer_at_register() if main else null
 		if wc and wc.kind == "complainer":
@@ -188,6 +269,8 @@ func get_prompt() -> String:
 
 
 func interact(player: Node) -> void:
+	if type == "market_arabasi" and not cart_available():
+		return
 	if type == "kasa" and main and main.customer_at_register():
 		if main.customer_at_register().kind == "complainer":
 			player.hud.open_register()

@@ -145,16 +145,33 @@ func kind() -> String:
 	return _kind
 
 
+func grip_cart(cart: Node3D) -> void:
+	if _kind != "cart":
+		_clear_item()
+		_kind = "cart"
+		position.y = 0.0
+		visible = true
+	for side in [-1.0, 1.0]:
+		var arm := _arms.get_node("ArmL" if side < 0 else "ArmR") as Node3D
+		var palm := to_local(cart.to_global(Vector3(side * 0.205, 0.954, -0.563)))
+		var elbow := Vector3(-side * 0.29, -0.70, -0.10)
+		var direction := (palm - elbow).normalized()
+		arm.basis = Basis(Quaternion(Vector3.UP, direction))
+		arm.position = palm - direction * 0.13
+
+
 func clear() -> void:
 	_clear_item()
 	_kind = ""
 	visible = false
-	_arms.get_node("ArmL").position = Vector3(-0.24, -0.3, -0.25)
-	_arms.get_node("ArmR").position = Vector3(0.24, -0.3, -0.25)
+	for side in [-1.0, 1.0]:
+		var arm := _arms.get_node("ArmL" if side < 0 else "ArmR") as Node3D
+		arm.position = Vector3(side * 0.24, -0.3, -0.25)
+		arm.rotation_degrees = Vector3(-62, side * -12, 0)
 
 
 func _process(delta: float) -> void:
-	if not visible:
+	if not visible or _kind == "cart":
 		return
 	if _kind == "box" and is_instance_valid(_item):
 		var goal := (get_parent() as Camera3D).global_transform

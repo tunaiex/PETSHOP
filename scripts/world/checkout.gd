@@ -179,7 +179,7 @@ func take_payment() -> void:
 			_finish())
 		return
 	# Nakit: çekmece açılır, para içine
-	_drawer(true)
+	counter.set_cash_drawer(true)
 	tw.tween_property(_money, "position", Vector3(-1.31, 0.99, -0.5), 0.35).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func():
 		_money.queue_free()
@@ -189,11 +189,10 @@ func take_payment() -> void:
 			step = "change"
 			if counter.pos:
 				counter.pos.message("Para üstü: %d ₺\nÇekmeceye dokun, ver." % (paid - total))
-			_drawer_target = Interactable.create(self, Vector3(0.5, 0.15, 0.4), Vector3(-1.31, 1.0, -0.52),
+			_drawer_target = Interactable.create(self, Vector3(0.5, 0.15, 0.4), counter.cash_drawer_target(),
 				func(): return "" if busy else "Para üstünü ver · %d ₺" % (paid - total),
 				func(_p): give_change())
 		else:
-			_drawer(false)
 			_finish())
 
 
@@ -211,22 +210,12 @@ func give_change() -> void:
 	tw.tween_interval(0.5)
 	tw.tween_callback(func():
 		ch.queue_free()
-		_drawer(false)
 		busy = false
 		_finish())
 
 
-func _drawer(open: bool) -> void:
-	var d: Node3D = counter.find_child("CashDrawer", true, false) as Node3D
-	if d == null:
-		return
-	if not d.has_meta("z0"):
-		d.set_meta("z0", d.position.z)
-	var z0: float = d.get_meta("z0")
-	create_tween().tween_property(d, "position:z", z0 - (0.2 if open else 0.0), 0.25).set_trans(Tween.TRANS_BACK)
-
-
 func _finish() -> void:
+	counter.set_cash_drawer(false)
 	step = "done"
 	if counter.pos:
 		counter.pos.show_done(total)
@@ -246,10 +235,10 @@ func cancel() -> void:
 		for prop in customer.carry.packages:
 			if is_instance_valid(prop):
 				prop.show()
-	if step in ["pay", "change"]:
-		_drawer(false)
-	if is_instance_valid(counter) and counter.pos:
-		counter.pos.idle()
+	if is_instance_valid(counter):
+		counter.set_cash_drawer(false)
+		if counter.pos:
+			counter.pos.idle()
 	queue_free()
 
 

@@ -11,7 +11,8 @@ var _pool: Array = []
 var _hum: AudioStreamPlayer
 var _rain: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
-var _pool3d: Array = []
+var _pool3d: Array[AudioStreamPlayer3D] = []
+var _voice_pool: Array[AudioStreamPlayer3D] = []
 var _amb: AudioStreamPlayer       ## dükkân içi uğultu
 var _street: AudioStreamPlayer    ## sokak (gündüz) / cırcır böceği (gece)
 var _crowd: AudioStreamPlayer     ## müşteri mırıltısı
@@ -63,6 +64,13 @@ func _ready() -> void:
 		p3.max_distance = 22.0
 		add_child(p3)
 		_pool3d.append(p3)
+	for i in 6:
+		var speaker := AudioStreamPlayer3D.new()
+		speaker.unit_size = 5.0
+		speaker.max_distance = 24.0
+		speaker.attenuation_filter_cutoff_hz = 7000.0
+		add_child(speaker)
+		_voice_pool.append(speaker)
 	_hum = AudioStreamPlayer.new()
 	_hum.stream = _streams.get("akvaryum_fokurtu", _wav(_hum_loop(), true))
 	_hum.volume_db = -60.0
@@ -113,12 +121,12 @@ func set_crowd(n: int) -> void:
 func play3d(name: String, pos: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> float:
 	if not _streams.has(name):
 		return 0.0
-	return _play_at(_streams[name], pos, volume_db, pitch)
+	return _play_at(_pool3d, _streams[name], pos, volume_db, pitch)
 
 
-func _play_at(st: AudioStream, pos: Vector3, volume_db: float, pitch: float) -> float:
+func _play_at(pool: Array[AudioStreamPlayer3D], st: AudioStream, pos: Vector3, volume_db: float, pitch: float) -> float:
 	var best: AudioStreamPlayer3D = null
-	for p in _pool3d:
+	for p in pool:
 		if not p.playing:
 			best = p
 			break
@@ -132,7 +140,7 @@ func _play_at(st: AudioStream, pos: Vector3, volume_db: float, pitch: float) -> 
 	return st.get_length() / max(pitch, 0.01)
 
 
-## Müşteri konuşması: ses (kadin_genc, kadin_orta, erkek_genc, erkek_orta, erkek_yasli) ve cümle no (1-20).
+## Müşteri konuşması: ses (kadin_genc, kadin_orta, erkek_genc, erkek_orta, erkek_yasli) ve cümle no (1-34).
 ## Cümleler: tools/ses/satirlar.txt
 func voice(who: String, line: int, pos: Vector3, pitch: float = 1.0) -> float:
 	var key := "%s_%02d" % [who, line]
@@ -141,7 +149,7 @@ func voice(who: String, line: int, pos: Vector3, pitch: float = 1.0) -> float:
 		_voices[key] = load(path) if ResourceLoader.exists(path) else null
 	if _voices[key] == null:
 		return 0.0
-	return _play_at(_voices[key], pos, 2.0, pitch)
+	return _play_at(_voice_pool, _voices[key], pos, 2.0, pitch)
 
 
 ## Akvaryumun kendi fokurtusu/filtre sesi (sırayla dağıtılır ki hepsi aynı duyulmasın). Elektrik kesilince susar.

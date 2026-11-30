@@ -1416,6 +1416,10 @@ func open_furniture(item: FurnitureItem) -> void:
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size.x = 560
 	body.add_child(d)
+	if item.type == "market_arabasi":
+		_btn(body, "Arabayı it", func():
+			close_panel()
+			player.start_pushing_cart(item))
 	var row := _row(body)
 	_btn(row, "Taşı", _move_furniture.bind(item.furniture_uid))
 	_btn(row, "Sat (%d ₺)" % (int(info.price) / 2), _sell_furniture.bind(item.furniture_uid))
@@ -1549,7 +1553,7 @@ func _fill_catalog(body: VBoxContainer) -> void:
 			d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(d)
 			var maxed: bool = info.has("max") and Game.count_furniture(id) >= int(info.max)
-			_btn(row, "Var" if maxed else "%s ₺" % Aquarium._fmt(int(info.price)), _buy_furniture.bind(id), not maxed and Game.money >= int(info.price))
+			_btn(row, "Var" if maxed else ("Ücretsiz" if int(info.price) == 0 else "%s ₺" % Aquarium._fmt(int(info.price))), _buy_furniture.bind(id), not maxed and Game.can_afford(int(info.price)))
 
 
 ## Fiyat eğilimi işareti
@@ -2101,8 +2105,7 @@ func show_report(r: Dictionary) -> void:
 		_btn(body, "Yeni oyun", func():
 			Game.delete_save()
 			get_tree().reload_current_scene.call_deferred()
-			Game.new_game()
-			Game.starter_shop())
+			Game.new_game())
 	else:
 		if r.debt_days > 0:
 			body.add_child(_lbl("⚠ Borçtasın! %d gün daha borçta kalırsan dükkân kapanır." % (3 - r.debt_days), 21, C_BAD))
@@ -2123,7 +2126,6 @@ func open_menu() -> void:
 	_btn(body, "Yeni oyun (kayıt silinir)", func():
 		Game.delete_save()
 		Game.new_game()
-		Game.starter_shop()
 		get_tree().reload_current_scene.call_deferred())
 
 
