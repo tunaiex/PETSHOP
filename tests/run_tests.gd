@@ -331,6 +331,9 @@ func _test_adoption(game: Node) -> void:
 
 
 func _test_twitch(game: Node) -> void:
+	var sfx: Node = root.get_node("Sfx")
+	var once = sfx._once.get("kopek_nefes")
+	check(once != null and not once.loop and sfx._streams["kopek_nefes"].loop, "Döngü sesi tek seferlik çalınınca tekrar etmez")
 	game.new_game()
 	var tw: Node = load("res://scripts/world/twitch_chat.gd").new()
 	root.add_child(tw)

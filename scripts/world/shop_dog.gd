@@ -50,7 +50,7 @@ func interact(_p: Node) -> void:
 	_path.clear()
 	_state = "trick"
 	_play(["Shake", "Play_Bow"][_rng.randi_range(0, 1)])
-	Sfx.play3d("kopek_nefes", global_position + Vector3(0, 0.4, 0), -6.0)
+	Sfx.play3d("kopek_nefes", global_position + Vector3(0, 0.4, 0), -14.0)
 	if _petted_day != Game.day:
 		_petted_day = Game.day
 		Game.change_reputation(0.5)
@@ -139,7 +139,8 @@ func _next() -> void:
 	else:
 		_state = "idle"
 		_timer = _rng.randf_range(2.0, 4.0)
-		var bark: bool = _rng.randf() < 0.3
+		# Dükkân köpeği seyrek ve kısık havlar (müşteri ve oyuncuyu bunaltmasın)
+		var bark: bool = _rng.randf() < 0.08
 		_play("Bark" if bark else "Idle")
 		if bark:
-			Sfx.play3d("kopek_havlama", global_position + Vector3(0, 0.4, 0), -8.0, 0.92)
+			Sfx.play3d("kopek_havlama", global_position + Vector3(0, 0.4, 0), -16.0, 0.92)

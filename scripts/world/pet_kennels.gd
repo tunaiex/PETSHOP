@@ -169,7 +169,7 @@ func leash(i: int, who: Node3D) -> void:
 	shop.add_child(p)
 	p.global_position = gp
 	p.follow(who)
-	Sfx.play3d("kopek_nefes" if Game.KENNEL_KINDS[p.data.kind].dog else "kedi_mirlama", gp + Vector3(0, 0.3, 0), -8.0)
+	Sfx.play3d("kopek_nefes" if Game.KENNEL_KINDS[p.data.kind].dog else "kedi_mirlama", gp + Vector3(0, 0.3, 0), -16.0)
 	Game.notify.emit("%s tasmayla peşinden geliyor. Bölmesine dönünce 'Geri koy' de." % p.data.name, "info")
 
 

@@ -19,6 +19,7 @@ var _crowd: AudioStreamPlayer     ## müşteri mırıltısı
 var _filter: AudioStreamPlayer    ## filtre şırıltısı
 var _night: bool = false
 var _voices: Dictionary = {}
+var _once: Dictionary = {}     ## döngü seslerinin tek seferlik kopyaları
 
 const DIR := "res://assets/sesler/"
 ## Kayıt dosyaları (assets/sesler/<ad>.ogg)
@@ -50,6 +51,11 @@ func _ready() -> void:
 			var st: AudioStream = load(DIR + f + ".ogg")
 			if st is AudioStreamOggVorbis:
 				(st as AudioStreamOggVorbis).loop = LOOPS.has(f)
+				# Döngü sesleri tek seferlik çalınınca durmadan tekrar etmesin (köpek soluması gibi)
+				if LOOPS.has(f):
+					var once: AudioStreamOggVorbis = st.duplicate()
+					once.loop = false
+					_once[f] = once
 			_streams[f] = st
 	for k in REPLACE:
 		if _streams.has(REPLACE[k]):
@@ -121,7 +127,7 @@ func set_crowd(n: int) -> void:
 func play3d(name: String, pos: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> float:
 	if not _streams.has(name):
 		return 0.0
-	return _play_at(_pool3d, _streams[name], pos, volume_db, pitch)
+	return _play_at(_pool3d, _once.get(name, _streams[name]), pos, volume_db, pitch)
 
 
 func _play_at(pool: Array[AudioStreamPlayer3D], st: AudioStream, pos: Vector3, volume_db: float, pitch: float) -> float:
@@ -188,7 +194,7 @@ func play(name: String, volume_db: float = -6.0) -> void:
 		return
 	for p in _pool:
 		if not p.playing:
-			p.stream = _streams[name]
+			p.stream = _once.get(name, _streams[name])
 			p.volume_db = volume_db
 			p.pitch_scale = _rng.randf_range(0.96, 1.04)
 			p.play()

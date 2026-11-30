@@ -415,14 +415,14 @@ class PenPet:
 	## Türüne göre rastgele bir ses (havlama, kaşınma, hapşırma, esneme, oyuncak...)
 	const SOUNDS := {
 		"kopek": [["kopek_havlama", -12.0], ["kopek_kasinma", -14.0], ["kopek_hapsirma", -14.0], ["kopek_esneme", -14.0],
-			["kopek_oyuncak", -16.0], ["kopek_nefes", -16.0], ["kopek_hirlama", -18.0]],
+			["kopek_oyuncak", -16.0]],
 		"yavru": [["yavru_havlama", -12.0], ["kopek_sizlanma", -14.0], ["kopek_oyuncak", -16.0], ["kopek_esneme", -14.0], ["kopek_hapsirma", -14.0]],
 		"kedi": [["kedi_miyav", -10.0], ["kedi_miyav", -10.0], ["kedi_mirlama", -14.0], ["kedi_tislama", -16.0]],
 	}
 
 	func _random_sound() -> void:
 		if _cfg.has("sound") and _rng.randf() < 0.6:
-			Sfx.play3d(_cfg.sound, global_position + Vector3(0, 0.3, 0), -14.0, _rng.randf_range(0.95, 1.08))
+			Sfx.play3d(_cfg.sound, global_position + Vector3(0, 0.3, 0), -18.0, _rng.randf_range(0.95, 1.08))
 			return
 		var list: Array = SOUNDS.get(str(data.kind), SOUNDS.kedi if not bool(Game.KENNEL_KINDS.get(str(data.kind), {}).get("dog", true)) else SOUNDS.kopek)
 		if list.is_empty():
@@ -515,7 +515,7 @@ class PenPet:
 			if _move_to(_target, dt, _speed * 3.2, 0.12):
 				_zoom_left -= 1
 				if _zoom_left <= 0:
-					Sfx.play3d("kopek_nefes", global_position + Vector3(0, 0.3, 0), -14.0)
+					Sfx.play3d("kopek_nefes", global_position + Vector3(0, 0.3, 0), -20.0)
 					_set_idle()
 				else:
 					_target = _zoom_point()
