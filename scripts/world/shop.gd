@@ -17,6 +17,7 @@ var main: Node
 var nodes: Dictionary = {}
 var aquariums: Array = []
 var shelves: Array = []
+var mishaps: Mishaps        ## kaçan hamster, çamur, dökülen mama
 var counter: FurnitureItem = null
 
 var _geo: NavigationRegion3D   ## Duvarlar, zemin ve eşyalar: müşteri yol haritası bundan çıkarılır
@@ -120,6 +121,11 @@ func build() -> void:
 	var peds := Pedestrians.new()
 	peds.name = "Yayalar"
 	_geo.add_child(peds)
+	var mis := Mishaps.new()
+	mis.name = "Olaylar"
+	add_child(mis)
+	mis.setup(self)
+	mishaps = mis
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)

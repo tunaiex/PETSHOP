@@ -46,6 +46,7 @@ func _process(_delta: float) -> bool:
 			_test_match(game)
 			_test_goals(game)
 			_test_achievements(game)
+			_test_mishaps(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -331,6 +332,19 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_mishaps(game: Node) -> void:
+	game.new_game()
+	var mis: Node = load("res://scripts/world/mishaps.gd").new()
+	root.add_child(mis)
+	var mess := Node3D.new()
+	root.add_child(mess)
+	mis._messes.append({"node": mess, "kind": "spill", "age": 0.0})
+	var r0: float = game.reputation
+	mis._clean(null, mess)
+	check(mis._messes.is_empty() and game.reputation > r0, "Pislik temizlenince itibar artar")
+	mis.queue_free()
 
 
 func _test_achievements(game: Node) -> void:
