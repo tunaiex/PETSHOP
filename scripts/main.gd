@@ -160,6 +160,7 @@ func _next_spawn_delay() -> float:
 	if not Game.campaign.is_empty():
 		minutes *= 1.0 - float(Game.campaign.pct) / 100.0 * 1.5
 	minutes *= 1.0 - min(Game.followers / 2500.0, 0.4)
+	minutes /= float(Game.event_today.get("spawn", 1.0))
 	var dusk: float = smoothstep(17.5 * 60.0, 19.0 * 60.0, Game.minute)
 	minutes *= 1.0 + dusk * 0.5
 	# Gün içi yoğunluk: sabah sakin, öğlen (12-15) kalabalık
@@ -172,6 +173,10 @@ func _next_spawn_delay() -> float:
 func _morning_news() -> void:
 	var w: String = {"gunesli": "Güneşli bir gün, müşteri bol olabilir.", "bulutlu": "Hava bulutlu.", "yagmurlu": "Yağmur yağıyor, bugün az müşteri gelir."}.get(Game.weather, "")
 	Game.notify.emit("Gün %d: %s" % [Game.day, w], "info")
+	if not Game.event_today.is_empty():
+		Game.notify.emit("BUGÜN %s! %s" % [str(Game.event_today.name).to_upper(), Game.event_today.desc], "good")
+		Game.social_post(Game.SOCIAL_USERS[Game.rng.randi_range(0, Game.SOCIAL_USERS.size() - 1)],
+			"%s kutlu olsun! Bugün mahalledeki pet shop'a uğramadan olmaz." % Game.event_today.name, "", Game.rng.randi_range(40, 300))
 	if Game.events_today.get("contest", false):
 		Game.notify.emit("BUGÜN AKVARYUM YARIŞMASI! Kapanışta en güzel tankın puanlanacak.", "warn")
 	var cheap: Array = []
@@ -222,7 +227,7 @@ func _spawn_varied() -> void:
 	var r: float = Game.rng.randf()
 	if r < 0.06 and not shop.shelves.is_empty():
 		c.make_thief()
-	elif r < 0.16:
+	elif r < 0.16 + float(Game.event_today.get("child", 0.0)):
 		c.make_child()
 	elif r < 0.45:
 		var reg: Dictionary = Game.regulars[Game.rng.randi_range(0, Game.regulars.size() - 1)]

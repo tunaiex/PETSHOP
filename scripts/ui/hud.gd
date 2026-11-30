@@ -730,7 +730,7 @@ func _refresh_top() -> void:
 	_money.add_theme_color_override("font_color", C_GOOD if Game.money >= 0 else C_BAD)
 	_brand.text = str(Game.settings.get("name", "PETSHOP")).to_upper()
 	_clock.text = Game.clock_text()
-	_day.text = "Gün %d" % Game.day
+	_day.text = "Gün %d" % Game.day + (" · " + str(Game.event_today.name) if not Game.event_today.is_empty() else "")
 	_day_bar.value = clamp(Game.day_progress(), 0.0, 1.0) * 100.0
 	var w: String = Game.weather
 	_weather_icon.kind = {"gunesli": "sun", "bulutlu": "cloud", "yagmurlu": "rain"}.get(w, "sun")

@@ -209,7 +209,7 @@ func _process(delta: float) -> void:
 	_buyer_timer -= delta * clamp(Game.time_scale, 1.0, 3.0)
 	if _buyer_timer > 0.0:
 		return
-	_buyer_timer = _rng.randf_range(80.0, 200.0)
+	_buyer_timer = _rng.randf_range(80.0, 200.0) / float(Game.event_today.get("adopt", 1.0))
 	_buyer = KennelBuyer.new()
 	shop.add_child(_buyer)
 	_buyer.setup(self, full[_rng.randi_range(0, full.size() - 1)], _rng)

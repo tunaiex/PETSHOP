@@ -981,7 +981,11 @@ func _reset_stats() -> void:
 # ---------------------------------------------------------------- Günlük olaylar
 
 ## Her sabah: hava, fiyatlar, rastgele olaylar.
+var event_today: Dictionary = {}   ## gerçek takvimdeki özel gün (CalendarDB), her sabah
+
+
 func roll_day(keep_weather: bool = false) -> void:
+	event_today = CalendarDB.event_for(Time.get_date_dict_from_system())
 	if not keep_weather:
 		var r: float = rng.randf()
 		var can_rain := day > 1 and weather != "yagmurlu"

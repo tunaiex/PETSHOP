@@ -47,6 +47,7 @@ func _process(_delta: float) -> bool:
 			_test_goals(game)
 			_test_achievements(game)
 			_test_mishaps(game)
+			_test_calendar()
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -332,6 +333,14 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_calendar() -> void:
+	check(CalendarDB.event_for({"year": 2027, "month": 4, "day": 23, "weekday": 5}).get("id", "") == "cocuk", "23 Nisan etkinliği")
+	check(CalendarDB.event_for({"year": 2026, "month": 10, "day": 4, "weekday": 0}).get("adopt", 1.0) > 1.0, "4 Ekim'de yavru alıcısı artar")
+	check(CalendarDB.event_for({"year": 2026, "month": 11, "day": 27, "weekday": 5}).get("id", "") == "efsane", "Kasımın son cuması Efsane Cuma")
+	check(CalendarDB.event_for({"year": 2026, "month": 11, "day": 20, "weekday": 5}).is_empty(), "Sıradan gün etkinliksiz")
+	check(CalendarDB.event_for({"year": 2026, "month": 3, "day": 21, "weekday": 6}).get("id", "") == "bayram", "Ramazan Bayramı")
 
 
 func _test_mishaps(game: Node) -> void:
