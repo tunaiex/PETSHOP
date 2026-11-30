@@ -2369,6 +2369,232 @@ Emeği geçenler: Karakterler Microsoft Rocketbox (MIT). Balıklar polyy.ai, mob
 # ------------------------------------------------------------------ Kedi & köpek bölmesi
 
 ## Bölme menüsü: boşsa hayvan getir; doluysa bilgi, besle, satış fiyatı, tasma.
+# ------------------------------------------------------------------ Eşleştirmeli satış
+## Başvuru kartı (solda) + bölmelerdeki yavruların kartları (sağda). Oyuncu en uygun yavruyu
+## önerir; uyum puanı, gerekçeler ve sonuç gösterilir.
+const C_PAPER := Color(0.96, 0.91, 0.8)
+const C_INK := Color(0.2, 0.16, 0.12)
+
+
+func open_adoption(room: PetKennels, buyer) -> void:
+	var body := _open("Sahiplendirme Başvurusu", 1180)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	body.add_child(row)
+	row.add_child(_applicant_card(buyer.applicant))
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	row.add_child(right)
+	right.add_child(_lbl("Bu aileye en uygun dostu öner. Kartlardaki özelliklere bak: ev, çocuk, enerji, alerji, bütçe.", 17, Color(0.8, 0.86, 0.9)))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 470)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(sc)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	sc.add_child(grid)
+	var any := false
+	for i in Game.KENNEL_COUNT:
+		var k: Dictionary = Game.kennels[i]
+		if k.is_empty() or room.leash_slot == i:
+			continue
+		any = true
+		grid.add_child(_pet_card(k, func():
+			var res: Dictionary = buyer.propose(i)
+			if not res.is_empty():
+				_show_match_result(res, buyer.applicant)))
+	if not any:
+		right.add_child(_lbl("Bölmelerde yavru yok. Önce toptancıdan getir.", 20, C_WARN))
+
+
+func _paper_box(col: Color = C_PAPER) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(16)
+	sb.set_content_margin_all(14)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	return sb
+
+
+func _applicant_card(a: Dictionary) -> Control:
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size = Vector2(330, 0)
+	pc.add_theme_stylebox_override("panel", _paper_box())
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	pc.add_child(vb)
+	var clip := ColorRect.new()
+	clip.color = Color(0.45, 0.47, 0.5)
+	clip.custom_minimum_size = Vector2(90, 10)
+	clip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(clip)
+	vb.add_child(_lbl("BAŞVURU FORMU", 15, Color(0.55, 0.42, 0.3)))
+	vb.add_child(_lbl(str(a.name), 28, C_INK))
+	var want: String = {"kopek": "Bir köpek arıyor", "kedi": "Bir kedi arıyor"}.get(str(a.want), "Kedi ya da köpek, fark etmez")
+	var lines: Array = [want] + Array(a.lines)
+	var icons := ["paw", "home", "clock", "users", "star", "wallet"]
+	for j in lines.size():
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 8)
+		var ic := PhoneIcon.make(icons[min(j, icons.size() - 1)] if j < lines.size() - 1 else "wallet", Color(0.5, 0.36, 0.22), 20)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(ic)
+		var l := _lbl(str(lines[j]), 18, C_INK)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 260
+		hb.add_child(l)
+		vb.add_child(hb)
+		var line := ColorRect.new()
+		line.color = Color(0.55, 0.45, 0.35, 0.25)
+		line.custom_minimum_size = Vector2(0, 1)
+		vb.add_child(line)
+	return pc
+
+
+func _pet_card(k: Dictionary, on_pick: Callable) -> Control:
+	var info: Dictionary = Game.KENNEL_KINDS[k.kind]
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size = Vector2(240, 0)
+	var sb := _paper_box(Color(0.99, 0.97, 0.93))
+	sb.border_color = Color(0.12, 0.62, 0.62)
+	sb.border_width_top = 6
+	pc.add_theme_stylebox_override("panel", sb)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	pc.add_child(vb)
+	var path: String = Game.portrait(str(k.kind))
+	if path != "":
+		var tr := TextureRect.new()
+		tr.texture = load(path)
+		tr.custom_minimum_size = Vector2(0, 150)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		vb.add_child(tr)
+	vb.add_child(_lbl(str(k.name), 24, C_INK))
+	vb.add_child(_lbl("%s · %s" % [info.title, k.age], 15, Color(0.4, 0.36, 0.32)))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 5)
+	flow.add_theme_constant_override("v_separation", 5)
+	for tag in PetMatch.pet_tags(k):
+		var t := PanelContainer.new()
+		var ts := StyleBoxFlat.new()
+		ts.bg_color = Color(0.12, 0.62, 0.62, 0.14)
+		ts.set_corner_radius_all(10)
+		ts.content_margin_left = 8
+		ts.content_margin_right = 8
+		ts.content_margin_top = 2
+		ts.content_margin_bottom = 2
+		t.add_theme_stylebox_override("panel", ts)
+		t.add_child(_lbl(str(tag), 14, Color(0.08, 0.4, 0.42)))
+		flow.add_child(t)
+	vb.add_child(flow)
+	var pr := HBoxContainer.new()
+	var price := _lbl("%s ₺" % Aquarium._fmt(int(k.price)), 22, Color(0.1, 0.45, 0.3))
+	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pr.add_child(price)
+	var b := Button.new()
+	b.text = "Öner"
+	b.custom_minimum_size = Vector2(96, 44)
+	b.pressed.connect(on_pick)
+	pr.add_child(b)
+	vb.add_child(pr)
+	return pc
+
+
+func _show_match_result(res: Dictionary, a: Dictionary) -> void:
+	var pet: Dictionary = res.get("pet", {})
+	var body := _open("Sonuç", 760)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 18)
+	body.add_child(top)
+	var path: String = Game.portrait(str(pet.get("kind", "")))
+	if path != "":
+		var tr := TextureRect.new()
+		tr.texture = load(path)
+		tr.custom_minimum_size = Vector2(200, 200)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		top.add_child(tr)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	top.add_child(vb)
+	var sc: int = int(res.score)
+	var hearts: int = PetMatch.hearts(sc)
+	var hrow := HBoxContainer.new()
+	for i in 3:
+		hrow.add_child(_lbl("♥", 40, Color(0.95, 0.3, 0.4) if i < hearts else Color(1, 1, 1, 0.18)))
+	hrow.add_child(_lbl("  Uyum %%%d" % sc, 28, C_WARN))
+	vb.add_child(hrow)
+	var r: Dictionary = res.get("result", {})
+	for g in r.get("good", []):
+		vb.add_child(_lbl("✓ " + str(g), 18, C_GOOD))
+	for bd in r.get("bad", []):
+		vb.add_child(_lbl("✗ " + str(bd), 18, C_BAD))
+	var msg: String
+	if res.get("sold", false):
+		msg = "%s, %s'i sahiplendi! +%s ₺" % [a.name, pet.get("name", ""), Aquarium._fmt(int(res.price))]
+		if int(res.tip) > 0:
+			msg += " · bahşiş +%s ₺" % Aquarium._fmt(int(res.tip))
+		if sc < 60:
+			msg += "\nUyum düşük: birkaç gün içinde iade edebilirler."
+		Sfx.play("good")
+	else:
+		msg = "%s vazgeçti: \"Bu bize göre değil.\"" % a.name
+		Sfx.play("bad")
+	var m := _lbl(msg, 20, Color(0.92, 0.95, 0.97))
+	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	m.custom_minimum_size.x = 680
+	body.add_child(m)
+	_btn(body, "Tamam", close_panel)
+	if res.get("sold", false) and sc >= 80:
+		_home_moment(pet, a)
+
+
+## "Yeni yuvasına gidiyor" anı: fotoğraf, kalpler ve kalp konfeti (yayında klip anı)
+func _home_moment(pet: Dictionary, a: Dictionary) -> void:
+	var ov := Control.new()
+	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(ov)
+	var vp := get_viewport().get_visible_rect().size
+	var cf := CPUParticles2D.new()
+	cf.position = Vector2(vp.x * 0.5, -20)
+	cf.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	cf.emission_rect_extents = Vector2(vp.x * 0.5, 10)
+	cf.amount = 70
+	cf.lifetime = 3.5
+	cf.one_shot = true
+	cf.explosiveness = 0.6
+	cf.direction = Vector2(0, 1)
+	cf.initial_velocity_min = 120.0
+	cf.initial_velocity_max = 260.0
+	cf.gravity = Vector2(0, 160)
+	cf.scale_amount_min = 7.0
+	cf.scale_amount_max = 13.0
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.95, 0.3, 0.45), Color(1, 0.6, 0.7), Color(1, 0.85, 0.4)])
+	cf.color_initial_ramp = grad
+	ov.add_child(cf)
+	cf.emitting = true
+	var banner := _lbl("YENİ YUVASINA GİDİYOR!  %s ♥ %s" % [pet.get("name", ""), a.get("name", "")], 34, Color(1, 0.88, 0.55))
+	banner.add_theme_color_override("font_outline_color", Color(0.3, 0.1, 0.1))
+	banner.add_theme_constant_override("outline_size", 12)
+	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	banner.position = Vector2(vp.x * 0.5 - 420, 90)
+	banner.custom_minimum_size = Vector2(840, 0)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ov.add_child(banner)
+	var tw := ov.create_tween()
+	tw.tween_interval(4.0)
+	tw.tween_property(ov, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(ov.queue_free)
+
+
 func open_kennel(room: PetKennels, slot: int) -> void:
 	var body := _open("Kedi & Köpek Bölmesi %d" % (slot + 1), 700)
 	_fill_kennel(body, room, slot)
@@ -2395,6 +2621,10 @@ func _fill_kennel(body: VBoxContainer, room: PetKennels, slot: int) -> void:
 		return
 	var info2: Dictionary = Game.KENNEL_KINDS[k.kind]
 	body.add_child(_lbl("%s · %s · %s" % [k.name, info2.title, k.age], 24))
+	var tg := _lbl("Özellikler: " + ", ".join(PetMatch.pet_tags(k)), 17, Color(0.6, 0.85, 0.85))
+	tg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tg.custom_minimum_size.x = 640
+	body.add_child(tg)
 	_bar(body, "Bakım / mutluluk", float(k.care))
 	var value: int = Game.kennel_value(k)
 	body.add_child(_lbl("Satış fiyatı: %d ₺   (müşterinin gözündeki değeri ~%d ₺)" % [int(k.price), value], 22))

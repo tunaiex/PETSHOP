@@ -43,6 +43,7 @@ func _process(_delta: float) -> bool:
 			_test_safe_save(game)
 			_test_licenses(game)
 			_test_twitch(game)
+			_test_match(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -328,6 +329,35 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_match(game: Node) -> void:
+	game.new_game()
+	var calm := {"kind": "bulldog", "trait": "sakin", "price": 9000}
+	var apt := {"want": "kopek", "home": "daire", "life": "evde", "family": "cocuklu", "wish": "sakin", "budget": 12000, "name": "Test ailesi", "lines": []}
+	var good: int = int(PetMatch.score(apt, calm).score)
+	var bad: int = int(PetMatch.score(apt, {"kind": "doberman", "trait": "oyuncu", "price": 9000}).score)
+	check(good >= 85 and bad < 40, "Uyum puanı: sakin bulldog dairedeki çocuklu aileye uygun (%d), doberman değil (%d)" % [good, bad])
+	check(int(PetMatch.score({"want": "kedi", "home": "daire", "life": "evde", "family": "yalniz", "wish": "alerji", "budget": 20000}, {"kind": "sfenks", "price": 8000}).score) >= 85, "Alerjili eve tüysüz sfenks uyar")
+	game.money = 50000
+	game.licenses = LicenseDB.all_ids()
+	game.order_kennel_pet(0, "bulldog")
+	game.kennels[0].trait = "sakin"
+	var m0: int = game.money
+	var res: Dictionary = game.match_sale(0, apt)
+	check(res.sold and game.kennels[0].is_empty() and game.money > m0 and int(res.tip) > 0, "İyi eşleşme satıldı ve bahşiş verildi")
+	game.order_kennel_pet(1, "doberman")
+	game.kennels[1].trait = "oyuncu"
+	var res2: Dictionary = game.match_sale(1, apt)
+	check(not res2.sold and not game.kennels[1].is_empty(), "Kötü eşleşmede aile vazgeçti")
+	game.pet_returns.append({"day": game.day + 1, "pet": {"uid": 99, "kind": "shiba", "name": "Kiri", "age": "3 aylık", "price": 12000, "care": 70.0, "cared_day": 0, "day": 1, "trait": "merakli"}, "family": "X ailesi", "reason": "Dairede zor", "refund": 8400})
+	var m1: int = game.money
+	game.next_day()
+	var back := false
+	for k in game.kennels:
+		if not k.is_empty() and str(k.name) == "Kiri":
+			back = true
+	check(back and game.money <= m1 - 8400 + 1000, "İade edilen yavru bölmeye döndü, para geri ödendi")
 
 
 func _test_twitch(game: Node) -> void:

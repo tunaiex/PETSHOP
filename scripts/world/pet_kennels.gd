@@ -317,6 +317,10 @@ class KennelBuyer:
 	var _ap: AnimationPlayer
 	var _voice: String = ""
 	var _rng: RandomNumberGenerator
+	var applicant: Dictionary = {}     ## başvuru kartı (PetMatch.make_applicant)
+	var _wait_t: float = 0.0
+	var _mark: Label3D
+	var _decided := false
 
 	func setup(r: PetKennels, s: int, rng: RandomNumberGenerator) -> void:
 		room = r
@@ -337,6 +341,52 @@ class KennelBuyer:
 		global_position = room.shop.outside
 		_path = room.shop.path(global_position, room.slot_front(slot))
 		Sfx.play("chime", -12.0)
+		var top := 0
+		for k in Game.kennels:
+			if not (k as Dictionary).is_empty():
+				top = maxi(top, int(k.price))
+		applicant = PetMatch.make_applicant(rng, maxi(top, 4000))
+		# Başının üstünde küçük işaret: başvurusuna bakılmayı bekliyor
+		_mark = Label3D.new()
+		_mark.text = "!"
+		_mark.font_size = 64
+		_mark.pixel_size = 0.004
+		_mark.outline_size = 12
+		_mark.modulate = Color(1.0, 0.8, 0.25)
+		_mark.outline_modulate = Color(0.15, 0.08, 0.0)
+		_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_mark.position = Vector3(0, 2.05, 0)
+		_mark.visible = false
+		add_child(_mark)
+		Interactable.create(self, Vector3(0.7, 1.7, 0.7), Vector3(0, 0.85, 0), get_prompt, interact)
+
+	func get_prompt() -> String:
+		if _state == "look" and not _decided:
+			return "%s: başvurusuna bak" % applicant.get("name", "Müşteri")
+		return ""
+
+	func interact(_p: Node) -> void:
+		if _state != "look" or _decided:
+			return
+		var hud = room.shop.main.hud if room.shop.main else null
+		if hud:
+			hud.open_adoption(room, self)
+
+	## Oyuncunun önerdiği bölmedeki yavru (HUD'dan çağrılır)
+	func propose(s: int) -> Dictionary:
+		if _decided:
+			return {}
+		_decided = true
+		_mark.visible = false
+		var res: Dictionary = Game.match_sale(s, applicant)
+		if res.get("sold", false):
+			_say(34)
+			room.release_to(s, self)
+			Sfx.play("kaching", -8.0)
+		else:
+			_say(11)
+		_leave()
+		return res
 
 	func _say(n: int) -> float:
 		return Sfx.voice(_voice, n, global_position + Vector3(0, 1.6, 0))
@@ -359,20 +409,26 @@ class KennelBuyer:
 					var c: Vector3 = room.slot_center(slot)
 					look_at(Vector3(c.x, global_position.y, c.z), Vector3.UP)
 			"look":
-				_look += dt
-				var k: Dictionary = Game.kennels[slot]
-				if k.is_empty() or room.leash_slot == slot:
-					_leave()
+				if _decided:
 					return
-				var dog: bool = Game.KENNEL_KINDS[k.kind].dog
+				_look += dt
 				if _look > 1.0 and _asked == 0:
 					_asked = 1
-					_say(([27, 28, 30, 31] if dog else [29, 32, 30])[_rng.randi_range(0, 2)])
-				elif _look > 6.0 and _asked == 1:
+					_mark.visible = true
+					_say([27, 28, 30, 31][_rng.randi_range(0, 3)])
+					Game.notify.emit("%s yavru sahiplenmek istiyor. Kedi-köpek odasında başvurusuna bak!" % applicant.name, "info")
+				elif _look > 20.0 and _asked == 1:
 					_asked = 2
 					_say([33, 28, 29][_rng.randi_range(0, 2)])
-				elif _look > 11.0:
-					_decide(k)
+				elif _look > 75.0:
+					# Kimse ilgilenmedi: kendi seçer (en çok baktığı bölme)
+					var k: Dictionary = Game.kennels[slot]
+					if k.is_empty() or room.leash_slot == slot:
+						_decided = true
+						_mark.visible = false
+						_leave()
+						return
+					propose(slot)
 
 	func _decide(k: Dictionary) -> void:
 		var ratio: float = float(k.price) / float(max(1, Game.kennel_value(k)))

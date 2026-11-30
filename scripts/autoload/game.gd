@@ -148,7 +148,8 @@ const KENNEL_KINDS := {
 }
 var kennels: Array = []
 var _kuid: int = 1
-var pet_name_queue: Array = []   ## yayıncı modu: izleyicilerin önerdiği isimler {"name","by"}
+var pet_name_queue: Array = []
+var pet_returns: Array = []      ## kötü eşleşen satışlar: {"day", "pet", "reason", "refund", "family"}   ## yayıncı modu: izleyicilerin önerdiği isimler {"name","by"}
 
 
 func kennel_reset() -> void:
@@ -171,7 +172,7 @@ func order_kennel_pet(slot: int, kind: String) -> bool:
 		pet_name = str(v.name)
 		notify.emit("Yeni yavrunun adını %s koydu: %s!" % [v.by, pet_name], "good")
 	kennels[slot] = {"uid": _kuid, "kind": kind, "name": pet_name, "age": info.ages[randi() % info.ages.size()],
-		"price": int(info.value), "care": 70.0, "cared_day": 0, "day": day}
+		"price": int(info.value), "care": 70.0, "cared_day": 0, "day": day, "trait": PetMatch.random_trait(rng)}
 	_kuid += 1
 	kennels_changed.emit()
 	notify.emit("%s bölmesine yerleşti. Satış fiyatını bölmeye bakarak ayarlayabilirsin." % info.title, "good")
@@ -343,6 +344,57 @@ func call_vet() -> bool:
 
 
 ## Satış: para kasaya, bölme boşalır
+## Eşleştirmeli satış: oyuncunun önerdiği yavruyu başvuru sahibi alır mı?
+## Döner: {"sold": bool, "score": int, "tip": int, "price": int, "result": PetMatch.score(..)}
+func match_sale(slot: int, applicant: Dictionary) -> Dictionary:
+	var k: Dictionary = kennels[slot]
+	if k.is_empty():
+		return {"sold": false, "score": 0}
+	var r: Dictionary = PetMatch.score(applicant, k)
+	var sc: int = int(r.score)
+	var buys: bool = sc >= 65 or (sc >= 45 and rng.randf() < 0.5)
+	var out := {"sold": buys, "score": sc, "tip": 0, "price": int(k.price), "result": r, "pet": k.duplicate()}
+	if not buys:
+		change_reputation(-0.5 if sc >= 30 else -1.5)
+		return out
+	var tip: int = int(round(int(k.price) * (0.1 if sc >= 90 else (0.05 if sc >= 80 else 0.0))))
+	out.tip = tip
+	sell_kennel_pet(slot)
+	if tip > 0:
+		add_money(tip)
+	add_xp(40 + sc, "eşleşme")
+	change_reputation(2.0 if sc >= 80 else 0.5)
+	# Kötü eşleşme: birkaç gün sonra gerekçesiyle iade
+	if sc < 60 and rng.randf() < 0.55:
+		var bad: Array = r.bad
+		pet_returns.append({"day": day + rng.randi_range(1, 3), "pet": k.duplicate(), "family": applicant.name,
+			"reason": bad[0] if not bad.is_empty() else "Uyum sağlayamadık", "refund": int(int(k.price) * 0.7)})
+	return out
+
+
+func _process_returns() -> void:
+	for rt in pet_returns.duplicate():
+		if int(rt.day) > day:
+			continue
+		pet_returns.erase(rt)
+		var slot := -1
+		for i in kennels.size():
+			if (kennels[i] as Dictionary).is_empty():
+				slot = i
+				break
+		var pet: Dictionary = rt.pet
+		money -= int(rt.refund)
+		money_changed.emit(money)
+		change_reputation(-3.0)
+		if slot >= 0:
+			pet.care = 50.0
+			pet.cared_day = day
+			kennels[slot] = pet
+			kennels_changed.emit()
+		notify.emit("%s, %s'i iade etti: \"%s\". %d ₺ geri ödendi, itibar düştü." % [rt.family, pet.name, rt.reason, int(rt.refund)], "bad")
+		social_post(_social_user(), "%s'i aldığımız pet shop bize uygun olmayan bir dost önerdi... Geri verdik." % pet.name, portrait(str(pet.kind)), rng.randi_range(5, 40))
+
+
 func sell_kennel_pet(slot: int) -> int:
 	var k: Dictionary = kennels[slot]
 	if k.is_empty():
@@ -495,6 +547,7 @@ func new_game() -> void:
 	refill_adoption(true)
 	kennel_reset()
 	_kuid = 1
+	pet_returns = []
 	store_xp = 0
 	licenses = _free_licenses()
 	_reset_stats()
@@ -1295,6 +1348,7 @@ func next_day() -> void:
 	# Gün sonu itibar bonusu: iyi gün geçiren dükkân seviyeye yaklaşır
 	add_xp(int(reputation / 2.0), "itibar")
 	day += 1
+	_process_returns()
 	_adoption_new_day()
 	_kennels_new_day()
 	_social_new_day()
@@ -1319,7 +1373,7 @@ func to_dict() -> Dictionary:
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
 		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
-		"store_xp": store_xp, "licenses": licenses,
+		"store_xp": store_xp, "licenses": licenses, "pet_returns": pet_returns,
 	}
 
 
@@ -1407,6 +1461,10 @@ func from_dict(d: Dictionary) -> bool:
 		o.due = int(o.due)
 		special_orders.append(o)
 	followers = int(d.get("followers", 0))
+	pet_returns = d.get("pet_returns", [])
+	for rt in pet_returns:
+		rt.day = int(rt.day)
+		rt.refund = int(rt.refund)
 	# Ruhsatlardan önceki kayıtlar: oyuncunun elinden bir şey alınmasın, hepsi açık gelir
 	if d.has("licenses"):
 		store_xp = int(d.get("store_xp", 0))
@@ -1436,7 +1494,7 @@ func from_dict(d: Dictionary) -> bool:
 		if not k.is_empty() and KENNEL_KINDS.has(str(k.get("kind", ""))):
 			kennels[i] = {"uid": int(k.uid), "kind": str(k.kind), "name": str(k.name), "age": str(k.get("age", "")),
 				"price": int(k.price), "care": float(k.get("care", 60.0)), "cared_day": int(k.get("cared_day", 0)), "day": int(k.get("day", 1)),
-				"asi": bool(k.get("asi", false))}
+				"asi": bool(k.get("asi", false)), "trait": str(k.get("trait", PetMatch.random_trait(rng)))}
 	_kuid = int(d.get("kuid", 1))
 	vet_day = int(d.get("vet_day", 0))
 	social = []
