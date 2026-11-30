@@ -201,19 +201,63 @@ func _new_game() -> void:
 		body.add_child(row)
 		var yes := Button.new()
 		yes.text = "Evet, sıfırdan başla"
-		yes.pressed.connect(func():
-			Game.delete_save()
-			Game.new_game()
-			_go())
+		yes.pressed.connect(_pick_mode)
 		row.add_child(yes)
 		var no := Button.new()
 		no.text = "Vazgeç"
 		no.pressed.connect(_close_panel)
 		row.add_child(no)
 		return
-	Game.new_game()
-	_go()
+	_pick_mode()
 
+
+## Zorluk modu seçimi: Orta, Zor, Kaos kartları
+func _pick_mode() -> void:
+	var body := _open_panel("Mod seç")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	body.add_child(row)
+	var cols := {"orta": Color(0.18, 0.62, 0.66), "zor": Color(0.85, 0.5, 0.15), "kaos": Color(0.85, 0.2, 0.3)}
+	for id in ["orta", "zor", "kaos"]:
+		var m: Dictionary = Game.MODES[id]
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(215, 230)
+		card.focus_mode = Control.FOCUS_NONE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.06, 0.09, 0.11, 0.95)
+		sb.border_color = cols[id]
+		sb.set_border_width_all(3)
+		sb.border_width_top = 10
+		sb.set_corner_radius_all(18)
+		var hv := sb.duplicate()
+		hv.bg_color = Color(cols[id], 0.25)
+		card.add_theme_stylebox_override("normal", sb)
+		card.add_theme_stylebox_override("hover", hv)
+		card.add_theme_stylebox_override("pressed", hv)
+		var vb := VBoxContainer.new()
+		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vb.offset_left = 16
+		vb.offset_right = -16
+		vb.offset_top = 22
+		vb.offset_bottom = -12
+		vb.add_theme_constant_override("separation", 8)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(vb)
+		var t := _lbl(str(m.name).to_upper(), 30, cols[id].lightened(0.25))
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(t)
+		var d := _lbl(str(m.desc), 16, Color(0.85, 0.9, 0.93))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(d)
+		var st := _lbl("Başlangıç %d ₺ · XP ×%.1f" % [int(m.money), float(m.xp)], 14, Color(0.6, 0.7, 0.75))
+		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(st)
+		card.pressed.connect(func():
+			Game.delete_save()
+			Game.new_game(id)
+			_go())
+		row.add_child(card)
 
 func _open_panel(title: String) -> VBoxContainer:
 	_close_panel()

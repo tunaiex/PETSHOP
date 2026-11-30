@@ -109,6 +109,16 @@ var time_scale: float = 1.0
 var rng := RandomNumberGenerator.new()
 
 var _accum: float = 0.0
+## Zorluk modu: yeni oyunda seçilir, kayıtla saklanır
+const MODES := {
+	"orta": {"name": "Orta", "desc": "Dengeli: rahat başlangıç, normal kira ve müşteri.", "money": 4000, "rent": 1.0, "spawn": 1.0,
+		"thief": 1.0, "mishap": 1.0, "rep_loss": 1.0, "xp": 1.0, "power": 0.18, "rain": 0.12, "picky": 1.0},
+	"zor": {"name": "Zor", "desc": "Az para, yüksek kira, titiz müşteriler. Her hata pahalı.", "money": 2500, "rent": 1.35, "spawn": 0.9,
+		"thief": 1.6, "mishap": 1.4, "rep_loss": 1.4, "xp": 1.25, "power": 0.25, "rain": 0.18, "picky": 1.35},
+	"kaos": {"name": "Kaos", "desc": "Kalabalık, hırsızlar, kaçan hamsterler, çamur, taşan akvaryumlar, elektrik kesintisi. Yayın için!",
+		"money": 5000, "rent": 1.1, "spawn": 1.8, "thief": 3.0, "mishap": 3.5, "rep_loss": 1.0, "xp": 1.6, "power": 0.45, "rain": 0.4, "picky": 1.0},
+}
+var mode: String = "orta"
 var store_xp: int = 0            ## dükkân deneyimi (LicenseDB.LEVEL_XP)
 var tutorial_step: int = -1      ## ilk gün rehberinin adımı (-1: bitti)
 var daily_goals: Array = []      ## bugünün hedefleri (Goals.make_daily)
@@ -258,7 +268,7 @@ func price_reject_chance(id: String) -> float:
 	var m := get_markup(id)
 	if m <= 1.0:
 		return -(1.0 - m) * 0.8
-	return clampf((m - 1.0) * 0.9, 0.0, 0.95)
+	return clampf((m - 1.0) * 0.9 * float(mode_cfg().picky), 0.0, 0.95)
 
 
 func set_kennel_price(slot: int, price: int) -> void:
@@ -522,12 +532,18 @@ func _adoption_new_day() -> void:
 		refill_adoption()
 
 
-func new_game() -> void:
+func mode_cfg() -> Dictionary:
+	return MODES.get(mode, MODES.orta)
+
+
+func new_game(new_mode: String = "") -> void:
+	if new_mode != "" and MODES.has(new_mode):
+		mode = new_mode
 	_accum = 0.0
 	time_scale = 1.0
 	staff_spent.clear()
 	weather = "gunesli"
-	money = START_MONEY
+	money = int(mode_cfg().money)
 	vet_day = 0
 	markup = {}
 	social = []
@@ -666,7 +682,7 @@ func add_xp(n: int, _reason: String = "") -> void:
 	if n <= 0:
 		return
 	var before := store_level()
-	store_xp += n
+	store_xp += int(round(n * float(mode_cfg().xp)))
 	xp_changed.emit(store_xp)
 	var after := store_level()
 	for lv in range(before + 1, after + 1):
@@ -989,7 +1005,7 @@ func roll_day(keep_weather: bool = false) -> void:
 	if not keep_weather:
 		var r: float = rng.randf()
 		var can_rain := day > 1 and weather != "yagmurlu"
-		if can_rain and r < 0.12:
+		if can_rain and r < float(mode_cfg().rain):
 			weather = "yagmurlu"
 		else:
 			weather = "gunesli" if day == 1 or r < 0.76 else "bulutlu"
@@ -999,7 +1015,7 @@ func roll_day(keep_weather: bool = false) -> void:
 	for id in ProductDB.ids():
 		price_mult[id] = snapped(rng.randf_range(0.8, 1.25), 0.05)
 	events_today = {}
-	if rng.randf() < 0.18:
+	if rng.randf() < float(mode_cfg().power):
 		events_today["power_at"] = rng.randi_range(OPEN_MINUTE + 60, CLOSE_MINUTE - 120)
 		events_today["power_len"] = rng.randi_range(40, 90)
 	if day > 1 and rng.randf() < 0.15:
@@ -1338,6 +1354,8 @@ func add_stock(id: String, n: int) -> void:
 
 
 func change_reputation(d: float) -> void:
+	if d < 0.0:
+		d *= float(mode_cfg().rep_loss)
 	reputation = clamp(reputation + d, 0.0, 100.0)
 
 
@@ -1376,7 +1394,7 @@ func daily_expenses() -> Dictionary:
 				elec += 3
 			if t.get("heater_on", false):
 				elec += int(max(0.0, t.heater - TankSim.ROOM_TEMP) * 4.0)
-	var rent: int = RENT + RENT_GROWTH * (day - 1) + 150 * shop_level
+	var rent: int = int((RENT + RENT_GROWTH * (day - 1) + 150 * shop_level) * float(mode_cfg().rent))
 	var salary := 0
 	for k in employees:
 		if employees[k]:
@@ -1494,7 +1512,7 @@ func to_dict() -> Dictionary:
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
 		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
-		"store_xp": store_xp, "licenses": licenses, "pet_returns": pet_returns,
+		"store_xp": store_xp, "licenses": licenses, "pet_returns": pet_returns, "mode": mode,
 		"tutorial_step": tutorial_step, "daily_goals": daily_goals, "goals_day": goals_day, "lifetime": lifetime,
 		"achievements": achievements,
 	}
@@ -1584,6 +1602,7 @@ func from_dict(d: Dictionary) -> bool:
 		o.due = int(o.due)
 		special_orders.append(o)
 	followers = int(d.get("followers", 0))
+	mode = str(d.get("mode", "orta")) if MODES.has(str(d.get("mode", "orta"))) else "orta"
 	tutorial_step = int(d.get("tutorial_step", -1))
 	daily_goals = d.get("daily_goals", [])
 	goals_day = int(d.get("goals_day", 0))

@@ -208,7 +208,7 @@ func _refresh_level() -> void:
 	if _lv_lbl == null:
 		return
 	var pr: Array = LicenseDB.progress(Game.store_xp)
-	_lv_lbl.text = "Sv %d" % Game.store_level()
+	_lv_lbl.text = "Sv %d" % Game.store_level() + ("" if Game.mode == "orta" else " · " + str(Game.mode_cfg().name).to_upper())
 	var target: float = 100.0 * float(pr[0]) / float(maxi(1, pr[1]))
 	var tw := _xp_bar.create_tween()
 	tw.tween_property(_xp_bar, "value", target, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

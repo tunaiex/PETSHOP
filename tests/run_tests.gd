@@ -48,6 +48,7 @@ func _process(_delta: float) -> bool:
 			_test_achievements(game)
 			_test_mishaps(game)
 			_test_calendar()
+			_test_modes(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -333,6 +334,20 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_modes(game: Node) -> void:
+	game.new_game("kaos")
+	check(game.mode == "kaos" and game.money == int(game.MODES.kaos.money), "Kaos modu başlangıç parası")
+	var x0: int = game.store_xp
+	game.add_xp(100)
+	check(game.store_xp - x0 == 160, "Kaos modunda XP çarpanı")
+	var d: Dictionary = game.to_dict()
+	game.new_game("zor")
+	check(game.mode == "zor" and game.daily_expenses().rent > game.RENT, "Zor modda kira yüksek")
+	game.from_dict(d)
+	check(game.mode == "kaos", "Mod kayıtla saklanır")
+	game.new_game("orta")
 
 
 func _test_calendar() -> void:

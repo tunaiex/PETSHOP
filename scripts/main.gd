@@ -79,6 +79,11 @@ func _on_phase(p: String) -> void:
 
 var checkout: Checkout     ## kasadaki aktif satış (pazarlıksız)
 var twitch: TwitchChat     ## yayıncı modu (Twitch sohbeti)
+
+
+## Kaos modunda dükkân daha kalabalık olabilir
+func max_customers() -> int:
+	return MAX_CUSTOMERS + (4 if Game.mode == "kaos" else 0)
 var _viewer_t: float = 3.0
 
 
@@ -87,7 +92,7 @@ func _spawn_viewers(delta: float) -> void:
 	if twitch == null or twitch.queue.is_empty() or Game.phase != "open":
 		return
 	_viewer_t -= delta
-	if _viewer_t > 0.0 or customers.size() >= MAX_CUSTOMERS:
+	if _viewer_t > 0.0 or customers.size() >= max_customers():
 		return
 	_viewer_t = Game.rng.randf_range(8.0, 14.0)
 	var v: Dictionary = twitch.take_viewer()
@@ -137,7 +142,7 @@ func _process(delta: float) -> void:
 		_spawn_timer -= delta * Game.time_scale
 		if _spawn_timer <= 0.0:
 			_spawn_timer = _next_spawn_delay()
-			if customers.size() < MAX_CUSTOMERS:
+			if customers.size() < max_customers():
 				_spawn_varied()
 	elif Game.phase == "closing" and not customers.is_empty() and Game.minute >= Game.CLOSE_MINUTE + 45:
 		# Kapanıştan 45 dk sonra kalan herkes çıkar.
@@ -161,6 +166,7 @@ func _next_spawn_delay() -> float:
 		minutes *= 1.0 - float(Game.campaign.pct) / 100.0 * 1.5
 	minutes *= 1.0 - min(Game.followers / 2500.0, 0.4)
 	minutes /= float(Game.event_today.get("spawn", 1.0))
+	minutes /= float(Game.mode_cfg().spawn)
 	var dusk: float = smoothstep(17.5 * 60.0, 19.0 * 60.0, Game.minute)
 	minutes *= 1.0 + dusk * 0.5
 	# Gün içi yoğunluk: sabah sakin, öğlen (12-15) kalabalık
@@ -218,14 +224,14 @@ func _spawn_varied() -> void:
 			return
 	var c := spawn_customer()
 	# Bazen çift, anne-çocuk ya da arkadaş grubu gelir: biri hemen arkasından girer
-	if Game.rng.randf() < 0.28 and customers.size() < MAX_CUSTOMERS - 1:
+	if Game.rng.randf() < 0.28 and customers.size() < max_customers() - 1:
 		var n: int = 1 if Game.rng.randf() < 0.75 else 2
 		for i in n:
 			get_tree().create_timer(1.2 + i * 1.1).timeout.connect(func():
-				if Game.phase == "open" and customers.size() < MAX_CUSTOMERS:
+				if Game.phase == "open" and customers.size() < max_customers():
 					spawn_customer(false))
 	var r: float = Game.rng.randf()
-	if r < 0.06 and not shop.shelves.is_empty():
+	if r < 0.06 * float(Game.mode_cfg().thief) and not shop.shelves.is_empty():
 		c.make_thief()
 	elif r < 0.16 + float(Game.event_today.get("child", 0.0)):
 		c.make_child()

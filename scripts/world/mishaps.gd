@@ -41,7 +41,8 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
-	_t = _rng.randf_range(CHECK_EVERY.x, CHECK_EVERY.y)
+	var mm: float = float(Game.mode_cfg().mishap)
+	_t = _rng.randf_range(CHECK_EVERY.x, CHECK_EVERY.y) / mm
 	var options: Array = []
 	if _hamster == null and _has_hamster():
 		options.append("hamster")
@@ -49,7 +50,7 @@ func _process(delta: float) -> void:
 		options += ["mud", "mud"]
 	if not shop.shelves.is_empty() and _messes.size() < 3:
 		options.append("spill")
-	if options.is_empty() or _rng.randf() < 0.35:
+	if options.is_empty() or _rng.randf() < 0.35 / mm:
 		return
 	match str(options[_rng.randi_range(0, options.size() - 1)]):
 		"hamster":
