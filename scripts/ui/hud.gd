@@ -2267,6 +2267,7 @@ func open_menu() -> void:
 	_btn(body, "Devam et", close_panel)
 	_btn(body, "Fiyat listesi (satış fiyatları)", open_prices)
 	_btn(body, "Nasıl oynanır?", show_help)
+	_btn(body, "Yayıncı modu (Twitch)", open_streamer)
 	_btn(body, "Kaydet", func(): Game.save_game(); toast("Kaydedildi.", "good"))
 	_btn(body, "Ana menü", func():
 		Game.save_game()
@@ -2275,6 +2276,54 @@ func open_menu() -> void:
 		Game.delete_save()
 		Game.new_game()
 		get_tree().reload_current_scene.call_deferred())
+
+
+## Yayıncı modu: Twitch kanal adını gir, sohbet okunur; izleyiciler !gel yazınca adlarıyla
+## müşteri olarak gelir, yazdıkları kafalarının üstünde balon olur, !isim ile yavrulara ad verir.
+func open_streamer() -> void:
+	var body := _open("Yayıncı Modu (Twitch)", 760)
+	var tw: TwitchChat = main.twitch if main else null
+	var st := _lbl("", 20, C_WARN)
+	var refresh := func():
+		if tw == null:
+			return
+		var c: Color = C_GOOD if tw.state == "bağlı" else (C_WARN if tw.state == "bağlanıyor" else Color(0.7, 0.75, 0.8))
+		st.add_theme_color_override("font_color", c)
+		st.text = "Durum: %s%s · sırada %d izleyici" % [tw.state, (" (#" + tw.channel + ")") if tw.channel != "" else "", tw.queue.size()]
+	refresh.call()
+	body.add_child(st)
+	var row := _row(body)
+	var le := LineEdit.new()
+	le.placeholder_text = "kanal adın (ör. aegeanpet)"
+	le.text = str(Game.settings.get("twitch_channel", ""))
+	le.max_length = 25
+	le.custom_minimum_size = Vector2(360, 46)
+	row.add_child(le)
+	_btn(row, "Bağlan", func():
+		var ch := le.text.strip_edges().to_lower()
+		if ch == "" or tw == null:
+			return
+		Game.settings["twitch_channel"] = ch
+		tw.start(ch)
+		refresh.call())
+	_btn(row, "Kapat", func():
+		Game.settings["twitch_channel"] = ""
+		if tw:
+			tw.stop()
+		refresh.call())
+	if tw:
+		tw.status_changed.connect(func(_s): if is_instance_valid(st): refresh.call())
+	var help := _lbl("""Twitch hesabı ya da şifre gerekmez; oyun sohbeti sadece okur.
+
+İzleyici komutları:
+• !gel  →  izleyici sıraya girer, dükkân açıkken adıyla müşteri olarak gelir
+• !isim Pamuk  →  getireceğin sıradaki köpek/kedi yavrusunun adı olur
+• Dükkândaki izleyicinin sohbete yazdıkları kafasının üstünde balon olarak çıkar
+
+Küfürlü kelimeler *** olarak gizlenir. Aynı izleyici 5 dakikada bir müşteri olabilir.""", 18, Color(0.82, 0.88, 0.9))
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size.x = 700
+	body.add_child(help)
 
 
 func show_help() -> void:

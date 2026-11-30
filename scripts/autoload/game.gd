@@ -143,6 +143,7 @@ const KENNEL_KINDS := {
 }
 var kennels: Array = []
 var _kuid: int = 1
+var pet_name_queue: Array = []   ## yayıncı modu: izleyicilerin önerdiği isimler {"name","by"}
 
 
 func kennel_reset() -> void:
@@ -159,7 +160,12 @@ func order_kennel_pet(slot: int, kind: String) -> bool:
 	if not spend(int(info.buy)):
 		return false
 	var names: Array = info.names
-	kennels[slot] = {"uid": _kuid, "kind": kind, "name": names[randi() % names.size()], "age": info.ages[randi() % info.ages.size()],
+	var pet_name: String = names[randi() % names.size()]
+	if not pet_name_queue.is_empty():
+		var v: Dictionary = pet_name_queue.pop_front()
+		pet_name = str(v.name)
+		notify.emit("Yeni yavrunun adını %s koydu: %s!" % [v.by, pet_name], "good")
+	kennels[slot] = {"uid": _kuid, "kind": kind, "name": pet_name, "age": info.ages[randi() % info.ages.size()],
 		"price": int(info.value), "care": 70.0, "cared_day": 0, "day": day}
 	_kuid += 1
 	kennels_changed.emit()

@@ -226,6 +226,58 @@ func make_thief() -> void:
 	_to_visit = _to_visit.slice(0, 1)
 
 
+# ------------------------------------------------------------------ Twitch izleyicisi
+var twitch_user: String = ""     ## yayıncı modunda bu müşteri bir izleyici
+var _name_tag: Label3D
+var _chat_tag: Label3D
+var _chat_t: float = 0.0
+
+
+## İzleyici müşteri: başının üstünde Twitch rengiyle adı, sohbet yazdıkça konuşma balonu
+func make_viewer(user: String, display: String, col: Color) -> void:
+	twitch_user = user
+	profile = profile.duplicate()
+	profile.title = display
+	_name_tag = Label3D.new()
+	_name_tag.text = display
+	_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_name_tag.font_size = 30
+	_name_tag.pixel_size = 0.0026
+	_name_tag.outline_size = 9
+	_name_tag.modulate = col.lightened(0.15)
+	_name_tag.outline_modulate = Color(0.03, 0.04, 0.06)
+	_name_tag.position = Vector3(0, 2.0, 0)
+	add_child(_name_tag)
+	_chat_tag = Label3D.new()
+	_chat_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_chat_tag.font_size = 26
+	_chat_tag.pixel_size = 0.0025
+	_chat_tag.outline_size = 8
+	_chat_tag.outline_modulate = Color(0.03, 0.04, 0.06)
+	_chat_tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_chat_tag.width = 420
+	_chat_tag.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_chat_tag.position = Vector3(0, 2.12, 0)
+	_chat_tag.visible = false
+	add_child(_chat_tag)
+	voice_line.call_deferred(1)
+
+
+func chat_bubble(text: String) -> void:
+	if _chat_tag == null or text.strip_edges() == "":
+		return
+	_chat_tag.text = text
+	_chat_tag.visible = true
+	_chat_t = 6.0
+
+
+func _tick_viewer(delta: float) -> void:
+	if _chat_tag and _chat_t > 0.0:
+		_chat_t -= delta
+		if _chat_t <= 0.0:
+			_chat_tag.visible = false
+
+
 func make_child() -> void:
 	kind = "child"
 	profile = {"title": "Çocuk", "patience": 1.0, "stingy": 1.0, "picky": 0.0}
@@ -574,6 +626,8 @@ func _process(delta: float) -> void:
 		if _bubble_timer <= 0.0 and state != State.REGISTER:
 			_bubble.text = ""
 	var moving := _follow_path(delta * Game.time_scale)
+	if twitch_user != "":
+		_tick_viewer(delta)
 	if carry.cart_mode:
 		# Hedefe 0,9 m kala araba yana çekilir (rafa gömülmesin)
 		var left := 0.0

@@ -29,6 +29,18 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.main = self
 	add_child(hud)
+	twitch = TwitchChat.new()
+	twitch.name = "Twitch"
+	add_child(twitch)
+	twitch.joined_queue.connect(func(display: String, place: int):
+		hud.toast("%s müşteri sırasına girdi (%d. sırada)" % [display, place], "info"))
+	twitch.status_changed.connect(func(st: String):
+		if st == "bağlı":
+			hud.toast("Twitch sohbetine bağlandı: #%s · izleyiciler !gel yazsın" % twitch.channel, "good")
+		elif st == "koptu":
+			hud.toast("Twitch bağlantısı koptu, yeniden deneniyor...", "warn"))
+	if str(Game.settings.get("twitch_channel", "")) != "":
+		twitch.start(str(Game.settings.twitch_channel))
 	shop.hud = hud
 	# Oyuna dışarıda, kaldırımda, dükkâna bakarak başlanır.
 	player = Player.new()
@@ -66,6 +78,22 @@ func _on_phase(p: String) -> void:
 
 
 var checkout: Checkout     ## kasadaki aktif satış (pazarlıksız)
+var twitch: TwitchChat     ## yayıncı modu (Twitch sohbeti)
+var _viewer_t: float = 3.0
+
+
+## Sırada izleyici varsa ~10 sn'de bir onu adıyla müşteri olarak getirir
+func _spawn_viewers(delta: float) -> void:
+	if twitch == null or twitch.queue.is_empty() or Game.phase != "open":
+		return
+	_viewer_t -= delta
+	if _viewer_t > 0.0 or customers.size() >= MAX_CUSTOMERS:
+		return
+	_viewer_t = Game.rng.randf_range(8.0, 14.0)
+	var v: Dictionary = twitch.take_viewer()
+	var c := spawn_customer()
+	c.make_viewer(str(v.user), str(v.display), v.color)
+	twitch.in_shop[str(v.user)] = c
 
 
 ## Müşteri sepetini tezgâha bırakınca ürünler dizilir; oyuncu dokunarak okutur
@@ -94,6 +122,7 @@ func _update_checkout() -> void:
 
 func _process(delta: float) -> void:
 	_update_checkout()
+	_spawn_viewers(delta)
 	if Game.phase == "open" and not _inspector_spawned and Game.events_today.has("inspector_at") and Game.minute >= int(Game.events_today.inspector_at):
 		_inspector_spawned = true
 		var ins := spawn_customer()
@@ -310,6 +339,8 @@ func complete_sale(c: Customer, price: int) -> void:
 	if not is_instance_valid(c) or c.carry.paid or not c.is_waiting_at_register():
 		return
 	c.validate_basket()
+	if c.twitch_user != "":
+		Game.notify.emit("%s alışverişini bitirdi: %d ₺. Teşekkürler!" % [c.profile.title, price], "good")
 	var fair: int = c.basket_value()
 	var sick_sold := false
 	var touched := {}

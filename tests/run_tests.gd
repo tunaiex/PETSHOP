@@ -42,6 +42,7 @@ func _process(_delta: float) -> bool:
 			_test_save(game)
 			_test_safe_save(game)
 			_test_licenses(game)
+			_test_twitch(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -327,6 +328,28 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_twitch(game: Node) -> void:
+	game.new_game()
+	var tw: Node = load("res://scripts/world/twitch_chat.gd").new()
+	root.add_child(tw)
+	tw._handle("@badge-info=;color=#1E90FF;display-name=AliVeli;mod=0 :aliveli!aliveli@aliveli.tmi.twitch.tv PRIVMSG #kanal :!gel")
+	check(tw.queue.size() == 1 and tw.queue[0].display == "AliVeli", "IRC satırından !gel ile sıraya girdi")
+	tw.receive("aliveli", "AliVeli", Color.WHITE, "!gel")
+	check(tw.queue.size() == 1, "Aynı izleyici iki kez sıraya girmez")
+	var v: Dictionary = tw.take_viewer()
+	check(v.user == "aliveli" and tw.queue.is_empty(), "Sıradaki izleyici alındı")
+	tw.receive("aliveli", "AliVeli", Color.WHITE, "!gel")
+	check(tw.queue.is_empty(), "İzleyici 5 dk dolmadan tekrar gelemez")
+	tw.receive("zeynep", "Zeynep", Color.WHITE, "!isim pamuk")
+	game.money = 50000
+	game.licenses.append("kopek")
+	game.order_kennel_pet(0, "shiba")
+	check(str(game.kennels[0].name) == "Pamuk", "İzleyicinin önerdiği isim yavruya verildi")
+	var cl: String = tw.clean("amk eksik götür ananas siktir")
+	check(cl == "*** eksik götür ananas ***", "Küfür süzgeci masum kelimelere dokunmaz (%s)" % cl)
+	tw.queue_free()
 
 
 func _test_licenses(game: Node) -> void:
