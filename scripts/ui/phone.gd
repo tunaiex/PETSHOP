@@ -41,6 +41,7 @@ const TABS := [
 	["customers", "Müşteri", "draw:users"],
 	["finance", "Finans", "draw:wallet"],
 	["social", "PatiGram", "draw:heart"],
+	["album", "Albüm", "draw:star"],
 ]
 
 ## Kart üstündeki görsel zemini: yaşam alanına göre renk
@@ -479,6 +480,8 @@ func show_tab(t: String) -> void:
 		_build_store()
 	elif t == "licenses":
 		_build_licenses()
+	elif t == "album":
+		_build_album()
 	elif t == "social":
 		_build_social()
 	else:
@@ -887,6 +890,86 @@ func _lock_row(vb: VBoxContainer, kind: String, id: String, card: Control) -> bo
 	row.add_child(b)
 	vb.add_child(row)
 	return true
+
+
+## Albüm: satılan her tür bir kart (satılmayanlar gölge), üstte başarımlar
+func _build_album() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.add_child(scroll)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 12)
+	scroll.add_child(vb)
+	var pct: int = Game.album_pct()
+	var head := PanelContainer.new()
+	head.add_theme_stylebox_override("panel", _box(C_NAV, 22, 16))
+	var hv := VBoxContainer.new()
+	head.add_child(hv)
+	hv.add_child(_lbl("Koleksiyon Albümü  %%%d" % pct, 26, Color.WHITE, true))
+	hv.add_child(_lbl("Sattığın her tür albüme girer. Başarımlar: %d / %d" % [Game.achievements.size(), AchievementDB.LIST.size()], 14, Color(1, 1, 1, 0.75)))
+	vb.add_child(head)
+	vb.add_child(_lbl("Başarımlar", 20, C_INK, true))
+	var ag := GridContainer.new()
+	ag.columns = 3
+	ag.add_theme_constant_override("h_separation", 10)
+	ag.add_theme_constant_override("v_separation", 10)
+	vb.add_child(ag)
+	for a in AchievementDB.LIST:
+		var got: bool = a.id in Game.achievements
+		var c := PanelContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_stylebox_override("panel", _box(C_CARD if got else Color("eef1f3"), 14, 10, C_GREEN if got else C_LINE))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 8)
+		c.add_child(hb)
+		hb.add_child(PhoneIcon.make("star" if got else "lock", Color("f2b33d") if got else C_MUTED, 30))
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", -2)
+		tv.add_child(_lbl(str(a.name), 16, C_INK if got else C_MUTED, true))
+		var d := _lbl("%s · %s" % [a.desc, money(int(a.reward))], 12, C_MUTED)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size.x = 150
+		tv.add_child(d)
+		hb.add_child(tv)
+		ag.add_child(c)
+	vb.add_child(_lbl("Türler", 20, C_INK, true))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	vb.add_child(grid)
+	var sold: Dictionary = Game.lifetime.get("species", {})
+	for id in AchievementDB.album_ids(FishDB.ids(), Game.KENNEL_KINDS.keys()):
+		var n: int = int(sold.get(id, 0))
+		var kennel: bool = Game.KENNEL_KINDS.has(id)
+		var c := PanelContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_stylebox_override("panel", _box(C_CARD, 14, 8, C_GREEN if n > 0 else C_LINE))
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		c.add_child(cv)
+		var img: Control
+		if kennel and Game.portrait(id) != "":
+			var tr := TextureRect.new()
+			tr.texture = load(Game.portrait(id))
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr.custom_minimum_size = Vector2(0, 70)
+			img = tr
+		else:
+			img = _visual("fish_" + id, "box", C_PRIMARY, 70)
+		if n == 0:
+			img.modulate = Color(0, 0, 0, 0.55)    # gölge: henüz satılmadı
+		cv.add_child(img)
+		var nm: String = Game.KENNEL_KINDS[id].title if kennel else FishDB.display_name(id)
+		var l := _lbl(nm if n > 0 else "?", 13, C_INK if n > 0 else C_MUTED, n > 0)
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.clip_text = true
+		cv.add_child(l)
+		cv.add_child(_lbl("%d satıldı" % n if n > 0 else "satılmadı", 11, C_MUTED))
+		grid.add_child(c)
 
 
 ## Ruhsatlar sekmesi: dükkân seviyesi, XP çubuğu ve ruhsat kartları

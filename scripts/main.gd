@@ -340,6 +340,7 @@ func complete_sale(c: Customer, price: int) -> void:
 		return
 	c.validate_basket()
 	if c.twitch_user != "":
+		Game.lifetime.viewer_sales = int(Game.lifetime.get("viewer_sales", 0)) + 1
 		Game.notify.emit("%s alışverişini bitirdi: %d ₺. Teşekkürler!" % [c.profile.title, price], "good")
 	var fair: int = c.basket_value()
 	var sick_sold := false
@@ -349,6 +350,8 @@ func complete_sale(c: Customer, price: int) -> void:
 		if item.type == "fish":
 			var t: Dictionary = Game.tanks[int(item.tank)]
 			var f: Dictionary = find_fish(int(item.tank), int(item.uid))
+			if not f.is_empty() and f.get("rare", false):
+				Game.lifetime.rare_sold = int(Game.lifetime.get("rare_sold", 0)) + 1
 			if not f.is_empty() and f.health < 60.0:
 				sick_sold = true
 				if Game.rng.randf() < 0.7:

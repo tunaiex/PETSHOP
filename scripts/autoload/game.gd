@@ -19,6 +19,7 @@ signal xp_changed(xp: int)
 signal level_up(level: int)
 signal licenses_changed()
 signal goals_changed()
+signal achievement(info: Dictionary)
 
 const SAVE_PATH := "user://kayit.json"
 const OPEN_MINUTE := 9 * 60
@@ -113,6 +114,7 @@ var tutorial_step: int = -1      ## ilk gün rehberinin adımı (-1: bitti)
 var daily_goals: Array = []      ## bugünün hedefleri (Goals.make_daily)
 var goals_day: int = 0
 var lifetime: Dictionary = {}    ## toplam: sales, revenue, kennel_sales, species {id: adet}
+var achievements: Array = []     ## açılan başarım id'leri
 var _goal_t: float = 0.0
 var licenses: Array = []         ## sahip olunan ruhsat id'leri
 
@@ -358,6 +360,7 @@ func match_sale(slot: int, applicant: Dictionary) -> Dictionary:
 		return {"sold": false, "score": 0}
 	var r: Dictionary = PetMatch.score(applicant, k)
 	var sc: int = int(r.score)
+	lifetime.best_match = maxi(int(lifetime.get("best_match", 0)), sc)
 	var buys: bool = sc >= 65 or (sc >= 45 and rng.randf() < 0.5)
 	var out := {"sold": buys, "score": sc, "tip": 0, "price": int(k.price), "result": r, "pet": k.duplicate()}
 	if not buys:
@@ -564,6 +567,7 @@ func new_game() -> void:
 	daily_goals = []
 	goals_day = 0
 	lifetime = {"sales": 0, "revenue": 0, "kennel_sales": 0, "species": {}}
+	achievements = []
 	_reset_stats()
 	roll_day()
 	_social_seed()
@@ -598,6 +602,34 @@ func check_goals() -> void:
 			changed = true
 	if changed:
 		goals_changed.emit()
+	check_achievements()
+
+
+## Albüm doluluk yüzdesi (satılmış tür sayısı / toplam)
+func album_pct() -> int:
+	var ids: Array = AchievementDB.album_ids(FishDB.ids(), KENNEL_KINDS.keys())
+	var sp: Dictionary = lifetime.get("species", {})
+	var n := 0
+	for id in ids:
+		if int(sp.get(id, 0)) > 0:
+			n += 1
+	return int(floor(100.0 * n / max(1, ids.size())))
+
+
+func check_achievements(silent: bool = false) -> void:
+	var s := {"sales": lifetime.get("sales", 0), "revenue": lifetime.get("revenue", 0), "kennel_sales": lifetime.get("kennel_sales", 0),
+		"best_match": lifetime.get("best_match", 0), "rare_sold": lifetime.get("rare_sold", 0), "viewer_sales": lifetime.get("viewer_sales", 0),
+		"day": day, "level": store_level(), "licenses": licenses.size(), "album_pct": album_pct()}
+	for a in AchievementDB.LIST:
+		if a.id in achievements:
+			continue
+		if AchievementDB.value(a.stat, s) >= int(a.goal):
+			achievements.append(a.id)
+			if silent:
+				continue
+			add_money(int(a.reward))
+			add_xp(50, "başarım")
+			achievement.emit(a)
 
 
 func _goal_reward(gl: Dictionary) -> void:
@@ -1460,6 +1492,7 @@ func to_dict() -> Dictionary:
 		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
 		"store_xp": store_xp, "licenses": licenses, "pet_returns": pet_returns,
 		"tutorial_step": tutorial_step, "daily_goals": daily_goals, "goals_day": goals_day, "lifetime": lifetime,
+		"achievements": achievements,
 	}
 
 
@@ -1553,6 +1586,9 @@ func from_dict(d: Dictionary) -> bool:
 	lifetime = d.get("lifetime", {"sales": 0, "revenue": 0, "kennel_sales": 0, "species": {}})
 	if not lifetime.has("species"):
 		lifetime.species = {}
+	achievements = []
+	for a in d.get("achievements", []):
+		achievements.append(str(a))
 	pet_returns = d.get("pet_returns", [])
 	for rt in pet_returns:
 		rt.day = int(rt.day)
@@ -1603,6 +1639,9 @@ func from_dict(d: Dictionary) -> bool:
 	minute = PREP_MINUTE
 	phase = "prep"
 	_reset_stats()
+	# Başarımlardan önceki kayıt: geçmişte hak edilenler sessizce açılır (para yağmuru olmasın)
+	if not d.has("achievements"):
+		check_achievements(true)
 	return true
 
 

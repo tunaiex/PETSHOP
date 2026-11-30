@@ -45,6 +45,7 @@ func _process(_delta: float) -> bool:
 			_test_twitch(game)
 			_test_match(game)
 			_test_goals(game)
+			_test_achievements(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -330,6 +331,26 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_achievements(game: Node) -> void:
+	game.new_game()
+	var got: Array = []
+	var cb := func(a): got.append(a.id)
+	game.achievement.connect(cb)
+	var m0: int = game.money
+	game.record_sale(300, 300)
+	game.check_achievements()
+	check("ilk_satis" in got and game.money > m0 + 300, "İlk satış başarımı açıldı, ödül verildi")
+	game.note_sold("neon")
+	check(game.album_pct() > 0, "Albüm doluluğu artar")
+	game.achievement.disconnect(cb)
+	var d: Dictionary = game.to_dict()
+	d.erase("achievements")
+	d.day = 40
+	var m1: int = game.money
+	game.from_dict(d)
+	check("gun_30" in game.achievements and game.money == int(d.money), "Eski kayıtta hak edilen başarımlar sessizce açılır (para vermez)")
 
 
 func _test_goals(game: Node) -> void:

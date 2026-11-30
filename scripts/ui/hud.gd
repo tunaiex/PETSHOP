@@ -121,6 +121,7 @@ func _ready() -> void:
 	Game.notify.connect(toast)
 	Game.xp_changed.connect(func(_x): _refresh_level())
 	Game.level_up.connect(_on_level_up)
+	Game.achievement.connect(_on_achievement)
 	_refresh_top()
 	_refresh_level()
 
@@ -211,6 +212,38 @@ func _refresh_level() -> void:
 	var target: float = 100.0 * float(pr[0]) / float(maxi(1, pr[1]))
 	var tw := _xp_bar.create_tween()
 	tw.tween_property(_xp_bar, "value", target, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Başarım açıldı: üstte kayarak gelen altın şerit
+func _on_achievement(a: Dictionary) -> void:
+	Sfx.play("good")
+	var pc := PanelContainer.new()
+	var sb := _chip_style(Color(1.0, 0.75, 0.25, 0.9), 18)
+	sb.bg_color = Color(0.12, 0.09, 0.03, 0.94)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	pc.add_child(hb)
+	hb.add_child(PhoneIcon.make("star", C_WARN, 34))
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 0)
+	tv.add_child(_lbl("BAŞARIM AÇILDI: %s" % a.name, 22, C_WARN))
+	tv.add_child(_lbl("%s · +%s ₺" % [a.desc, Aquarium._fmt(int(a.reward))], 16, Color(0.95, 0.9, 0.8)))
+	hb.add_child(tv)
+	_root.add_child(pc)
+	var vp := get_viewport().get_visible_rect().size
+	await get_tree().process_frame
+	pc.position = Vector2((vp.x - pc.size.x) * 0.5, -pc.size.y - 10)
+	var tw := pc.create_tween()
+	tw.tween_property(pc, "position:y", 86.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(3.2)
+	tw.tween_property(pc, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(pc.queue_free)
 
 
 func _on_level_up(lv: int) -> void:
