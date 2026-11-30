@@ -117,7 +117,124 @@ func _ready() -> void:
 	Game.time_changed.connect(func(_m): _refresh_top())
 	Game.phase_changed.connect(func(_p): _refresh_top())
 	Game.notify.connect(toast)
+	Game.xp_changed.connect(func(_x): _refresh_level())
+	Game.level_up.connect(_on_level_up)
 	_refresh_top()
+	_refresh_level()
+
+
+func _refresh_level() -> void:
+	if _lv_lbl == null:
+		return
+	var pr: Array = LicenseDB.progress(Game.store_xp)
+	_lv_lbl.text = "Sv %d" % Game.store_level()
+	var target: float = 100.0 * float(pr[0]) / float(maxi(1, pr[1]))
+	var tw := _xp_bar.create_tween()
+	tw.tween_property(_xp_bar, "value", target, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _on_level_up(lv: int) -> void:
+	_lv_queue.append(lv)
+	if not _celebrating:
+		_next_celebration()
+
+
+func _next_celebration() -> void:
+	if _lv_queue.is_empty():
+		_celebrating = false
+		return
+	_celebrating = true
+	_celebrate(int(_lv_queue.pop_front()))
+
+
+## Seviye atlama kutlaması: ekran kararır, büyük "SEVİYE 3!" zıplayarak gelir, konfeti yağar,
+## açılan ruhsatlar yazılır. Dokununca ya da 4 sn sonra kapanır. (Yayında klip anı.)
+func _celebrate(lv: int) -> void:
+	var ov := Control.new()
+	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ov.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(ov)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.01, 0.03, 0.05, 0.0)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(dim)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	vb.grow_vertical = Control.GROW_DIRECTION_BOTH
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 10)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(vb)
+	var top := _lbl("DÜKKÂN SEVİYE ATLADI", 26, Color(1, 1, 1, 0.85))
+	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(top)
+	var big := _lbl("SEVİYE %d!" % lv, 96, C_WARN)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.add_theme_color_override("font_outline_color", Color(0.25, 0.12, 0.0))
+	big.add_theme_constant_override("outline_size", 18)
+	vb.add_child(big)
+	var news: Array = LicenseDB.unlocked_at(lv)
+	var sub_txt := "Yeni ruhsat alınabilir: " + ", ".join(news.map(func(l): return str(l.name))) if not news.is_empty() else "Müşteriler dükkânı daha çok tanıyor!"
+	var sub := _lbl(sub_txt, 26, Color(0.85, 0.97, 0.98))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+	if not news.is_empty():
+		var hint := _lbl("AkvaPazar > Ruhsat", 20, Color(1, 1, 1, 0.6))
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(hint)
+	# Konfeti: iki yandan fışkırır
+	var vp := get_viewport().get_visible_rect().size
+	for side in [0.0, 1.0]:
+		var cf := CPUParticles2D.new()
+		cf.position = Vector2(vp.x * side, vp.y * 0.85)
+		cf.amount = 90
+		cf.lifetime = 2.6
+		cf.one_shot = true
+		cf.explosiveness = 0.85
+		cf.direction = Vector2(0.55 if side == 0.0 else -0.55, -1)
+		cf.spread = 28.0
+		cf.initial_velocity_min = 700.0
+		cf.initial_velocity_max = 1150.0
+		cf.gravity = Vector2(0, 900)
+		cf.angular_velocity_min = -540.0
+		cf.angular_velocity_max = 540.0
+		cf.scale_amount_min = 6.0
+		cf.scale_amount_max = 11.0
+		var grad := Gradient.new()
+		grad.colors = PackedColorArray([C_WARN, C_GOOD, C_ACCENT, Color(1, 0.4, 0.6), Color(1, 1, 1)])
+		grad.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+		cf.color_initial_ramp = grad
+		ov.add_child(cf)
+		cf.emitting = true
+	Sfx.play("good")
+	Sfx.play("yazar_kasa", -4.0)
+	vb.pivot_offset = vb.size * 0.5
+	vb.scale = Vector2(0.3, 0.3)
+	vb.modulate.a = 0.0
+	var tw := ov.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(dim, "color:a", 0.55, 0.3)
+	tw.tween_property(vb, "modulate:a", 1.0, 0.25)
+	tw.tween_property(vb, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var closed := [false]
+	var close := func():
+		if closed[0]:
+			return
+		closed[0] = true
+		var t2 := ov.create_tween()
+		t2.tween_property(ov, "modulate:a", 0.0, 0.3)
+		t2.tween_callback(ov.queue_free)
+		t2.tween_callback(_next_celebration)
+	ov.gui_input.connect(func(e):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+			close.call())
+	get_tree().create_timer(4.0).timeout.connect(close)
+	# Ortalamayı boyut belli olunca düzelt
+	await get_tree().process_frame
+	if is_instance_valid(vb):
+		vb.pivot_offset = vb.size * 0.5
 
 
 func _make_theme() -> Theme:
@@ -171,6 +288,10 @@ var _day_bar: ProgressBar
 var _stars: Array = []
 var _phase_chip: PanelContainer
 var _brand: Label
+var _lv_lbl: Label
+var _xp_bar: ProgressBar
+var _lv_queue: Array = []        ## sırada bekleyen seviye kutlamaları
+var _celebrating := false
 
 
 func _chip_style(accent: Color = Color(1, 1, 1, 0.08), radius: int = 16) -> StyleBoxFlat:
@@ -250,7 +371,30 @@ func _build_topbar() -> void:
 	var brand := _chip(bar, Color(C_ACCENT, 0.5))
 	brand.add_child(PhoneIcon.make("paw", C_ACCENT.lightened(0.25), 24))
 	_brand = _lbl("", 20, Color(0.85, 0.97, 0.98))
-	brand.add_child(_brand)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 1)
+	bv.add_child(_brand)
+	# Dükkân seviyesi: "Sv 3" + XP çubuğu (yayında hep görünür ilerleme)
+	var lvr := HBoxContainer.new()
+	lvr.add_theme_constant_override("separation", 6)
+	_lv_lbl = _lbl("", 14, C_WARN)
+	lvr.add_child(_lv_lbl)
+	_xp_bar = ProgressBar.new()
+	_xp_bar.show_percentage = false
+	_xp_bar.custom_minimum_size = Vector2(110, 6)
+	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var xbg := StyleBoxFlat.new()
+	xbg.bg_color = Color(1, 1, 1, 0.12)
+	xbg.set_corner_radius_all(3)
+	var xfg := StyleBoxFlat.new()
+	xfg.bg_color = C_WARN
+	xfg.set_corner_radius_all(3)
+	_xp_bar.add_theme_stylebox_override("background", xbg)
+	_xp_bar.add_theme_stylebox_override("fill", xfg)
+	lvr.add_child(_xp_bar)
+	bv.add_child(lvr)
+	brand.add_child(bv)
 	# Para
 	var money := _chip(bar, Color(C_GOOD, 0.55))
 	_money_chip = money.get_parent()
@@ -1542,6 +1686,8 @@ func _fill_catalog(body: VBoxContainer) -> void:
 	for cat in FurnitureDB.CATEGORIES:
 		_section(body, cat[1])
 		for id in FurnitureDB.in_category(cat[0]):
+			if not Game.is_unlocked("furn", id):
+				continue
 			var info: Dictionary = FurnitureDB.item(id)
 			var row := _row(body)
 			var n := _lbl(info.name, 21)
@@ -1650,6 +1796,8 @@ func _fill_products(body: VBoxContainer, target_tank: int) -> void:
 	info0.custom_minimum_size.x = 840
 	body.add_child(info0)
 	for pid in ProductDB.ids():
+		if not Game.is_unlocked("prod", pid):
+			continue
 		var p: Dictionary = ProductDB.get_product(pid)
 		var row := _row(body)
 		var n := _lbl(p.name, 21)
@@ -2184,6 +2332,10 @@ func _fill_kennel(body: VBoxContainer, room: PetKennels, slot: int) -> void:
 		body.add_child(_lbl("Bu bölme boş. Toptancıdan bir yavru getir (bugün gelir).", 22))
 		for kind in Game.KENNEL_KINDS:
 			var info: Dictionary = Game.KENNEL_KINDS[kind]
+			if not Game.is_unlocked("kennel", kind):
+				var lic: Dictionary = LicenseDB.license_for("kennel", kind)
+				body.add_child(_lbl("%s · %s gerekli (seviye %d, AkvaPazar > Ruhsat)" % [info.title, lic.name, int(lic.lv)], 18, Color(0.6, 0.65, 0.7)))
+				continue
 			var row := _row(body)
 			var l := _lbl("%s\nalış %d ₺ · piyasa değeri %d ₺" % [info.title, int(info.buy), int(info.value)], 20)
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL

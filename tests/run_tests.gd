@@ -41,6 +41,7 @@ func _process(_delta: float) -> bool:
 			print("== Kayıt testi ==")
 			_test_save(game)
 			_test_safe_save(game)
+			_test_licenses(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -328,6 +329,35 @@ func _test_adoption(game: Node) -> void:
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
 
 
+func _test_licenses(game: Node) -> void:
+	game.new_game()
+	check(game.store_level() == 1 and game.has_license("tatli_su"), "Yeni oyun seviye 1, tatlı su ruhsatı hazır")
+	check(game.is_unlocked("fish", "lepistes") and not game.is_unlocked("fish", "palyaco"), "Tuzlu su başta kilitli")
+	check(game.is_unlocked("prod", "kopek_etli"), "Mama her zaman açık")
+	check(not game.is_unlocked("kennel", "shiba"), "Köpek ruhsatsız gelmez")
+	check(game.buy_license("kucuk_dostlar") != "", "Seviye yetmeden ruhsat alınamaz")
+	var ups: Array = []
+	var cb := func(lv): ups.append(lv)
+	game.level_up.connect(cb)
+	game.add_xp(260)
+	check(game.store_level() == 2 and ups == [2], "XP ile seviye 2 ve kutlama sinyali")
+	game.level_up.disconnect(cb)
+	game.money = 10000
+	check(game.buy_license("kucuk_dostlar") == "" and game.money == 9600, "Ruhsat parayla alındı")
+	check(game.is_unlocked("fish", "hamster") and game.is_unlocked("furn", "hamster_kafesi"), "Ruhsat türü ve kafesi açtı")
+	var xp0: int = game.store_xp
+	game.record_sale(200, 200)
+	check(game.store_xp > xp0, "Satış XP kazandırır")
+	var d: Dictionary = game.to_dict()
+	game.new_game()
+	game.from_dict(d)
+	check(game.has_license("kucuk_dostlar") and game.store_xp == d.store_xp, "Ruhsat ve XP kayıtla saklanır")
+	d.erase("licenses")
+	d.erase("store_xp")
+	game.from_dict(d)
+	check(game.has_license("nadir") and game.is_unlocked("kennel", "shiba"), "Eski kayıtta her şey açık gelir")
+
+
 func _test_safe_save(game: Node) -> void:
 	game.new_game()
 	game.money = 1111
@@ -343,6 +373,7 @@ func _test_safe_save(game: Node) -> void:
 	game.money = 0
 	check(game.load_game() and game.money == 1111 and game.loaded_from_backup, "Bozuk kayıt yerine yedek yüklendi")
 	check(game._read_save(game.SAVE_PATH).get("money", -1) == 1111, "Yedekten açılınca asıl kayıt onarıldı")
+	check(game._read_save(game.SAVE_BAK).get("money", -1) == 1111, "Bozuk kayıt yedeğin üstüne yazılmadı")
 	game.loaded_from_backup = false
 	# Asıl kayıt hiç yoksa (yeniden adlandırma yarıda kaldı) yedek ya da geçici dosya kullanılır
 	game.delete_save()

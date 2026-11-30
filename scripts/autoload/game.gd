@@ -15,6 +15,9 @@ signal settings_changed()
 signal power_changed(on: bool)
 signal adoption_changed()
 signal kennels_changed()
+signal xp_changed(xp: int)
+signal level_up(level: int)
+signal licenses_changed()
 
 const SAVE_PATH := "user://kayit.json"
 const OPEN_MINUTE := 9 * 60
@@ -103,6 +106,8 @@ var time_scale: float = 1.0
 var rng := RandomNumberGenerator.new()
 
 var _accum: float = 0.0
+var store_xp: int = 0            ## dükkân deneyimi (LicenseDB.LEVEL_XP)
+var licenses: Array = []         ## sahip olunan ruhsat id'leri
 
 
 func _ready() -> void:
@@ -479,9 +484,60 @@ func new_game() -> void:
 	refill_adoption(true)
 	kennel_reset()
 	_kuid = 1
+	store_xp = 0
+	licenses = _free_licenses()
 	_reset_stats()
 	roll_day()
 	_social_seed()
+
+
+# ---------------------------------------------------------------- Seviye ve ruhsatlar
+
+func store_level() -> int:
+	return LicenseDB.level_for_xp(store_xp)
+
+
+## XP ekler; seviye atlanırsa level_up sinyali (HUD kutlama gösterir)
+func add_xp(n: int, _reason: String = "") -> void:
+	if n <= 0:
+		return
+	var before := store_level()
+	store_xp += n
+	xp_changed.emit(store_xp)
+	var after := store_level()
+	for lv in range(before + 1, after + 1):
+		level_up.emit(lv)
+
+
+func has_license(id: String) -> bool:
+	return id in licenses
+
+
+## kind: "fish" | "prod" | "furn" | "kennel". Hiçbir ruhsata bağlı değilse her zaman açık.
+func is_unlocked(kind: String, id: String) -> bool:
+	var l: Dictionary = LicenseDB.license_for(kind, id)
+	return l.is_empty() or has_license(str(l.id))
+
+
+## "" = alındı; yoksa neden alınamadığı
+func buy_license(id: String) -> String:
+	var l: Dictionary = LicenseDB.get_license(id)
+	if l.is_empty():
+		return "Böyle bir ruhsat yok."
+	if has_license(id):
+		return "Bu ruhsat zaten sende."
+	if store_level() < int(l.lv):
+		return "Dükkân seviyesi %d gerekli." % int(l.lv)
+	if not spend(int(l.price)):
+		return "Paran yetmiyor."
+	licenses.append(id)
+	licenses_changed.emit()
+	notify.emit("Ruhsat alındı: %s! AkvaPazar'da yeni ürünler açıldı." % l.name, "good")
+	return ""
+
+
+func _free_licenses() -> Array:
+	return LicenseDB.LICENSES.filter(func(l): return int(l.price) == 0).map(func(l): return str(l.id))
 
 
 # ---------------------------------------------------------------- Mobilya
@@ -1114,6 +1170,7 @@ func change_reputation(d: float) -> void:
 
 func record_sale(amount: int, fair_value: int) -> void:
 	add_money(amount)
+	add_xp(maxi(2, amount / 4) + 5, "satış")
 	Sfx.play("poset", -14.0)
 	stats.sales += 1
 	stats.revenue += amount
@@ -1224,6 +1281,8 @@ func run_contest() -> Dictionary:
 
 
 func next_day() -> void:
+	# Gün sonu itibar bonusu: iyi gün geçiren dükkân seviyeye yaklaşır
+	add_xp(int(reputation / 2.0), "itibar")
 	day += 1
 	_adoption_new_day()
 	_kennels_new_day()
@@ -1249,6 +1308,7 @@ func to_dict() -> Dictionary:
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
 		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
+		"store_xp": store_xp, "licenses": licenses,
 	}
 
 
@@ -1336,6 +1396,18 @@ func from_dict(d: Dictionary) -> bool:
 		o.due = int(o.due)
 		special_orders.append(o)
 	followers = int(d.get("followers", 0))
+	# Ruhsatlardan önceki kayıtlar: oyuncunun elinden bir şey alınmasın, hepsi açık gelir
+	if d.has("licenses"):
+		store_xp = int(d.get("store_xp", 0))
+		licenses = []
+		for l in d.licenses:
+			licenses.append(str(l))
+		for l in _free_licenses():
+			if l not in licenses:
+				licenses.append(l)
+	else:
+		licenses = LicenseDB.all_ids()
+		store_xp = int(LicenseDB.LEVEL_XP[LicenseDB.LEVEL_XP.size() - 3])
 	loan = d.get("loan", {})
 	branches = int(d.get("branches", 0))
 	adoption = []
@@ -1398,7 +1470,8 @@ func save_game() -> bool:
 	if err != OK or _read_save(SAVE_TMP).is_empty():
 		push_warning("Kayıt doğrulanamadı, eski kayıt korunuyor")
 		return false
-	if FileAccess.file_exists(SAVE_PATH):
+	# Eski kayıt sağlamsa yedeğe geçer; bozuksa yedeği ezmesin, silinir
+	if FileAccess.file_exists(SAVE_PATH) and not _read_save(SAVE_PATH).is_empty():
 		_remove(SAVE_BAK)
 		DirAccess.rename_absolute(_abs(SAVE_PATH), _abs(SAVE_BAK))
 	_remove(SAVE_PATH)
@@ -1440,7 +1513,10 @@ func _read_save(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {}
-	var data = JSON.parse_string(f.get_as_text())
+	var j := JSON.new()
+	if j.parse(f.get_as_text()) != OK:
+		return {}
+	var data = j.data
 	return data if typeof(data) == TYPE_DICTIONARY and not (data as Dictionary).is_empty() else {}
 
 

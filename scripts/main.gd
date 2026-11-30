@@ -147,7 +147,7 @@ func _morning_news() -> void:
 		Game.notify.emit("BUGÜN AKVARYUM YARIŞMASI! Kapanışta en güzel tankın puanlanacak.", "warn")
 	var cheap: Array = []
 	for id in FishDB.ids():
-		if float(Game.price_mult.get(id, 1.0)) <= 0.8:
+		if float(Game.price_mult.get(id, 1.0)) <= 0.8 and Game.is_unlocked("fish", id):
 			cheap.append(FishDB.display_name(id))
 	if not cheap.is_empty():
 		Game.notify.emit("Toptancıda indirim: " + ", ".join(cheap.slice(0, 3)), "good")

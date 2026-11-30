@@ -77,6 +77,13 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([P.call(0.5, 0.2), P.call(0.85, 0.72), P.call(0.15, 0.72)]), color)
 		"down":
 			draw_colored_polygon(PackedVector2Array([P.call(0.5, 0.8), P.call(0.85, 0.28), P.call(0.15, 0.28)]), color)
+		"lock":
+			# Asma kilit: halka + gövde + anahtar deliği
+			draw_arc(P.call(0.5, 0.42), 0.2 * s, PI, TAU, 16, color, w * 1.4, true)
+			draw_line(P.call(0.3, 0.42), P.call(0.3, 0.5), color, w * 1.4, true)
+			draw_line(P.call(0.7, 0.42), P.call(0.7, 0.5), color, w * 1.4, true)
+			_round_rect(Rect2(P.call(0.2, 0.48), Vector2(0.6, 0.42) * s), 0.07 * s, color, true)
+			draw_circle(P.call(0.5, 0.66), 0.06 * s, color.darkened(0.6))
 		"star":
 			var pts := PackedVector2Array()
 			for i in 10:

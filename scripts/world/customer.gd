@@ -844,7 +844,9 @@ func _maybe_special_order(t: Dictionary) -> void:
 		return
 	if _rng.randf() > 0.12 or Game.special_orders.size() >= 4:
 		return
-	var pool: Array = FishDB.salt_ids(bool(t.get("salt", false)))
+	var pool: Array = FishDB.salt_ids(bool(t.get("salt", false))).filter(func(x): return Game.is_unlocked("fish", x))
+	if pool.is_empty():
+		return
 	var sp: String = pool[_rng.randi_range(0, pool.size() - 1)]
 	var qty: int = _rng.randi_range(2, 4) if TankSim.space_of(sp) <= 2 else 1
 	var o := {"id": Game.rng.randi(), "name": profile.title, "species": sp, "qty": qty, "ready": Game.day + 1, "due": Game.day + 3}
@@ -1036,6 +1038,7 @@ func finish_sale() -> void:
 	if kind == "special":
 		Game.special_orders.erase(special_order)
 		Game.notify.emit("Özel sipariş teslim edildi!", "good")
+		Game.add_xp(60, "özel sipariş")
 	haggle = null
 	say(["Teşekkürler, iyi günler!", "Kolay gelsin!", "Yine gelirim."][_rng.randi_range(0, 2)])
 	basket.clear()

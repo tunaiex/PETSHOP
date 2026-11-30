@@ -35,6 +35,7 @@ const TABS := [
 	["fish", "Balık", "png:fish_palyaco"],
 	["products", "Ürün", "png:prod_yem"],
 	["furniture", "Mobilya", "png:furn_akvaryum_beyaz"],
+	["licenses", "Ruhsat", "draw:star"],
 	["shop", "Dükkân", "draw:home"],
 	["staff", "Personel", "draw:staff"],
 	["customers", "Müşteri", "draw:users"],
@@ -410,7 +411,7 @@ func _build_nav() -> Control:
 	vb.add_theme_constant_override("separation", 6)
 	scroll.add_child(vb)
 	for t in TABS:
-		if (t[0] in ["fish","products","furniture"]) != laptop_market:
+		if (t[0] in MARKET_TABS) != laptop_market:
 			continue
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(82, 78)
@@ -458,8 +459,11 @@ func _style_nav() -> void:
 
 # ------------------------------------------------------------------ sekmeler
 
+const MARKET_TABS := ["fish", "products", "furniture", "licenses"]
+
+
 func show_tab(t: String) -> void:
-	if (t in ["fish","products","furniture"]) != laptop_market:
+	if (t in MARKET_TABS) != laptop_market:
 		return
 	if t != tab:
 		filter = "all"
@@ -473,6 +477,8 @@ func show_tab(t: String) -> void:
 	_cart_col.visible = t in ["fish", "products"]
 	if store:
 		_build_store()
+	elif t == "licenses":
+		_build_licenses()
 	elif t == "social":
 		_build_social()
 	else:
@@ -793,7 +799,8 @@ func _fish_card(sp: String) -> Control:
 		var w := _lbl("Önce bir %s kur." % FishDB.habitat_name(FishDB.habitat(sp)), 13, C_ORANGE.darkened(0.15))
 		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		vb.add_child(w)
-	vb.add_child(_price_row(sp, "fish", Game.buy_price(sp), "Değer ~%s" % money(int(s.value)), 1))
+	if not _lock_row(vb, "fish", sp, shell[0]):
+		vb.add_child(_price_row(sp, "fish", Game.buy_price(sp), "Değer ~%s" % money(int(s.value)), 1))
 	return shell[0]
 
 
@@ -816,7 +823,8 @@ func _prod_card(pid: String) -> Control:
 	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	d.clip_text = true
 	vb.add_child(d)
-	vb.add_child(_price_row(pid, "prod", Game.buy_price(pid), "5 adet • rafta %s" % money(int(p.price)), 5))
+	if not _lock_row(vb, "prod", pid, shell[0]):
+		vb.add_child(_price_row(pid, "prod", Game.buy_price(pid), "5 adet • rafta %s" % money(int(p.price)), 5))
 	return shell[0]
 
 
@@ -841,6 +849,8 @@ func _furn_card(id: String) -> Control:
 	d.max_lines_visible = 2
 	d.custom_minimum_size = Vector2(0, 36)
 	vb.add_child(d)
+	if _lock_row(vb, "furn", id, shell[0]):
+		return shell[0]
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var cost := int(info.price)
@@ -854,6 +864,114 @@ func _furn_card(id: String) -> Control:
 	row.add_child(b)
 	vb.add_child(row)
 	return shell[0]
+
+
+## Ruhsatı yoksa kartı soluklaştırır ve fiyat yerine kilit satırı koyar (true döner).
+## Kilitli kartlar bilerek görünür kalır: oyuncu (ve yayını izleyen) neyin açılacağını görür.
+func _lock_row(vb: VBoxContainer, kind: String, id: String, card: Control) -> bool:
+	if Game.is_unlocked(kind, id):
+		return false
+	var l: Dictionary = LicenseDB.license_for(kind, id)
+	card.modulate = Color(1, 1, 1, 0.62)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(PhoneIcon.make("lock", C_MUTED, 26))
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", -2)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_child(_lbl(str(l.name), 15, C_INK, true))
+	var can: bool = Game.store_level() >= int(l.lv)
+	tv.add_child(_lbl("Ruhsat alınabilir" if can else "Seviye %d'de açılır" % int(l.lv), 12, C_GREEN if can else C_MUTED))
+	row.add_child(tv)
+	var b := _pill_btn("Ruhsat", C_INK, Color.WHITE, func(): show_tab("licenses"), 44, 12, 15)
+	row.add_child(b)
+	vb.add_child(row)
+	return true
+
+
+## Ruhsatlar sekmesi: dükkân seviyesi, XP çubuğu ve ruhsat kartları
+func _build_licenses() -> void:
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	_content.add_child(vb)
+	var lv: int = Game.store_level()
+	var pr: Array = LicenseDB.progress(Game.store_xp)
+	var head := PanelContainer.new()
+	head.add_theme_stylebox_override("panel", _box(C_NAV, 22, 16))
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 6)
+	head.add_child(hv)
+	hv.add_child(_lbl("Dükkân Seviyesi %d" % lv, 26, Color.WHITE, true))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14)
+	bar.max_value = float(pr[1])
+	bar.value = float(pr[0])
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(1, 1, 1, 0.12)
+	bg.set_corner_radius_all(7)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = C_GREEN
+	fg.set_corner_radius_all(7)
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fg)
+	hv.add_child(bar)
+	var sub := "Maksimum seviye!" if lv >= LicenseDB.max_level() else "%d / %d XP · satış, mutlu müşteri, özel sipariş ve iyi itibar XP kazandırır" % [pr[0], pr[1]]
+	hv.add_child(_lbl(sub, 13, Color(1, 1, 1, 0.75)))
+	vb.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	scroll.add_child(list)
+	for l in LicenseDB.LICENSES:
+		list.add_child(_license_card(l))
+
+
+func _license_card(l: Dictionary) -> Control:
+	var owned: bool = Game.has_license(str(l.id))
+	var can_lv: bool = Game.store_level() >= int(l.lv)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(C_CARD, 18, 12, C_GREEN if owned else C_LINE, 0.08))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	card.add_child(row)
+	var img: Control = _visual(str(l.icon), "star", C_PRIMARY, 64) if str(l.icon) != "" else PhoneIcon.make("paw", C_PRIMARY, 48)
+	img.custom_minimum_size = Vector2(64, 64)
+	row.add_child(img)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_theme_constant_override("separation", 2)
+	tv.add_child(_lbl("%s  ·  Seviye %d" % [l.name, int(l.lv)], 19, C_INK, true))
+	var d := _lbl(str(l.desc), 13, C_MUTED)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tv.add_child(d)
+	row.add_child(tv)
+	if owned:
+		row.add_child(_badge("SENDE", C_GREEN, "check"))
+	elif not can_lv:
+		var lk := HBoxContainer.new()
+		lk.add_child(PhoneIcon.make("lock", C_MUTED, 22))
+		lk.add_child(_lbl("Seviye %d" % int(l.lv), 15, C_MUTED, true))
+		lk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(lk)
+	else:
+		var price := int(l.price)
+		var b := _pill_btn("Al · %s" % money(price), C_PRIMARY, Color.WHITE, func():
+			var err: String = Game.buy_license(str(l.id))
+			if err != "":
+				hud.toast(err, "bad")
+			else:
+				Sfx.play("good")
+				show_tab("licenses"), 50, 14, 16)
+		b.disabled = not Game.can_afford(price)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(b)
+	return card
 
 
 ## Fiyat + sepete ekle / adet seçici
