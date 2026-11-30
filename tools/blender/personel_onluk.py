@@ -124,12 +124,42 @@ def bone_x(n):
 lx = bone_x("Bip01 L Thigh")
 for n in ("Bip01 Pelvis", "Bip01 L Thigh", "Bip01 R Thigh"):
     skirt.vertex_groups.new(name=n)
+# ---- etek kemikleri: üç zincir (sol, orta, sağ), ikişer kemik. Godot'da SpringBoneSimulator3D
+# bunları yürürken/dönerken sallar (scripts/world/staff_apron_physics.gd)
+CH = [("Etek_L", -0.11), ("Etek_M", 0.0), ("Etek_R", 0.11)]
+MID = (WAIST + KNEE) / 2
+inv = arm.matrix_world.inverted()
+bpy.context.view_layer.objects.active = arm
+arm.select_set(True)
+bpy.ops.object.mode_set(mode='EDIT')
+eb = arm.data.edit_bones
+d0 = front_depth(WAIST) + 0.012
+for nm, x in CH:
+    curve = 0.09 * (x / 0.165) ** 2
+    p0 = Vector((x, FRONT.y * (d0 - curve), WAIST))
+    p1 = Vector((x, FRONT.y * (d0 + 0.012 - curve * 0.8), MID))
+    p2 = Vector((x, FRONT.y * (d0 + 0.025 - curve * 0.6), KNEE))
+    b1 = eb.new(nm + "1"); b1.head = inv @ p0; b1.tail = inv @ p1; b1.parent = eb["Bip01 Pelvis"]
+    b2 = eb.new(nm + "2"); b2.head = inv @ p1; b2.tail = inv @ p2; b2.parent = b1; b2.use_connect = True
+bpy.ops.object.mode_set(mode='OBJECT')
+arm.select_set(False)
+for nm, _x in CH:
+    skirt.vertex_groups.new(name=nm + "1"); skirt.vertex_groups.new(name=nm + "2")
 for v in sk_me.vertices:
-    t = (WAIST - v.co.z) / (WAIST - KNEE)
+    t = max(0.0, min(1.0, (WAIST - v.co.z) / (WAIST - KNEE)))
     side = "Bip01 L Thigh" if (v.co.x * lx) > 0 else "Bip01 R Thigh"
-    leg = min(1.0, t * 0.9) * min(1.0, abs(v.co.x) / 0.08)
-    skirt.vertex_groups["Bip01 Pelvis"].add([v.index], 1.0 - leg, 'REPLACE')
+    leg = 0.3 * t * min(1.0, abs(v.co.x) / 0.08)           # bacağı biraz izler (içinden geçmesin)
+    sw = min(1.0, t * 1.4) * (1.0 - leg)                     # sallanan kısım aşağı doğru artar
+    pw = 1.0 - leg - sw
+    f2 = max(0.0, min(1.0, (t - 0.35) / 0.5))
+    hw = [max(0.0, 1.0 - abs(v.co.x - cx) / 0.11) for _n, cx in CH]
+    hs = sum(hw) or 1.0
+    skirt.vertex_groups["Bip01 Pelvis"].add([v.index], pw, 'REPLACE')
     skirt.vertex_groups[side].add([v.index], leg, 'REPLACE')
+    for (nm, _cx), h in zip(CH, hw):
+        if h > 0:
+            skirt.vertex_groups[nm + "1"].add([v.index], sw * (1 - f2) * h / hs, 'REPLACE')
+            skirt.vertex_groups[nm + "2"].add([v.index], sw * f2 * h / hs, 'REPLACE')
 
 # ---- birleştir, malzeme, kalınlık, iskelete bağla
 bpy.ops.object.select_all(action='DESELECT')

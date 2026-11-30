@@ -32,6 +32,7 @@ func setup(r: String, m: Node, s: Shop) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 11 if role == "kasiyer" else 23
 		_anim = RocketboxAnim.setup(inst, rng)
+		_apron_physics(inst)
 		if _anim:
 			_walk = "walk"
 			_idle = "idle"
@@ -292,3 +293,48 @@ func _face(p: Vector3) -> void:
 	to.y = 0
 	if to.length() > 0.01:
 		transform.basis = Basis.looking_at(to.normalized(), Vector3.UP)
+
+
+## Önlük eteği: Blender'da eklenen Etek_L/M/R kemik zincirleri yay kemiğiyle sallanır,
+## uyluk ve dizdeki küreler eteğin bacağın içinden geçmesini engeller.
+func _apron_physics(inst: Node3D) -> void:
+	var list := inst.find_children("*", "Skeleton3D", true, false)
+	if list.is_empty():
+		return
+	var sk: Skeleton3D = list[0]
+	if sk.find_bone("Etek_M1") < 0:
+		return
+	var k := 1.0
+	var n: Node = sk
+	while n and n != inst.get_parent():
+		if n is Node3D:
+			k *= (n as Node3D).scale.x
+		n = n.get_parent()
+	var unit: float = 1.0 / max(0.0001, k)
+	var sim := SpringBoneSimulator3D.new()
+	sim.name = "OnlukFizik"
+	sk.add_child(sim)
+	var chains := ["Etek_L", "Etek_M", "Etek_R"]
+	sim.set_setting_count(chains.size())
+	for i in chains.size():
+		var b1: String = chains[i] + "1"
+		var b2: String = chains[i] + "2"
+		sim.set_root_bone_name(i, b1)
+		sim.set_end_bone_name(i, b2)
+		sim.set_extend_end_bone(i, true)
+		sim.set_end_bone_length(i, sk.get_bone_rest(sk.find_bone(b2)).origin.length())
+		sim.set_radius(i, 0.025 * unit)
+		sim.set_stiffness(i, 2.2)
+		sim.set_drag(i, 0.55)
+		sim.set_gravity(i, 0.4 * unit)
+		sim.set_gravity_direction(i, Vector3.DOWN)
+	# Bacak çarpışmaları: kalça eklemi ve diz
+	for pair in [["Bip01 L Thigh", 0.085], ["Bip01 R Thigh", 0.085], ["Bip01 L Calf", 0.07], ["Bip01 R Calf", 0.07]]:
+		if sk.find_bone(pair[0]) < 0:
+			continue
+		var c := SpringBoneCollisionSphere3D.new()
+		sim.add_child(c)
+		c.set_bone_name(pair[0])
+		c.radius = float(pair[1]) * unit
+	for i in chains.size():
+		sim.set_enable_all_child_collisions(i, true)
