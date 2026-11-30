@@ -40,6 +40,7 @@ func _process(_delta: float) -> bool:
 				return false
 			print("== Kayıt testi ==")
 			_test_save(game)
+			_test_safe_save(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -325,6 +326,33 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_safe_save(game: Node) -> void:
+	game.new_game()
+	game.money = 1111
+	check(game.save_game(), "Güvenli kayıt yazıldı")
+	game.money = 2222
+	game.save_game()
+	check(FileAccess.file_exists(game.SAVE_BAK), "Önceki kayıt yedeğe alındı")
+	check(not FileAccess.file_exists(game.SAVE_TMP), "Geçici kayıt dosyası kalmadı")
+	# Asıl kayıt bozulursa (yazarken telefon kapandı) yedekten açılır
+	var f := FileAccess.open(game.SAVE_PATH, FileAccess.WRITE)
+	f.store_string("{\"money\": 99, \"tan")
+	f.close()
+	game.money = 0
+	check(game.load_game() and game.money == 1111 and game.loaded_from_backup, "Bozuk kayıt yerine yedek yüklendi")
+	check(game._read_save(game.SAVE_PATH).get("money", -1) == 1111, "Yedekten açılınca asıl kayıt onarıldı")
+	game.loaded_from_backup = false
+	# Asıl kayıt hiç yoksa (yeniden adlandırma yarıda kaldı) yedek ya da geçici dosya kullanılır
+	game.delete_save()
+	check(not game.has_save(), "Kayıt silindi")
+	game.money = 3333
+	game.save_game()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(game.SAVE_PATH), ProjectSettings.globalize_path(game.SAVE_TMP))
+	game.money = 0
+	check(game.load_game() and game.money == 3333, "Yarım kalan kayıt kurtarıldı")
+	game.loaded_from_backup = false
 
 
 func _test_save(game: Node) -> void:

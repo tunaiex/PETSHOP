@@ -1011,6 +1011,11 @@ func change_loyalty(name_: String, d: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Otomatik kayıt (gerçek zaman; testlerde/sunucu modunda kapalı)
+	if session_active and DisplayServer.get_name() != "headless":
+		_autosave_t += delta
+		if _autosave_t >= AUTOSAVE_SECONDS:
+			save_game()
 	if phase != "open" and phase != "closing":
 		return
 	_accum += delta * time_scale
@@ -1368,24 +1373,89 @@ func from_dict(d: Dictionary) -> bool:
 	return true
 
 
-func save_game() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(to_dict()))
+## Güvenli kayıt: önce geçici dosyaya yazılır ve geri okunup doğrulanır; sonra eski kayıt
+## yedeğe (.bak) alınır, geçici dosya asıl kaydın yerine geçer. Yazarken oyun kapansa ya da
+## telefonun pili bitse bile elde her zaman sağlam bir kayıt kalır.
+## Doküman: https://docs.godotengine.org/en/stable/tutorials/io/saving_games.html
+const SAVE_TMP := SAVE_PATH + ".tmp"
+const SAVE_BAK := SAVE_PATH + ".bak"
+const AUTOSAVE_SECONDS := 120.0       ## dükkân açıkken gerçek zamanla 2 dakikada bir
+var session_active := false            ## oyun yüklendi/başladı (başlık ekranında kaydetme)
+var loaded_from_backup := false        ## asıl kayıt bozuktu, yedekten açıldı
+var _autosave_t := 0.0
 
 
-func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+func save_game() -> bool:
+	var text := JSON.stringify(to_dict())
+	var f := FileAccess.open(SAVE_TMP, FileAccess.WRITE)
 	if f == null:
+		push_warning("Kayıt açılamadı: %s" % error_string(FileAccess.get_open_error()))
 		return false
-	var data = JSON.parse_string(f.get_as_text())
-	if typeof(data) != TYPE_DICTIONARY:
+	f.store_string(text)
+	f.flush()
+	var err := f.get_error()
+	f.close()
+	if err != OK or _read_save(SAVE_TMP).is_empty():
+		push_warning("Kayıt doğrulanamadı, eski kayıt korunuyor")
 		return false
-	return from_dict(data)
+	if FileAccess.file_exists(SAVE_PATH):
+		_remove(SAVE_BAK)
+		DirAccess.rename_absolute(_abs(SAVE_PATH), _abs(SAVE_BAK))
+	_remove(SAVE_PATH)
+	if DirAccess.rename_absolute(_abs(SAVE_TMP), _abs(SAVE_PATH)) != OK:
+		push_warning("Kayıt yerine konamadı")
+		return false
+	_autosave_t = 0.0
+	return true
+
+
+## Asıl kayıt, olmazsa yedek, o da olmazsa yarım kalmış geçici dosya denenir.
+func load_game() -> bool:
+	loaded_from_backup = false
+	for path in [SAVE_PATH, SAVE_BAK, SAVE_TMP]:
+		var data := _read_save(path)
+		if data.is_empty():
+			continue
+		if from_dict(data):
+			loaded_from_backup = path != SAVE_PATH
+			if loaded_from_backup:
+				push_warning("Kayıt yedekten yüklendi: " + path)
+				save_game()
+			return true
+	return false
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(SAVE_BAK)
 
 
 func delete_save() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	for path in [SAVE_PATH, SAVE_BAK, SAVE_TMP]:
+		_remove(path)
+
+
+func _read_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var data = JSON.parse_string(f.get_as_text())
+	return data if typeof(data) == TYPE_DICTIONARY and not (data as Dictionary).is_empty() else {}
+
+
+func _abs(path: String) -> String:
+	return ProjectSettings.globalize_path(path)
+
+
+func _remove(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(_abs(path))
+
+
+## Telefonda uygulama arka plana atılınca / kapatılınca otomatik kaydet
+func _notification(what: int) -> void:
+	if not session_active:
+		return
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		save_game()

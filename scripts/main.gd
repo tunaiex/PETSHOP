@@ -18,6 +18,10 @@ var _inspector_spawned := false
 
 func _ready() -> void:
 	GameSettings.apply(get_tree())
+	Game.session_active = true      # oyun sahnesi açıldı: otomatik kayıt devrede
+	if Game.loaded_from_backup:
+		Game.loaded_from_backup = false
+		Game.notify.emit.call_deferred("Son kayıt bozulmuştu, yedekten açıldı.", "warn")
 	shop = Shop.new()
 	shop.main = self
 	add_child(shop)

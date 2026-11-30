@@ -147,7 +147,7 @@ func _build_menu() -> void:
 	_menu.position = Vector2(72, 300)
 	_menu.add_theme_constant_override("separation", 12)
 	add_child(_menu)
-	var has_save := FileAccess.file_exists(Game.SAVE_PATH)
+	var has_save := Game.has_save()
 	if has_save:
 		_menu_button("Devam Et", "Gün %d  ·  %s ₺" % [Game.day, _fmt(Game.money)], _continue, true)
 	_menu_button("Yeni Oyun", "", _new_game, not has_save)
@@ -193,7 +193,7 @@ func _continue() -> void:
 
 
 func _new_game() -> void:
-	if FileAccess.file_exists(Game.SAVE_PATH):
+	if Game.has_save():
 		var body := _open_panel("Yeni oyun")
 		body.add_child(_lbl("Kayıtlı oyunun silinecek. Emin misin?", 22, Color(0.9, 0.93, 0.95)))
 		var row := HBoxContainer.new()
