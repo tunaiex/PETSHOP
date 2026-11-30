@@ -49,6 +49,7 @@ func _process(_delta: float) -> bool:
 			_test_mishaps(game)
 			_test_calendar()
 			_test_modes(game)
+			_test_new_items(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -334,6 +335,22 @@ func _test_adoption(game: Node) -> void:
 				n_voice += 1
 	check(n_voice == 170, "170 Türkçe müşteri cümlesi var (%d)" % n_voice)
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
+
+
+func _test_new_items(game: Node) -> void:
+	game.new_game("orta")
+	game.money = 50000
+	for id in ["dokme_mama", "foto_kosesi", "temizlik_arabasi"]:
+		check(FurnitureDB.item(id).size() > 0 and ResourceLoader.exists("res://assets/models/props/%s.glb" % id), "Yeni eşya kayıtlı ve modeli var: " + id)
+	game.add_furniture("foto_kosesi", 0.0, 0.0, 0.0)
+	game.phase = "open"
+	game.minute = 10 * 60 + 59
+	var f0: int = game.followers
+	for i in 6:
+		game.minute = 10 * 60 + 59 + i * 60
+		game.advance_minute()
+	check(game.followers > f0, "Fotoğraf köşesi takipçi getirir")
+	game.phase = "prep"
 
 
 func _test_modes(game: Node) -> void:

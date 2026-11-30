@@ -373,6 +373,13 @@ func complete_sale(c: Customer, price: int) -> void:
 	Game.stock_changed.emit()
 	for id in touched:
 		Game.tank_changed.emit(id)
+	# Dökme mama standı: kasadaki müşterilerin bir kısmı tartılı mama da alır
+	if Game.has_furniture("dokme_mama") and Game.rng.randf() < 0.28:
+		var extra: int = [45, 52, 58, 48][Game.rng.randi_range(0, 3)]
+		price += extra
+		fair += extra
+		if hud:
+			hud.toast("%s yanına 500 g dökme mama da aldı (+%d ₺)" % [c.profile.title, extra], "good")
 	Game.record_sale(price, fair)
 	Sfx.play("kaching")
 	if sick_sold:

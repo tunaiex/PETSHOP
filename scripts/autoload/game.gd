@@ -1271,6 +1271,15 @@ func _process(delta: float) -> void:
 
 func advance_minute() -> void:
 	minute += 1.0
+	# PatiGram fotoğraf köşesi: saatte bir, müşteriler fotoğraf çekip paylaşır
+	if phase == "open" and int(minute) % 60 == 0 and has_furniture("foto_kosesi") and rng.randf() < 0.6:
+		var gain: int = rng.randi_range(4, 14)
+		followers += gain
+		change_reputation(0.3)
+		var pets: Array = ["kopek_shiba", "labrador", "kedi_sfenks", "kopek_corgi", "kopek_chihuahua", "kedi_munchkin"]
+		social_post(_social_user(), "%s'nın fotoğraf köşesinde poz verdik! #PatiGram" % str(settings.get("name", "Pet shop")),
+			"res://assets/ui/sosyal/%s.jpg" % pets[rng.randi_range(0, pets.size() - 1)], rng.randi_range(30, 220))
+		notify.emit("Bir müşteri fotoğraf köşesinde poz verip paylaştı: +%d takipçi" % gain, "good")
 	if events_today.has("power_at") and not has_furniture("jenerator"):
 		var start: int = int(events_today.power_at)
 		var out: bool = minute >= start and minute < start + int(events_today.power_len)

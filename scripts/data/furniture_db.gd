@@ -237,6 +237,16 @@ const ITEMS := {
 		"size": Vector2(0.65, 0.65), "height": 1.2, "appeal": 2, "model": "calilik", "plant_size": 0.7,
 		"desc": "Uzun boylu süs çalısı (+itibar).",
 	},
+	"dokme_mama": {
+		"name": "Dökme mama standı", "price": 1400, "cat": "magaza", "max": 1, "appeal": 3,
+		"size": Vector2(1.24, 0.54), "height": 1.25,
+		"desc": "4 hazneli açık mama: kasadaki müşterilerin bir kısmı yanına tartılı mama da alır (+ek satış).",
+	},
+	"foto_kosesi": {
+		"name": "PatiGram fotoğraf köşesi", "price": 2200, "cat": "dekor", "max": 1, "appeal": 4,
+		"size": Vector2(2.1, 1.2), "height": 2.3,
+		"desc": "Halka ışıklı fon duvarı: müşteriler fotoğraf çekip paylaşır, takipçi ve itibar getirir.",
+	},
 	"temizlik_arabasi": {
 		"name": "Temizlik arabası", "price": 650, "cat": "magaza", "max": 1,
 		"size": Vector2(0.95, 0.55), "height": 1.3,
