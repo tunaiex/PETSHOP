@@ -2488,6 +2488,22 @@ DÜKKÂN HAYATI
 • Telefon > PatiGram: tank fotoğrafların, müşteri yorumları ve sahiplendirilen dostlar. Kalbe dokunup beğen.
 • Gün bitince arabaya bin, eve git. Yatağa uzanınca uyursun; sabah alarmla uyanıp dükkâna dönersin.
 
+İLERLEME
+• Sol üstte görevler: ilk gün rehberi adım adım, sonra her sabah 3 günlük hedef. Hepsi para ve XP verir.
+• Satış ve mutlu müşteri XP kazandırır; seviye atlayınca AkvaPazar > Ruhsat'tan yeni türlerin ruhsatını alırsın.
+• Telefon > Albüm: sattığın her tür albüme girer; başarımlar ödül verir.
+
+SAHİPLENDİRME
+• Yavru almak isteyen aile başvuru formuyla gelir (başının üstünde "!"). Ona bakıp ETKİLEŞ.
+• Ev, çocuk, iş, alerji ve bütçeye en uygun yavruyu öner. İyi eşleşme bahşiş ve itibar getirir; kötüsü iade olur.
+
+DÜKKÂN OLAYLARI
+• Kaçan hamsteri yakala, yağmurlu günde çamurlu izleri paspasla, dökülen mamayı süpür. Pislik itibarı düşürür.
+• Gerçek takvimdeki özel günlerde (23 Nisan, 4 Ekim, bayramlar, Efsane Cuma...) dükkân daha kalabalık olur.
+
+YAYINCI MODU
+• Menü > Yayıncı modu: Twitch kanal adını yaz. İzleyiciler !gel yazınca adlarıyla müşteri olur, !isim ile yavrulara ad koyar.
+
 Kontroller: WASD + fare, E etkileşim, ESC menü. Yerleştirirken R / fare tekeri döndürür.
 Telefonda: sol taraf yürü, sağ taraf bak.
 
