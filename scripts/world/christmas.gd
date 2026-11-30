@@ -8,6 +8,7 @@ extends Node3D
 
 ## Kullanıcının tasarladığı ağaç (Yilbasi-Agaci_1.blend), tools/blender/yilbasi_agaci_oyun.py ile hafifletildi
 const TREE := "res://assets/models/noel/yilbasi_agaci.glb"
+const TREE_ENABLED := false
 const TREE_LIGHTS := "res://assets/models/noel/yilbasi_ledler.json"
 ## Mikro LED renk grupları (ağaç dosyasındaki malzemeler)
 const LED_COLORS := {"bal": Color(1.0, 0.55, 0.18), "buzlu beyaz": Color(0.82, 0.9, 1.0), "şampanya": Color(1.0, 0.86, 0.62)}
@@ -55,7 +56,8 @@ func build() -> void:
 	_mat.shader = sh
 	var points: Array = []       ## [konum (dünya), renk]
 	# Ağaç
-	if ResourceLoader.exists(TREE):
+	# Ağaç kaldırıldı: kullanıcı yeni ağacını gönderecek (TREE_ENABLED = true yapınca geri gelir)
+	if TREE_ENABLED and ResourceLoader.exists(TREE):
 		var t: Node3D = (load(TREE) as PackedScene).instantiate()
 		t.position = TREE_POS
 		t.rotation.y = 0.4

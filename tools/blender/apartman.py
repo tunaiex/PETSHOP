@@ -44,12 +44,21 @@ def building(name, W, floors, wall_col, seed, shop_col):
     roof = mat("Cati", (0.45, 0.22, 0.16), 0.8)
     shutter = mat("Kepenk", (0.55, 0.56, 0.57), 0.5, 1.0)
     # Gövde
-    box("Govde", (W, D, H), (0, 0, H / 2), wall)
+    box("Govde", (W, D, H - GF), (0, 0, GF + (H - GF) / 2), wall)
     # Zemin kat: mermer kaplama, vitrin, tabela, tente
-    box("ZeminKaplama", (W + 0.04, D + 0.04, GF), (0, 0, GF / 2), stone)
+    # Zemin kat: içi boş dükkânlar (vitrin arkasına oyunda iç mekân konur, 2,6 m derinlik)
+    REC = 2.7
+    box("ZeminArka", (W + 0.04, D - REC + 0.02, GF), (0, (REC) / 2 + 0.01, GF / 2), stone)
+    box("ZeminTavan", (W + 0.04, REC, 0.12), (0, -D / 2 + REC / 2, GF - 0.06), stone)
+    box("ZeminTaban", (W + 0.04, REC, 0.06), (0, -D / 2 + REC / 2, 0.03), stone)
+    box("VitrinUstu", (W + 0.04, 0.2, GF - 2.55), (0, -D / 2 + 0.1, 2.55 + (GF - 2.55) / 2), stone)
     FY = -D / 2 - 0.03
     nshop = max(1, int(W // 5))
     sw = W / nshop
+    for i in range(nshop + 1):
+        px = -W / 2 + sw * i
+        pw = 0.8 if 0 < i < nshop else 0.42
+        box("Ayak", (pw, REC, 2.55), (px + (pw / 2 if i == 0 else (-pw / 2 if i == nshop else 0)), -D / 2 + REC / 2, 2.55 / 2), stone)
     for i in range(nshop):
         cx = -W / 2 + sw * (i + 0.5)
         box("Vitrin", (sw - 0.8, 0.06, 2.4), (cx, FY, 1.35), shopglass)

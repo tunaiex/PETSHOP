@@ -10,6 +10,9 @@ const WIDTH := {"a": 10.0, "b": 8.0, "c": 12.0, "d": 9.0}
 const DEPTH := 9.0
 const FRONT_Z := 4.8          ## dükkân cephesi
 const FAR_Z := 21.2           ## karşı sıranın cephesi
+## Kullanıcının "Simple Storefront Interiors" paketi (tools/blender/dukkan_icleri.py): vitrin arkası iç mekânlar
+const INTERIORS := "res://assets/models/city/dukkan_ici/dukkan_icleri.glb"
+const GOOD_INTERIORS := ["ic_03", "ic_04", "ic_05", "ic_06", "ic_07", "ic_08", "ic_09", "ic_12", "ic_13", "ic_15", "ic_16", "ic_17", "ic_18"]
 const TREE := "res://assets/models/store/bina/tree_garden.glb"
 const LAMP := "res://assets/models/store/bina/street_lamp.glb"
 const CAR := "res://assets/models/store/bina/car_hatchback.glb"
@@ -102,6 +105,9 @@ var _shutter_mat: ShaderMaterial   ## kepenk: sadece kapalıyken (gece) görün�
 var _signs: Array = []        ## StandardMaterial3D
 var _lamps: Array = []        ## [OmniLight3D, StandardMaterial3D or null]
 var _plaster: Dictionary = {}
+var _interiors: Dictionary = {}    ## ad -> Node3D şablonu
+var _ic_i := 0
+var _glass_mat: StandardMaterial3D
 var _sign_i: int = 0
 ## Komşu dükkânların tabelaları (Türk mahallesi esnafı)
 const SHOP_NAMES := ["FIRIN", "ECZANE", "BAKKAL", "KUAFÖR", "BÜFE", "KIRTASİYE", "MANAV", "TERZİ", "ÇİÇEKÇİ", "KASAP",
@@ -121,6 +127,17 @@ func build() -> void:
 	var sh3 := Shader.new()
 	sh3.code = SHUTTER_SHADER
 	_shutter_mat.shader = sh3
+	_glass_mat = StandardMaterial3D.new()
+	_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glass_mat.albedo_color = Color(0.7, 0.78, 0.82, 0.18)
+	_glass_mat.roughness = 0.03
+	_glass_mat.metallic_specular = 1.0
+	if ResourceLoader.exists(INTERIORS):
+		var src: Node3D = (load(INTERIORS) as PackedScene).instantiate()
+		for c in src.get_children():
+			_interiors[String(c.name)] = c
+		add_child(src)
+		src.visible = false
 	_ground()
 	# Dükkânın iki yanı (cephe dükkânla aynı hizada)
 	var x := -7.45
@@ -169,7 +186,7 @@ func _apt(kind: String, pos: Vector3, rot: float) -> void:
 			if nm.begins_with("Pencere"):
 				m.set_surface_override_material(s, _win_mat)
 			elif nm.begins_with("Vitrin"):
-				m.set_surface_override_material(s, _shop_mat)
+				m.set_surface_override_material(s, _glass_mat if not _interiors.is_empty() else _shop_mat)
 			elif nm.begins_with("Kepenk"):
 				m.set_surface_override_material(s, _shutter_mat)
 			elif nm.begins_with("Siva"):
@@ -195,6 +212,19 @@ func _apt(kind: String, pos: Vector3, rot: float) -> void:
 		l.double_sided = false
 		l.position = Vector3(-WIDTH[kind] / 2.0 + sw * (i + 0.5), 3.0, DEPTH / 2.0 + 0.215)
 		n.add_child(l)
+		# Vitrinin arkasına gerçek iç mekân (zemin katı içi boş apartman modeli)
+		if not _interiors.is_empty():
+			var key: String = GOOD_INTERIORS[_ic_i % GOOD_INTERIORS.size()]
+			_ic_i += 1
+			var tpl: Node3D = _interiors.get(key)
+			if tpl:
+				var ic: Node3D = tpl.duplicate()
+				ic.visible = true
+				var bb: AABB = (ic as MeshInstance3D).get_aabb() if ic is MeshInstance3D else MeshKit.model_aabb(ic)
+				var ww: float = sw - 0.82
+				ic.scale = Vector3(ww / max(bb.size.x, 0.01), 2.45 / max(bb.size.y, 0.01), min(2.55 / max(bb.size.z, 0.01), 1.4))
+				ic.position = Vector3(-WIDTH[kind] / 2.0 + sw * (i + 0.5), 0.07, DEPTH / 2.0 - 0.06)
+				n.add_child(ic)
 	# Arka cephe çarpışması yok (oyuncu oraya gitmez); ön cepheye ince duvar
 	var sb := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
