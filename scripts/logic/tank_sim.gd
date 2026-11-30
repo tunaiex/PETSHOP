@@ -131,7 +131,7 @@ static func check_add(tank: Dictionary, species: String) -> String:
 	var want: String = FishDB.habitat(species)
 	if not accepts_habitat(tank, species):
 		if hab == "kucuk_hayvan":
-			return "Küçük hayvan kafesinde aynı anda yalnızca hamster ya da civciv yaşar."
+			return "Küçük hayvan kafesinde aynı anda tek tür yaşar: hamster, civciv ya da tavşan."
 		if hab == "su":
 			return "%s akvaryuma konmaz, %s ister." % [FishDB.display_name(species), FishDB.habitat_name(want)]
 		return "Buraya (%s) sadece %s konur; %s %s ister." % [FishDB.habitat_name(hab), _habitat_animals(hab), FishDB.display_name(species), FishDB.habitat_name(want)]
@@ -174,13 +174,13 @@ static func accepts_habitat(tank: Dictionary, species: String) -> bool:
 	var species_habitat := FishDB.habitat(species)
 	if habitat != "kucuk_hayvan":
 		return habitat == species_habitat
-	if species_habitat not in ["hamster","civciv"]:
+	if species_habitat not in ["hamster","civciv","tavsan"]:
 		return false
 	return tank.fish.is_empty() or tank.fish[0].species == species
 
 
 static func _habitat_animals(h: String) -> String:
-	return {"turtle": "kaplumbağa", "kuru": "örümcek", "hamster": "hamster", "civciv": "civciv", "kus": "kuş"}.get(h, "balık")
+	return {"turtle": "kaplumbağa", "kuru": "örümcek", "hamster": "hamster", "civciv": "civciv", "kus": "kuş", "tavsan": "tavşan"}.get(h, "balık")
 
 
 ## Hamster / civciv kafesi kaydı: suyu yok, talaşlı, ışıklı.

@@ -87,7 +87,8 @@ const SOCIAL_USERS := ["ayse.kaya", "mert_34", "zeynep.pati", "can.akvaryum", "e
 	"selin.kedileri", "emre.balikci", "deniz_ve_karabas", "gizem.meow", "onur.aquascape", "ipek_bulut", "kaan.retriever", "melis.minnos"]
 const PORTRAITS := {"alman_kurdu": "kopek_alman_kurdu", "shiba": "kopek_shiba", "labrador": "labrador", "yavru": "labrador",
 	"munchkin": "kedi_munchkin", "sfenks": "kedi_sfenks", "kedi": "kedi_sfenks", "kopek": "kopek_melez",
-	"cennet_papagani": "cennet_papagani", "hamster": "hamster"}
+	"cennet_papagani": "cennet_papagani", "hamster": "hamster",
+	"corgi": "kopek_corgi", "bulldog": "kopek_bulldog", "doberman": "kopek_doberman", "chihuahua": "kopek_chihuahua", "tavsan": "tavsan"}
 
 ## Oyuncunun belirlediği satış fiyatı çarpanı: tür/ürün id -> 0.5..3.0 (1.0 = piyasa fiyatı)
 var markup: Dictionary = {}
@@ -138,6 +139,10 @@ const KENNEL_KINDS := {
 	"alman_kurdu": {"title": "Alman Kurdu yavrusu", "buy": 4500, "value": 9000, "dog": true, "names": ["Kurt", "Rex", "Duman", "Asi"], "ages": ["3 aylık", "4 aylık"]},
 	"shiba": {"title": "Shiba Inu yavrusu", "buy": 6000, "value": 12000, "dog": true, "names": ["Hachi", "Mochi", "Kiri", "Tofu"], "ages": ["3 aylık", "5 aylık"]},
 	"labrador": {"title": "Labrador yavrusu", "buy": 3500, "value": 7000, "dog": true, "names": ["Bal", "Cookie", "Fındık", "Max"], "ages": ["2 aylık", "3 aylık"]},
+	"corgi": {"title": "Corgi yavrusu", "buy": 5200, "value": 10500, "dog": true, "names": ["Waffle", "Kurabiye", "Sosis", "Kraliçe"], "ages": ["3 aylık", "4 aylık"]},
+	"bulldog": {"title": "İngiliz Bulldog yavrusu", "buy": 5500, "value": 11000, "dog": true, "names": ["Tosun", "Patates", "Gofret", "Churchill"], "ages": ["2 aylık", "3 aylık"]},
+	"doberman": {"title": "Doberman yavrusu", "buy": 5000, "value": 10000, "dog": true, "names": ["Zeus", "Kara", "Rocky", "Tyson"], "ages": ["3 aylık", "4 aylık"]},
+	"chihuahua": {"title": "Chihuahua (kostümlü)", "buy": 2500, "value": 5800, "dog": true, "names": ["Pıtırcık", "Lokum", "Biber", "Prenses"], "ages": ["3 aylık", "5 aylık"]},
 	"munchkin": {"title": "Munchkin kedi", "buy": 3000, "value": 6500, "dog": false, "names": ["Minnoş", "Tekir", "Boncuk", "Kısa"], "ages": ["3 aylık", "4 aylık"]},
 	"sfenks": {"title": "Sfenks (tüysüz) kedi", "buy": 4000, "value": 8500, "dog": false, "names": ["Kel", "Pembe", "Gizem", "Nil"], "ages": ["4 aylık", "6 aylık"]},
 }

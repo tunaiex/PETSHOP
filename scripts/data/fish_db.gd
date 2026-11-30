@@ -219,6 +219,13 @@ const SPECIES := {
 		"aggression": 0.0, "long_fins": false, "small": true, "schooling": 0.6, "speed": 0.45,
 		"desc": "Cıvıl cıvıl. Civciv kafesinde toplu yaşar, ucuzdur ama çok satar.",
 	},
+	"tavsan": {
+		"name": "Cüce Tavşan", "latin": "Oryctolagus cuniculus", "habitat": "tavsan",
+		"buy": 120, "value": 320, "length": 0.32,
+		"temp_min": 15.0, "temp_max": 26.0, "dirt_rate": 1.2, "hardiness": 0.75,
+		"aggression": 0.0, "long_fins": false, "small": false, "schooling": 0.3, "speed": 0.5,
+		"desc": "Uzun kulaklı, yumuşacık. Küçük hayvan kafesinde yaşar; saman ve taze sebze sever.",
+	},
 	"cennet_papagani": {
 		"name": "Cennet Papağanı", "latin": "Agapornis roseicollis", "habitat": "kus",
 		"buy": 250, "value": 650, "length": 0.16,
@@ -307,6 +314,7 @@ const LAND_MODELS := {
 	"yengec": ["res://assets/models/animals/yengec.glb", Vector3(0, 0, 1), "Dance", "Dance"],
 	"aksolotl": ["res://assets/models/animals/aksolotl.glb", Vector3(0, 0, 1), "Axolotl_Walk", "Axolotl_Idle_Breathe"],
 	"cennet_papagani": ["res://assets/models/animals/cennet_papagani.glb", Vector3(0, 0, 1), "", ""],
+	"tavsan": ["res://assets/models/animals/tavsan.glb", Vector3(0, 0, 1), "metarig.002Action", "metarig.002Action"],
 	"mamba": ["res://assets/models/animals/mamba.glb", Vector3(0, 0, -1), "04_Move_Slow", "06_Coiled_Rest"],
 }
 
@@ -319,11 +327,11 @@ static func habitat(id: String) -> String:
 
 ## Suda değil karada yaşayan, yürüyen hayvan mı?
 static func is_land(id: String) -> bool:
-	return habitat(id) in ["kuru", "hamster", "civciv", "kus"]
+	return habitat(id) in ["kuru", "hamster", "civciv", "kus", "tavsan"]
 
 
 static func habitat_name(h: String) -> String:
-	return {"su": "akvaryum", "turtle": "kaplumbağa teraryumu", "kuru": "kuru teraryum", "hamster": "hamster kafesi", "civciv": "civciv kafesi", "kus": "kuş kafesi", "kucuk_hayvan": "küçük hayvan kafesi"}.get(h, h)
+	return {"su": "akvaryum", "turtle": "kaplumbağa teraryumu", "kuru": "kuru teraryum", "hamster": "hamster kafesi", "civciv": "civciv kafesi", "kus": "kuş kafesi", "kucuk_hayvan": "küçük hayvan kafesi", "tavsan": "küçük hayvan kafesi"}.get(h, h)
 
 
 static func ids_in_habitat(h: String) -> Array:
@@ -341,7 +349,7 @@ static func food_type(id: String) -> String:
 	match habitat(id):
 		"turtle", "kuru":
 			return "hepsi"
-		"hamster", "civciv":
+		"hamster", "civciv", "tavsan":
 			return "kafes"
 		"kus":
 			return "kus"
