@@ -3,8 +3,12 @@ extends Node3D
 ## Dükkânda arada çıkan küçük, komik olaylar. Oyuncu elle düzeltir; yayında "klip anı".
 ##  - Kaçan hamster: kafesten kaçar, dükkânda koşturur; yakalarsan itibar + XP, kaçırırsan şikâyet
 ##  - Çamurlu ayak izleri: yağmurlu günde müşteriler içeri çamur taşır; paspasla
-##  - Dökülen mama: rafın önüne mama saçılır; süpür
+##  - Dökülen mama: rafın önüne paket devrilir, gerçek mama taneleri ve kırıntı saçılır; süpür
+##  - Taşan akvaryum: akvaryumun önünde parlak su birikintisi; paspasla
+## Ayak izleri ve lekeler zemine yansıtılan Decal'lerdir (gerçek doku + normal, tools/doku_kir.py).
+## Islak zemin silinince yanına "DİKKAT KAYGAN ZEMİN" tabelası konur.
 ## Pislik dururken itibar yavaşça düşer; görevli (bakımcı) varsa bir süre sonra kendisi temizler.
+## Temizlik arabası alınmışsa temizlik iki kat itibar verir, görevli çok daha hızlı temizler.
 
 const HAMSTER_LEN := 0.15
 const CHECK_EVERY := Vector2(70.0, 150.0)    ## olay denemesi aralığı (gerçek sn, dükkân açıkken)
@@ -19,16 +23,43 @@ var _ham_life: float = 0.0
 var _ham_ap: AnimationPlayer
 var _messes: Array = []        ## {"node", "kind", "age"}
 var _penalty_t: float = 0.0
-var _mud_mat: StandardMaterial3D
-var _kibble_mat: StandardMaterial3D
+const KIR := "res://assets/textures/kir/"
+const KIBBLE := "res://assets/models/props/mama_taneleri.glb"
+const SIGN := "res://assets/models/props/kaygan_zemin.glb"
+const SPILL_FOODS := ["kopek_etli", "kedi_etli", "kopek_somonlu", "kedi_somonlu"]
+var _kibble_meshes: Array = []   ## [Mesh, Material]
 
 
 func setup(s: Shop) -> void:
 	shop = s
 	_rng.randomize()
-	_mud_mat = MeshKit.mat(Color(0.23, 0.15, 0.08, 0.78), 0.9)
-	_mud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_kibble_mat = MeshKit.mat(Color(0.45, 0.27, 0.12), 0.7)
+	if ResourceLoader.exists(KIBBLE):
+		var k: Node = (load(KIBBLE) as PackedScene).instantiate()
+		for mi in k.find_children("*", "MeshInstance3D", true, false):
+			var mat: StandardMaterial3D = (mi as MeshInstance3D).mesh.surface_get_material(0).duplicate()
+			mat.vertex_color_use_as_albedo = true
+			_kibble_meshes.append([(mi as MeshInstance3D).mesh, mat])
+		k.free()
+
+
+func _decal(parent: Node3D, tex: String, size: Vector2, pos: Vector3, yaw: float, tint: Color = Color.WHITE) -> Decal:
+	var d := Decal.new()
+	d.texture_albedo = load(KIR + tex + "_color.png")
+	if ResourceLoader.exists(KIR + tex + "_normal.png"):
+		d.texture_normal = load(KIR + tex + "_normal.png")
+	d.size = Vector3(size.x, 0.3, size.y)
+	d.modulate = tint
+	d.upper_fade = 0.3
+	d.lower_fade = 0.3
+	d.normal_fade = 0.5
+	parent.add_child(d)
+	d.global_position = pos + Vector3(0, 0.05, 0)
+	d.rotation.y = yaw
+	return d
+
+
+func _has_cart() -> bool:
+	return Game.has_furniture("temizlik_arabasi")
 
 
 func _process(delta: float) -> void:
@@ -50,15 +81,28 @@ func _process(delta: float) -> void:
 		options += ["mud", "mud"]
 	if not shop.shelves.is_empty() and _messes.size() < 3:
 		options.append("spill")
+	if not shop.aquariums.is_empty() and not _messes.any(func(m): return m.kind == "puddle"):
+		options.append("puddle")
 	if options.is_empty() or _rng.randf() < 0.35 / mm:
 		return
-	match str(options[_rng.randi_range(0, options.size() - 1)]):
+	_spawn_option(str(options[_rng.randi_range(0, options.size() - 1)]))
+	# Kaos modunda olaylar üst üste biner
+	if Game.mode == "kaos" and options.size() > 1 and _rng.randf() < 0.45:
+		_spawn_option(str(options[_rng.randi_range(0, options.size() - 1)]))
+
+
+func _spawn_option(o: String) -> void:
+	if o == "hamster" and _hamster != null:
+		return
+	match o:
 		"hamster":
 			spawn_hamster()
 		"mud":
 			spawn_mud()
 		"spill":
 			spawn_spill()
+		"puddle":
+			spawn_puddle()
 
 
 # ------------------------------------------------------------------ kaçan hamster
@@ -148,32 +192,72 @@ func spawn_mud() -> void:
 	shop.add_child(root)
 	var from: Vector3 = shop.entrance + Vector3(0, 0, 0.3)
 	var to: Vector3 = _floor_point()
-	var steps := 14
+	var dir := (to - from)
+	dir.y = 0.0
+	var dist := dir.length()
+	dir = dir.normalized()
+	var yaw := atan2(dir.x, dir.z)
+	var steps := int(clamp(dist / 0.34, 6, 22))
 	for i in steps:
 		var u := float(i) / float(steps - 1)
 		var p := from.lerp(to, u)
-		var dir := (to - from).normalized()
-		var side := Vector3(-dir.z, 0, dir.x) * (0.09 if i % 2 == 0 else -0.09)
-		var q := MeshInstance3D.new()
-		var pm := CylinderMesh.new()     # oval ayakkabı izi: yassı silindir, boyuna uzatılmış
-		pm.top_radius = 0.045
-		pm.bottom_radius = 0.045
-		pm.height = 0.002
-		pm.radial_segments = 12
-		q.mesh = pm
-		q.scale = Vector3(1.0, 1.0, 2.3)
-		q.material_override = _mud_mat
-		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(q)
-		q.global_position = p + side + Vector3(0, 0.012, 0)
-		q.rotation.y = atan2(dir.x, dir.z)
+		var right := Vector3(dir.z, 0, -dir.x)
+		var left_foot := i % 2 == 0
+		var side := right * (-0.1 if left_foot else 0.1) + right * _rng.randf_range(-0.02, 0.02)
+		# İz giderek silikleşir (ayakkabıdaki çamur azalır)
+		var a: float = lerp(1.0, 0.5, u) * _rng.randf_range(0.85, 1.0)
+		_decal(root, "ayak_izi" if left_foot else "ayak_izi_sag", Vector2(0.13, 0.28), p + side, yaw + _rng.randf_range(-0.12, 0.12), Color(1, 1, 1, a))
+	# Kapı önünde sıçramış çamur
+	for i in 2:
+		_decal(root, "camur_lekesi", Vector2(0.7, 0.6), from + Vector3(_rng.randf_range(-0.4, 0.4), 0, _rng.randf_range(-0.5, 0.1)), _rng.randf() * TAU, Color(1, 1, 1, 0.8))
 	var mid := from.lerp(to, 0.5)
 	var hit := Node3D.new()
 	root.add_child(hit)
 	hit.global_position = mid
-	Interactable.create(hit, Vector3(maxf(1.2, from.distance_to(to)), 0.3, 1.2), Vector3(0, 0.15, 0), func(): return "Çamurlu ayak izlerini paspasla", _clean.bind(root))
-	_messes.append({"node": root, "kind": "mud", "age": 0.0})
+	hit.rotation.y = yaw
+	Interactable.create(hit, Vector3(1.0, 0.3, maxf(1.2, dist)), Vector3(0, 0.15, 0), func(): return "Çamurlu ayak izlerini paspasla", _clean.bind(root))
+	_messes.append({"node": root, "kind": "mud", "age": 0.0, "wet": true})
 	Game.notify.emit("Yağmur yüzünden müşteriler içeri çamur taşıdı. Paspasla temizle!", "warn")
+
+
+## Taşan akvaryum: önünde parlak, yansımalı su birikintisi
+func spawn_puddle() -> void:
+	var at: Vector3 = _floor_point()
+	if not shop.aquariums.is_empty():
+		var aq: Node3D = shop.aquariums[_rng.randi_range(0, shop.aquariums.size() - 1)]
+		var nav := NavigationServer3D.map_get_closest_point(shop.get_world_3d().navigation_map, aq.global_position + aq.global_transform.basis.z * 0.8)
+		at = Vector3(nav.x, 0.0, nav.z)
+	var root := Node3D.new()
+	root.name = "SuBirikintisi"
+	shop.add_child(root)
+	root.global_position = at
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	var sz := Vector2(_rng.randf_range(0.9, 1.4), _rng.randf_range(0.7, 1.1))
+	pm.size = sz
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(KIR + "su_birikintisi_color.png")
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.normal_enabled = true
+	m.normal_texture = load(KIR + "su_birikintisi_normal.png")
+	m.normal_scale = 0.4
+	m.roughness = 0.0
+	m.metallic = 0.0
+	m.metallic_specular = 1.0
+	m.clearcoat_enabled = true
+	m.clearcoat = 1.0
+	m.clearcoat_roughness = 0.0
+	m.refraction_enabled = false
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0, 0.004, 0)
+	mi.rotation.y = _rng.randf() * TAU
+	root.add_child(mi)
+	Interactable.create(root, Vector3(sz.x, 0.3, sz.y), Vector3(0, 0.15, 0), func(): return "Su birikintisini paspasla", _clean.bind(root))
+	_messes.append({"node": root, "kind": "puddle", "age": 0.0, "wet": true})
+	Sfx.play3d("su_sicrama", at + Vector3(0, 0.3, 0), -8.0)
+	Game.notify.emit("Akvaryumdan su taştı, yerde gölcük var! Biri kaymadan paspasla.", "warn")
 
 
 func spawn_spill() -> void:
@@ -184,40 +268,76 @@ func spawn_spill() -> void:
 	var front: Vector3 = sh.global_position + sh.global_transform.basis.z * 0.75
 	var nav := NavigationServer3D.map_get_closest_point(shop.get_world_3d().navigation_map, front)
 	root.global_position = Vector3(nav.x, 0.0, nav.z)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var sm := SphereMesh.new()
-	sm.radius = 0.011
-	sm.height = 0.016
-	sm.radial_segments = 6
-	sm.rings = 3
-	mm.mesh = sm
-	mm.instance_count = 70
-	for i in mm.instance_count:
-		var a := _rng.randf() * TAU
-		var r := sqrt(_rng.randf()) * 0.32
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(cos(a) * r, 0.008, sin(a) * r * 0.7)))
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.material_override = _kibble_mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
-	Interactable.create(root, Vector3(0.8, 0.3, 0.7), Vector3(0, 0.15, 0), func(): return "Dökülen mamayı süpür", _clean.bind(root))
+	var yaw := _rng.randf() * TAU
+	# Kırıntı ve toz lekesi
+	_decal(root, "mama_kirintisi", Vector2(0.9, 0.75), root.global_position, yaw)
+	# Gerçek mama taneleri: üç şekil, rastgele dönük, renk tonları farklı; paketten dışarı yelpaze gibi saçılır
+	var spread := Vector3(sin(yaw), 0, cos(yaw))
+	for km in _kibble_meshes:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = km[0]
+		mm.instance_count = 60
+		for i in mm.instance_count:
+			var along := absf(_rng.randfn(0.0, 0.18))
+			var lat := _rng.randfn(0.0, 0.08 + along * 0.4)
+			var p := spread * along + Vector3(spread.z, 0, -spread.x) * lat
+			var b := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(-0.3, 0.3))
+			b = b.scaled(Vector3.ONE * _rng.randf_range(1.2, 1.7))
+			mm.set_instance_transform(i, Transform3D(b, p + Vector3(0, 0.004, 0)))
+			var tone := _rng.randf_range(0.8, 1.15)
+			mm.set_instance_color(i, Color(tone, tone * _rng.randf_range(0.92, 1.0), tone * 0.95))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = km[1]
+		root.add_child(mi)
+	# Devrilmiş, ağzı açık mama paketi
+	var pid: String = SPILL_FOODS[_rng.randi_range(0, SPILL_FOODS.size() - 1)]
+	var bag := ProductDB.instance_fit(pid, 0.32)
+	if bag:
+		var holder := Node3D.new()
+		root.add_child(holder)
+		holder.add_child(bag)
+		# Paket yan yatmış: önce yatır (z ekseni), sonra saçılma yönüne çevir
+		holder.basis = Basis(Vector3.UP, yaw + PI * 0.5) * Basis(Vector3.BACK, PI * 0.5)
+		var bb := MeshKit.model_aabb(bag)
+		holder.position = -spread * 0.12 + Vector3(0, minf(bb.size.x, bb.size.z) * bag.scale.x * 0.5, 0)
+	Interactable.create(root, Vector3(0.9, 0.35, 0.8), Vector3(0, 0.15, 0), func(): return "Dökülen mamayı süpür", _clean.bind(root))
 	_messes.append({"node": root, "kind": "spill", "age": 0.0})
 	Sfx.play3d("koli", root.global_position, -12.0, 1.3)
 	Game.notify.emit("Bir müşteri mama paketini düşürdü, yere saçıldı. Süpür!", "warn")
 
 
 func _clean(_p: Node, root: Node3D) -> void:
+	var wet := false
 	for m in _messes.duplicate():
 		if m.node == root:
+			wet = bool(m.get("wet", false))
 			_messes.erase(m)
 	if is_instance_valid(root):
+		if wet:
+			_wet_sign(root.global_position)
 		root.queue_free()
-	Game.change_reputation(0.5)
+	Game.change_reputation(1.0 if _has_cart() else 0.5)
 	Game.add_xp(10, "temizlik")
 	Sfx.play("click")
 	Game.notify.emit("Tertemiz! Müşteriler fark etti (+itibar).", "good")
+
+
+## Silinen yer bir süre ıslak: "DİKKAT KAYGAN ZEMİN" tabelası
+func _wet_sign(at: Vector3) -> void:
+	if not ResourceLoader.exists(SIGN):
+		return
+	var sg: Node3D = (load(SIGN) as PackedScene).instantiate()
+	shop.add_child(sg)
+	sg.global_position = Vector3(at.x + 0.35, 0.0, at.z + 0.2)
+	sg.rotation.y = _rng.randf_range(-0.6, 0.6)
+	var wr: WeakRef = weakref(sg)
+	get_tree().create_timer(25.0).timeout.connect(func():
+		var n := wr.get_ref() as Node3D
+		if n:
+			n.queue_free())
 
 
 func _tick_messes(delta: float) -> void:
@@ -226,7 +346,7 @@ func _tick_messes(delta: float) -> void:
 	var cleaner: bool = bool(Game.employees.get("bakimci", false))
 	for m in _messes.duplicate():
 		m.age = float(m.age) + delta
-		if cleaner and float(m.age) > 45.0:
+		if cleaner and float(m.age) > (18.0 if _has_cart() else 45.0):
 			_messes.erase(m)
 			if is_instance_valid(m.node):
 				m.node.queue_free()

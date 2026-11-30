@@ -237,6 +237,11 @@ const ITEMS := {
 		"size": Vector2(0.65, 0.65), "height": 1.2, "appeal": 2, "model": "calilik", "plant_size": 0.7,
 		"desc": "Uzun boylu süs çalısı (+itibar).",
 	},
+	"temizlik_arabasi": {
+		"name": "Temizlik arabası", "price": 650, "cat": "magaza", "max": 1,
+		"size": Vector2(0.95, 0.55), "height": 1.3,
+		"desc": "Paspas, sıkmalı kova, süpürge. Temizlik iki kat itibar verir, görevli pislikleri çok daha çabuk temizler.",
+	},
 	"jenerator": {
 		"name": "Jeneratör", "price": 1800, "cat": "magaza", "max": 1,
 		"size": Vector2(1.0, 0.6), "height": 0.8,

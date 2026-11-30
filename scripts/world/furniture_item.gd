@@ -26,6 +26,10 @@ func setup(uid: int, t: String, m: Node) -> void:
 			_build_counter()
 		"jenerator":
 			_build_generator()
+		"temizlik_arabasi":
+			var cart := _prop("temizlik_arabasi")
+			if cart:
+				add_child(cart)
 		"tank_masasi":
 			_build_tank_table(info)
 		"kamera":
