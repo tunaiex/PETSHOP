@@ -126,19 +126,19 @@ const ITEMS := {
 	# Mağaza rafları (Retail Store paketi). shelf: katların üst yüzeyi, kat genişliği/derinliği,
 	# yüz sayısı (reyon iki yüzlü) ve soğuk dolap olup olmadığı.
 	"duvar_rafi_m": {
-		"name": "Duvar rafı (5 kat)", "price": 320, "cat": "raf", "model": "shelf_wall",
+		"name": "Duvar rafı (5 kat)", "price": 320, "cat": "raf", "model": "shelf_wall_sicak",
 		"size": Vector2(1.2, 0.45), "height": 2.0, "capacity": 40,
 		"shelf": {"levels": [0.125, 0.475, 0.825, 1.175, 1.525], "width": 1.14, "depth": 0.4, "z": 0.0, "sides": 1, "tanks": true},
 		"desc": "Duvar boyu 5 katlı raf, 40 ürün.",
 	},
 	"reyon": {
-		"name": "Çift yüzlü reyon", "price": 420, "cat": "raf", "model": "gondola_double",
+		"name": "Çift yüzlü reyon", "price": 420, "cat": "raf", "model": "gondola_double_sicak",
 		"size": Vector2(1.26, 0.9), "height": 1.6, "capacity": 48,
 		"shelf": {"levels": [0.125, 0.475, 0.825, 1.175], "width": 1.14, "depth": 0.4, "z": 0.22, "sides": 2, "tanks": true},
 		"desc": "Ortaya konan iki yüzlü reyon: iki tarafına da ürün dizilir. 48 ürün.",
 	},
 	"reyon_basi": {
-		"name": "Reyon başı", "price": 260, "cat": "raf", "model": "gondola_endcap",
+		"name": "Reyon başı", "price": 260, "cat": "raf", "model": "gondola_endcap_sicak",
 		"size": Vector2(0.9, 0.6), "height": 1.7, "capacity": 16,
 		"shelf": {"levels": [0.125, 0.475, 0.825, 1.175], "width": 0.84, "depth": 0.4, "z": 0.05, "sides": 1, "tanks": true},
 		"desc": "Reyonun ucuna konan vitrin rafı. Kampanya ürünleri için ideal.",
@@ -185,7 +185,7 @@ const ITEMS := {
 		"desc": "Vitrinde kedi ağacı: kedi sahiplerini çeker (+itibar).",
 	},
 	"kose_rafi": {
-		"name": "Köşe rafı", "price": 220, "cat": "raf", "model": "shelf_corner",
+		"name": "Köşe rafı", "price": 220, "cat": "raf", "model": "shelf_corner_sicak",
 		"size": Vector2(0.9, 0.9), "height": 2.0, "capacity": 15,
 		"shelf": {"levels": [0.125, 0.475, 0.825, 1.175, 1.525], "width": 0.5, "depth": 0.3, "z": 0.1, "sides": 1},
 		"desc": "İki duvarın birleştiği köşeye.",
