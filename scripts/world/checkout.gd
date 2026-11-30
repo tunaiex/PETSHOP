@@ -13,7 +13,7 @@ signal finished(price: int)
 
 const CounterSale := preload("res://scripts/world/counter_sale.gd")
 
-const ITEM_POS := Vector3(-0.58, 0.95, 0.04)     ## ürünlerin dizildiği yer (müşteri tarafı)
+const ITEM_POS := Vector3(-0.3, 0.95, 0.12)      ## ürünlerin dizildiği yer (sepet ile okuyucu arası)
 const SCAN_POS := Vector3(0.0, 1.02, 0.01)
 const BAG_POS := Vector3(0.57, 0.923, 0.07)
 const MONEY_POS := Vector3(-0.86, 0.926, 0.12)
@@ -59,15 +59,39 @@ func setup(ctr: FurnitureItem, c: Customer) -> void:
 				model = Node3D.new()
 				MeshKit.box(model, Vector3(.085, .14, .075), Vector3.UP * .07, MeshKit.mat(Color.WHEAT))
 		add_child(model)
-		model.position = ITEM_POS + Vector3(0.11 * (i % 3 - 1), 0.0, 0.11 * (floori(i / 3.0) % 2) - 0.05) + Vector3(0, 0.07 * floori(i / 6.0), 0)
+		var slot := ITEM_POS + Vector3(0.11 * (i % 3 - 1), 0.0, 0.11 * (floori(i / 3.0) % 2) - 0.05) + Vector3(0, 0.07 * floori(i / 6.0), 0)
+		model.position = slot
+		model.visible = false
 		models.append(model)
-		var idx := i
-		var t := Interactable.create(self, Vector3(0.15, 0.2, 0.15), model.position + Vector3(0, 0.08, 0),
-			func(): return "" if busy or step != "scan" else "Okut · %s · %d ₺" % [item_name(idx), customer.item_value(items[idx])],
-			func(_p): scan(idx))
-		_targets.append(t)
+		_targets.append(null)
 	for prop in c.carry.packages:
 		prop.hide()
+	_unload()
+
+
+## Müşteri ürünleri sepetten/arabadan tek tek alıp tezgâha koyar; her ürün konunca okutulabilir
+func _unload() -> void:
+	var start := ITEM_POS + Vector3(-0.3, 0.25, 0.25)
+	if is_instance_valid(customer.carry.crate):
+		start = to_local(customer.carry.crate.global_position + Vector3.UP * (0.85 if customer.carry.cart_mode else 0.3))
+	for i in models.size():
+		var model: Node3D = models[i]
+		var slot: Vector3 = model.position
+		var tw := create_tween()
+		tw.tween_interval(0.25 + i * 0.6)
+		tw.tween_callback(func():
+			model.position = start
+			model.visible = true
+			if customer.has_method("_play_once"):
+				customer._play_once("al_orta", 0.6))
+		tw.tween_property(model, "position", slot + Vector3(0, 0.12, 0), 0.32).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(model, "position", slot, 0.14)
+		var idx := i
+		tw.tween_callback(func():
+			Sfx.play3d("koli", global_position + Vector3(0, 1, 0), -24.0)
+			_targets[idx] = Interactable.create(self, Vector3(0.15, 0.2, 0.15), slot + Vector3(0, 0.08, 0),
+				func(): return "" if busy or step != "scan" else "Okut · %s · %d ₺" % [item_name(idx), customer.item_value(items[idx])],
+				func(_p): scan(idx)))
 	if counter.pos:
 		counter.pos.begin()
 
@@ -206,7 +230,7 @@ func _finish() -> void:
 	step = "done"
 	if counter.pos:
 		counter.pos.show_done(total)
-	if is_instance_valid(customer) and customer.is_waiting_at_register():
+	if is_instance_valid(customer) and customer.state == Customer.State.REGISTER:
 		bag.reparent(customer.carry, true)
 		customer.carry.accept_counter_bag(bag)
 		finished.emit(total)
@@ -232,7 +256,7 @@ func cancel() -> void:
 func _process(delta: float) -> void:
 	if step == "done":
 		return
-	if not is_instance_valid(customer) or not customer.is_waiting_at_register():
+	if not is_instance_valid(customer) or customer.state != Customer.State.REGISTER:
 		cancel()
 		return
 	if autoplay and not busy:
@@ -242,7 +266,7 @@ func _process(delta: float) -> void:
 			match step:
 				"scan":
 					for i in models.size():
-						if _targets[i] != null:
+						if _targets[i] != null and is_instance_valid(_targets[i]):
 							scan(i)
 							break
 				"pay":

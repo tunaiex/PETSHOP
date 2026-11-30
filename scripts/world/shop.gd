@@ -106,6 +106,7 @@ func build() -> void:
 	fc.name = "Cephe"
 	_geo.add_child(fc)
 	fc.build(self)
+	_build_cart_row()
 	# Kargo kamyoneti (teslimat saatlerinde gelir)
 	var van := DeliveryVan.new()
 	van.name = "KargoKamyoneti"
@@ -1016,3 +1017,54 @@ func _update_frames() -> void:
 				hide = true
 				break
 		fr.visible = not hide
+
+
+# ------------------------------------------------------------------ Alışveriş arabaları
+## Kapının sağında, vitrinin önünde iç içe dizili 7 alışveriş arabası (depodaki modelden).
+## Çok alışveriş yapacak müşteri en arkadakini alır; dükkândan çıkınca araba geri gelir.
+const CART_ROW_START := Vector3(2.7, 0.0, 5.45)
+const CART_GAP := 0.27
+var cart_row: Array = []
+
+
+func _build_cart_row() -> void:
+	var sc: PackedScene = load("res://assets/models/props/depo_market_arabasi.glb")
+	for i in 7:
+		var holder := Node3D.new()
+		var m: Node3D = sc.instantiate()
+		var box := MeshKit.model_aabb(m)
+		var k := 0.97 / maxf(box.size.y, .001)
+		m.scale *= k
+		m.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z) * k
+		holder.add_child(m)
+		holder.position = CART_ROW_START + Vector3(i * CART_GAP, 0, 0)
+		holder.rotation.y = -PI * 0.5        # burun kapıya (-X), saplar dışa
+		add_child(holder)
+		cart_row.append(holder)
+	_collider(self, Vector3(0.99 + 6 * CART_GAP, 1.0, 0.62), CART_ROW_START + Vector3(3 * CART_GAP, 0.5, 0))
+
+
+func has_cart() -> bool:
+	return cart_row.any(func(c): return (c as Node3D).visible)
+
+
+## Müşterinin arabayı aldığı yer: sıranın sap ucunun hemen yanı
+func cart_take_point() -> Vector3:
+	return CART_ROW_START + Vector3(6 * CART_GAP + 1.0, 0, 0)
+
+
+## En arkadaki arabayı alır (gizler) ve konumunu döner
+func take_cart() -> Vector3:
+	for i in range(cart_row.size() - 1, -1, -1):
+		var c: Node3D = cart_row[i]
+		if c.visible:
+			c.visible = false
+			return c.global_position
+	return cart_take_point()
+
+
+func return_cart() -> void:
+	for c in cart_row:
+		if not (c as Node3D).visible:
+			(c as Node3D).visible = true
+			return

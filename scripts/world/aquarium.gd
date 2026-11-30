@@ -109,6 +109,7 @@ func setup_shelf(id: int, level: int, y0: float, size: Vector2, height: float) -
 
 ## Hamster / civciv kafesi kurulumu
 var _pen_colors: Array = []
+const PIPE_FILTER := "res://assets/models/aquarium_eq/pipo_filtre.glb"
 const BIRD_CAGE_MODEL := "res://assets/models/props/kus_kafesi.glb"
 const BIRD_STAND := 0.75   ## kuş kafesi sehpasının üst yüzeyi
 const BIRD_W := 0.72       ## kafes tabanı genişliği
@@ -761,15 +762,23 @@ func _rebuild_content() -> void:
 		var h := MeshKit.cylinder(_content, 0.012, 0.3, Vector3(-_tw * 0.5 + 0.04, y0 + gh + 0.18, -_td * 0.5 + 0.03), MeshKit.mat(Color(0.75, 0.85, 0.9, 1.0), 0.1), 12)
 		h.rotation_degrees.z = 8
 		MeshKit.box(_content, Vector3(0.03, 0.03, 0.02), Vector3(-_tw * 0.5 + 0.04, y0 + _water_h + 0.01, -_td * 0.5 + 0.03), black)
-	if rack_style.get("sponge", false):
-		# Sünger filtre: köşede siyah sünger + üstünde hava borusu
-		var sp_pos := Vector3(_tw * 0.5 - 0.08, y0 + gh, -_td * 0.5 + 0.08)
-		MeshKit.cylinder(_content, 0.04, 0.12, sp_pos + Vector3(0, 0.06, 0), MeshKit.mat(Color(0.05, 0.05, 0.05), 0.95), 12)
-		MeshKit.cylinder(_content, 0.006, _water_h - gh, sp_pos + Vector3(0, (_water_h - gh) * 0.5 + 0.06, 0), MeshKit.mat(Color(0.85, 0.9, 0.95, 1.0), 0.2), 6)
+	# Filtre: kullanıcının siyah pipo (sünger) filtresi, gerçek boyutunda (16 cm), sağ arka köşede.
+	# Hava ile çalışır: çıkış borusundan kabarcık yükselir, yüzeyde dalga halkaları oluşur.
 	var fl: int = int(d.filter)
-	if fl > 0 and not rack_style.get("sponge", false):
-		var fh: float = 0.12 + fl * 0.05
-		MeshKit.box(_content, Vector3(0.07, fh, 0.05), Vector3(_tw * 0.5 - 0.06, y0 + _water_h - fh * 0.5 - 0.02, -_td * 0.5 + 0.04), black)
+	if (fl > 0 or rack_style.get("sponge", false)) and ResourceLoader.exists(PIPE_FILTER):
+		var pf: Node3D = (load(PIPE_FILTER) as PackedScene).instantiate()
+		var k: float = clampf((_water_h - gh) / 0.26, 0.75, 1.15)
+		pf.scale = Vector3.ONE * k
+		pf.position = Vector3(_tw * 0.5 - 0.07, y0 + gh - 0.004, -_td * 0.5 + 0.07)
+		pf.rotation.y = -PI * 0.75          # çıkış ağzı tankın ortasına baksın
+		_content.add_child(pf)
+		var outlet := pf.find_child("WaterOutlet", true, false) as Node3D
+		var out_pos: Vector3 = outlet.global_position if outlet else pf.global_position + Vector3(0, 0.15 * k, 0)
+		var surf_y: float = global_position.y + y0 + _water_h
+		_add_bubbles(_content.to_local(out_pos), surf_y - out_pos.y)
+		if _surface_mat:
+			_surface_mat.set_shader_parameter("ripple_at", Vector2(out_pos.x, out_pos.z))
+			_surface_mat.set_shader_parameter("ripple_amp", 1.0)
 
 	if terrarium:
 		_build_island()
@@ -1239,3 +1248,41 @@ static func _fmt(v: int) -> String:
 		out = "." + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return ("-" if v < 0 else "") + s + out
+
+
+## Pipo filtre kabarcıkları: çıkıştan yüzeye yükselen, sallanan küçük hava kabarcıkları
+func _add_bubbles(at: Vector3, rise: float) -> void:
+	if rise <= 0.02:
+		return
+	var bm := SphereMesh.new()
+	bm.radius = 0.0035
+	bm.height = 0.007
+	bm.radial_segments = 6
+	bm.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.9, 0.96, 1.0, 0.55)
+	mat.roughness = 0.05
+	mat.metallic_specular = 1.0
+	mat.rim_enabled = true
+	mat.rim = 0.8
+	bm.material = mat
+	var p := CPUParticles3D.new()
+	p.mesh = bm
+	p.amount = 40
+	var speed := 0.22
+	p.lifetime = rise / speed
+	p.position = at
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.006
+	p.direction = Vector3.UP
+	p.spread = 6.0
+	p.gravity = Vector3(0, 0.02, 0)
+	p.initial_velocity_min = speed * 0.8
+	p.initial_velocity_max = speed * 1.2
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.6
+	p.tangential_accel_min = -0.02
+	p.tangential_accel_max = 0.02
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_content.add_child(p)

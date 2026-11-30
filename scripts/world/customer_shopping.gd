@@ -5,6 +5,9 @@ extends Node3D
 ## ödeme sonrası poşet tezgâhtan alınıp sağ elde taşınır.
 ## Zamanlamalar RocketboxAnim'deki tek seferlik animasyonlarla eşleşir.
 const CRATE = preload("res://assets/models/props/kirmizi_sepet.glb")
+const CART = preload("res://assets/models/props/depo_market_arabasi.glb")
+const CART_H := 0.97         ## alışveriş arabası yüksekliği (m)
+var cart_mode := false       ## çok alışveriş yapan müşteri arabayı önünde iter
 const HANDLE := 0.35        ## Sepet sapının tepesi ile dibi arası (kirmizi_sepet.glb)
 const BAG_HANDLE := 0.33    ## Poşet sapının tepesi
 ## Sepet/poşet merkezinin vücut ekseninden en az uzaklığı (yarım genişlik + kalça), içine girmesin
@@ -62,8 +65,26 @@ func hand(index: int, fallback: Vector3) -> Vector3:
 
 
 ## Sepeti 'at' noktasında oluşturur; el ona ulaşınca (delay sn sonra) eline alır.
-func pickup(at: Vector3, delay: float = STAND_AT) -> void:
+func pickup(at: Vector3, delay: float = STAND_AT, cart: bool = false) -> void:
 	if crate:
+		return
+	cart_mode = cart
+	if cart:
+		# Ölçekli modeli bir sarmalayıcıya koy: içindeki ürünler ölçekten etkilenmesin
+		crate = Node3D.new()
+		var m: Node3D = CART.instantiate()
+		var box := MeshKit.model_aabb(m)
+		var k := CART_H / maxf(box.size.y, .001)
+		m.scale *= k
+		m.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z) * k
+		crate.add_child(m)
+		add_child(crate)
+		crate.top_level = true
+		crate.global_position = at
+		crate.add_child(contents)
+		contents.position = Vector3(0, .52, .12)
+		_crate_wait = delay
+		_crate_blend = 0.0
 		return
 	crate = CRATE.instantiate()
 	add_child(crate)
@@ -130,6 +151,11 @@ func tick(dt: float, counter: Node3D, return_point: Vector3 = Vector3.INF) -> vo
 	if not crate.visible:
 		_tick_paper(dt)
 		return
+	if cart_mode:
+		_tick_cart(dt, return_point)
+		_tick_packages(dt)
+		_tick_paper(dt)
+		return
 	if _crate_wait > 0.0:
 		_crate_wait -= dt
 		target = crate.global_position
@@ -158,6 +184,24 @@ func tick(dt: float, counter: Node3D, return_point: Vector3 = Vector3.INF) -> vo
 	crate.rotation.y = lerp_angle(crate.rotation.y, turn, 1.0 - exp(-dt * 12))
 	_tick_packages(dt)
 	_tick_paper(dt)
+
+
+## Araba: müşterinin önünde, sapı müşteriye dönük, yerde yuvarlanır. Kasada ve beklerken yerinde kalır.
+func _tick_cart(dt: float, return_point: Vector3) -> void:
+	if _crate_wait > 0.0:
+		_crate_wait -= dt
+		return
+	if desk or return_point != Vector3.INF:
+		return
+	var f := -holder.global_transform.basis.z
+	f.y = 0.0
+	if f.length() < 0.01:
+		return
+	f = f.normalized()
+	var target := holder.global_position + f * 0.85
+	target.y = holder.global_position.y
+	crate.global_position = crate.global_position.lerp(target, 1.0 - exp(-dt * 8.0))
+	crate.rotation.y = lerp_angle(crate.rotation.y, atan2(f.x, f.z), 1.0 - exp(-dt * 8.0))
 
 
 func _tick_packages(dt: float) -> void:

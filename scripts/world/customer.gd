@@ -51,6 +51,7 @@ var _picking := false
 var _dropping := false
 var _bagging := false
 var _look_anim := "bak_orta"
+var _cart := false          ## alışveriş arabasıyla geziyor
 var _once := ""            ## Şu an oynayan tek seferlik hareket (al_*, sepet_al, sepet_birak, poset_al)
 
 func _appearance(pool: Array) -> String:
@@ -574,6 +575,14 @@ func _process(delta: float) -> void:
 			if not moving:
 				if inspector or kind in ["child","complainer","thief"]:
 					_next_browse()
+				elif kind in ["normal", "regular"] and _rng.randf() < 0.3 and shop.has_cart():
+					# Çok alışveriş yapacak: kapının önündeki arabalardan birini alır, daha çok rafa uğrar
+					_cart = true
+					for sh in shop.shelves:
+						if not _to_visit.has(sh) and Game.shelf_total(sh.entry()) > 0 and _to_visit.size() < 5:
+							_to_visit.append(sh)
+					_go(shop.cart_take_point())
+					state = State.PICKUP
 				else:
 					for fixture in shop.nodes.values():
 						if fixture is FurnitureItem and fixture.type == "sepet_standi":
@@ -586,8 +595,14 @@ func _process(delta: float) -> void:
 				_face(_stand_base())
 				if not _picking:
 					_picking = true
-					_play_once("sepet_al")
-					carry.pickup(_stand_base())
+					if _cart:
+						_face(shop.cart_take_point() + Vector3(-1, 0, 0))
+						carry.pickup(shop.take_cart(), 0.4, true)
+						tree_exiting.connect(shop.return_cart)    # çıkınca araba yerine döner
+						_gesture = 0.6
+					else:
+						_play_once("sepet_al")
+						carry.pickup(_stand_base())
 				elif _gesture <= 0:
 					_next_browse()
 		State.BROWSE:
@@ -819,7 +834,7 @@ func _evaluate_shelf(sh: Shelf) -> void:
 		say(["Fiyatlara bakıyorum sadece.", "Hmm, şimdilik almayayım."][_rng.randi_range(0, 1)], 2.5)
 		return
 	ids.shuffle()
-	for i in min(_rng.randi_range(1, 2), ids.size()):
+	for i in min(_rng.randi_range(2, 4) if _cart else _rng.randi_range(1, 2), ids.size()):
 		var pid: String = ids[i]
 		if _rng.randf() < Game.price_reject_chance(pid) * (0.6 + float(profile.stingy) * 0.8):
 			say("%s bu fiyata alınmaz." % ProductDB.get_product(pid).name, 2.5)

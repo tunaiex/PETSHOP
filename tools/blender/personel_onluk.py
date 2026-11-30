@@ -1,0 +1,154 @@
+# Çalışan önlüğü: karakterin kendi gövdesinden üretilir, böylece vücuda tam oturur ve iskeletle
+# birlikte hareket eder (gövde yüzlerinin ağırlıkları korunur).
+#  - göğüs/karın: gövdenin ön yüzleri kopyalanır, 1 cm dışarı itilir, kalınlık verilir
+#  - etek: belden dize düz panel; üst kısmı leğene, alt kısmı uyluklara ağırlıklı
+#  - doku: lacivert keten, cep dikişi ve AEGEAN PET SHOP logosu (PIL)
+# Çalıştırma: python3 -I tools/blender/personel_onluk.py <karakter.glb> <çıktı.glb> <doku.png>
+import bpy, bmesh, sys, math
+from mathutils import Vector
+from PIL import Image, ImageDraw, ImageFont
+SRC, OUT, TEX = sys.argv[-3], sys.argv[-2], sys.argv[-1]
+
+# ---- doku
+W = H = 1024
+im = Image.new("RGB", (W, H), (28, 40, 58))
+d = ImageDraw.Draw(im)
+import random
+random.seed(3)
+px = im.load()
+for i in range(W * H // 5):
+    x = random.randrange(W); y = random.randrange(H); k = random.randint(-6, 6)
+    r, g, b = px[x, y]; px[x, y] = (r + k, g + k, b + k)
+for yy in range(0, H, 3):
+    d.line((0, yy, W, yy), fill=(31, 44, 63))
+F = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
+f1 = ImageFont.truetype(F, 54); f2 = ImageFont.truetype(F, 34)
+# logo (göğüs bölgesi: v 0.20..0.35), cep (v 0.62..0.78)
+cx = W // 2
+for k in range(3):
+    d.arc((cx - 60, 190 + k * 16, cx + 60, 250 + k * 16), 200, 340, fill=(232, 196, 120), width=7)
+t = "AEGEAN"; tw = d.textlength(t, font=f1); d.text((cx - tw / 2, 270), t, font=f1, fill=(240, 226, 196))
+t = "PET SHOP"; tw = d.textlength(t, font=f2); d.text((cx - tw / 2, 335), t, font=f2, fill=(232, 196, 120))
+for x0 in (300, 540):
+    d.rectangle((x0, 640, x0 + 184, 790), outline=(70, 88, 112), width=4)
+    for x in range(x0 + 8, x0 + 184, 12):
+        d.line((x, 646, x + 5, 646), fill=(200, 180, 140), width=2)
+d.rectangle((6, 6, W - 6, H - 6), outline=(200, 175, 120), width=8)
+im.save(TEX)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+sc = bpy.context.scene
+arm = [o for o in sc.objects if o.type == 'ARMATURE'][0]
+body = [o for o in sc.objects if o.type == 'MESH' and o.vertex_groups][0]
+for o in list(sc.objects):
+    if o.type == 'MESH' and o != body and not o.vertex_groups:
+        bpy.data.objects.remove(o, do_unlink=True)
+mw = body.matrix_world
+verts = [mw @ v.co for v in body.data.vertices]
+zmax = max(v.z for v in verts)
+# Ön yön: burun ucu (baş yüksekliğindeki en uç nokta)
+head = [v for v in verts if v.z > zmax * 0.9]
+cy = sum(v.y for v in head) / len(head)
+ext = max(head, key=lambda v: abs(v.y - cy))
+FRONT = Vector((0, 1 if ext.y > cy else -1, 0))
+Hh = zmax
+CHEST, WAIST, KNEE = Hh * 0.78, Hh * 0.56, Hh * 0.33
+print("ön", FRONT, "boy", round(Hh, 2))
+
+# ---- göğüs/karın: gövde yüzlerinden
+bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(mw)
+bm.faces.ensure_lookup_table()
+keep = []
+for f in bm.faces:
+    c = f.calc_center_median()
+    mat = body.data.materials[f.material_index].name if f.material_index < len(body.data.materials) else ""
+    if "body" not in mat:
+        continue
+    if WAIST - 0.04 < c.z < CHEST and abs(c.x) < 0.17 and f.normal.dot(FRONT) > 0.25:
+        keep.append(f)
+dele = [f for f in bm.faces if f not in set(keep)]
+bmesh.ops.delete(bm, geom=dele, context='FACES')
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+for v in bm.verts:
+    v.co += v.normal * 0.012
+uvl = bm.loops.layers.uv.verify()
+for f in bm.faces:
+    for lp in f.loops:
+        co = lp.vert.co
+        lp[uvl].uv = (0.5 - FRONT.y * co.x / 0.44, 1.0 - (CHEST - co.z) / (CHEST - KNEE) * 1.0)
+bib_me = bpy.data.meshes.new("Onluk")
+bm.to_mesh(bib_me); bm.free()
+bib = bpy.data.objects.new("Onluk", bib_me); sc.collection.objects.link(bib)
+# Ağırlıklar: aynı köşe sırası değişti; en yakın gövde köşesinden aktar (Data Transfer)
+for g in body.vertex_groups:
+    bib.vertex_groups.new(name=g.name)
+dt = bib.modifiers.new("dt", 'DATA_TRANSFER'); dt.object = body
+dt.use_vert_data = True; dt.data_types_verts = {'VGROUP_WEIGHTS'}; dt.vert_mapping = 'NEAREST'
+bpy.context.view_layer.objects.active = bib; bib.select_set(True)
+bpy.ops.object.datalayout_transfer(modifier="dt")
+bpy.ops.object.modifier_apply(modifier="dt")
+
+# ---- etek paneli: belden dize
+bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
+# Bel önündeki gövde derinliği
+def front_depth(z):
+    band = [v for v in verts if abs(v.z - z) < 0.03 and abs(v.x) < 0.15]
+    return max(v.dot(FRONT) for v in band) if band else 0.12
+NX, NZ = 8, 6
+rows = []
+for j in range(NZ + 1):
+    t = j / NZ
+    z = WAIST + 0.04 - t * (WAIST + 0.04 - KNEE)
+    depth = front_depth(min(z, WAIST)) + 0.012 + 0.025 * t
+    half = 0.165 + 0.035 * t
+    row = []
+    for i in range(NX + 1):
+        s = -1 + 2 * i / NX
+        x = s * half
+        dpos = depth - 0.09 * s * s * (1 - 0.4 * t)
+        row.append(bm.verts.new((x, FRONT.y * dpos, z)))
+    rows.append(row)
+for j in range(NZ):
+    for i in range(NX):
+        q = (rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i])
+        f = bm.faces.new(q if FRONT.y < 0 else q[::-1])
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = (0.5 - FRONT.y * co.x / 0.44, 1.0 - (CHEST - co.z) / (CHEST - KNEE))
+sk_me = bpy.data.meshes.new("Etek"); bm.to_mesh(sk_me); bm.free()
+skirt = bpy.data.objects.new("Etek", sk_me); sc.collection.objects.link(skirt)
+names = {b.name for b in arm.data.bones}
+def bone_x(n):
+    b = arm.data.bones[n]; return (arm.matrix_world @ b.head_local).x
+lx = bone_x("Bip01 L Thigh")
+for n in ("Bip01 Pelvis", "Bip01 L Thigh", "Bip01 R Thigh"):
+    skirt.vertex_groups.new(name=n)
+for v in sk_me.vertices:
+    t = (WAIST - v.co.z) / (WAIST - KNEE)
+    side = "Bip01 L Thigh" if (v.co.x * lx) > 0 else "Bip01 R Thigh"
+    leg = min(1.0, t * 0.9) * min(1.0, abs(v.co.x) / 0.08)
+    skirt.vertex_groups["Bip01 Pelvis"].add([v.index], 1.0 - leg, 'REPLACE')
+    skirt.vertex_groups[side].add([v.index], leg, 'REPLACE')
+
+# ---- birleştir, malzeme, kalınlık, iskelete bağla
+bpy.ops.object.select_all(action='DESELECT')
+bib.select_set(True); skirt.select_set(True); bpy.context.view_layer.objects.active = bib
+bpy.ops.object.join()
+ap = bpy.context.active_object; ap.name = "Onluk"
+m = bpy.data.materials.new("Onluk"); m.use_nodes = True
+b = m.node_tree.nodes["Principled BSDF"]
+tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = bpy.data.images.load(TEX)
+m.node_tree.links.new(tn.outputs["Color"], b.inputs["Base Color"])
+b.inputs["Roughness"].default_value = 0.9
+ap.data.materials.clear(); ap.data.materials.append(m)
+so = ap.modifiers.new("kalinlik", 'SOLIDIFY'); so.thickness = 0.004; so.offset = 1.0
+bpy.ops.object.modifier_apply(modifier="kalinlik")
+for p in ap.data.polygons:
+    p.use_smooth = True
+ap.parent = arm
+am = ap.modifiers.new("Armature", 'ARMATURE'); am.object = arm
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True,
+                          export_skins=True, export_animations=False)
+print("OK önlük", len(ap.data.polygons))

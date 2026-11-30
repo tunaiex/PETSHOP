@@ -15,6 +15,8 @@ uniform float dirt = 0.0;
 uniform vec2 current_dir = vec2(-0.94, 0.34);
 uniform float flow = 0.45;
 uniform bool is_surface = false;
+uniform vec2 ripple_at = vec2(1e6);      // filtre çıkışının dünya xz'si (kabarcıkların yüzeye vurduğu yer)
+uniform float ripple_amp = 0.0;
 uniform float light_on = 1.0;
 uniform vec3 absorb = vec3(1.5, 0.55, 0.42);      // m^-1: kırmızı en çok yutulur
 uniform float scatter = 0.32;
@@ -28,6 +30,8 @@ void vertex() {
 	water_xy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	if (is_surface) {
 		VERTEX.y += flow * (sin(dot(water_xy, current_dir) * 18.0 - TIME * 1.6) * 0.004 + cos(water_xy.y * 22.0 - TIME * 1.3) * 0.002);
+		float rd = distance(water_xy, ripple_at);
+		VERTEX.y += ripple_amp * sin(rd * 95.0 - TIME * 9.0) * 0.0025 * exp(-rd * 9.0);
 	}
 }
 
@@ -43,6 +47,9 @@ void fragment() {
 		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		vec2 slope = current_dir * cos(dot(water_xy, current_dir) * 18.0 - TIME * 1.6) * 0.06;
 		slope.y -= sin(water_xy.y * 22.0 - TIME * 1.3) * 0.03;
+		float rd = distance(water_xy, ripple_at);
+		vec2 rdir = (water_xy - ripple_at) / max(rd, 1e-4);
+		slope += rdir * ripple_amp * cos(rd * 95.0 - TIME * 9.0) * 0.35 * exp(-rd * 9.0);
 		vec2 uv2 = SCREEN_UV + slope * 0.05 * flow;
 		vec3 bg = textureLod(screen_tex, uv2, 0.0).rgb;
 		ALBEDO = mix(bg * mix(vec3(1.0), tint, 0.25), vec3(0.85, 0.92, 1.0), 0.15 + 0.5 * fres);

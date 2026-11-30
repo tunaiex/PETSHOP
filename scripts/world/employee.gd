@@ -4,7 +4,8 @@ extends Node3D
 ## bakımcı tankları dolaşıp yem verir, ölü balıkları çıkarır, kirli suyu değiştirir.
 
 ## Rocketbox karakterleri (MIT): kasiyer ve bakımcı
-const CHARACTERS := ["res://assets/models/characters/kasiyer_kadin.glb", "res://assets/models/characters/bakimci_erkek.glb"]
+## Önlük Blender'da karakterin gövdesinden üretildi, iskelete bağlı (tools/blender/personel_onluk.py)
+const CHARACTERS := ["res://assets/models/characters/kasiyer_kadin_onluk.glb", "res://assets/models/characters/bakimci_erkek_onluk.glb"]
 
 var role: String = "kasiyer"
 var main: Node
@@ -31,9 +32,6 @@ func setup(r: String, m: Node, s: Shop) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 11 if role == "kasiyer" else 23
 		_anim = RocketboxAnim.setup(inst, rng)
-		var apron := preload("res://scripts/world/staff_apron.gd").new()
-		add_child(apron)
-		apron.setup(inst)
 		if _anim:
 			_walk = "walk"
 			_idle = "idle"
