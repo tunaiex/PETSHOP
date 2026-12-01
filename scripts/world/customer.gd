@@ -607,12 +607,16 @@ func _register_call(delta: float, frac: float) -> void:
 
 
 ## Kayıtlı cümleyi sesli söyler; süresini döndürür (konuşuyorsa 0)
-func voice_line(n: int) -> float:
+## Oyuncuyla ilgili cümleler (kasa, satın alma, teşekkür, sahiplendirme): bunlar susturulmaz
+const IMPORTANT_LINES := [4, 5, 6, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
+
+
+func voice_line(n: int, force: bool = false) -> float:
 	if voice_key == "":
 		_pick_voice()
 	if voice_key == "" or _voice_busy > 0.0:
 		return 0.0
-	var d: float = Sfx.voice(voice_key, n, global_position + Vector3(0, 1.6, 0), voice_pitch)
+	var d: float = Sfx.voice(voice_key, n, global_position + Vector3(0, 1.6, 0), voice_pitch, force or n in IMPORTANT_LINES)
 	_voice_busy = d
 	return d
 

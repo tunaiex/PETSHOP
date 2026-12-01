@@ -252,7 +252,7 @@ func spawn_customer(bell: bool = true) -> Customer:
 	c.left_shop.connect(_on_customer_left)
 	customers.append(c)
 	# İçeri girerken bazıları selam verir
-	if Game.rng.randf() < 0.45:
+	if Game.rng.randf() < 0.2:
 		var wr: WeakRef = weakref(c)
 		get_tree().create_timer(Game.rng.randf_range(3.0, 5.0)).timeout.connect(func():
 			var cc := wr.get_ref() as Customer
@@ -265,7 +265,8 @@ func spawn_customer(bell: bool = true) -> Customer:
 ## İki müşteri birbirine yakın dolaşıyorsa kısa bir sohbet eder (kayıtlı cümle çiftleri).
 const CHATS := [[12, 13], [14, 15], [16, 17], [18, 19], [20, 3], [9, 3], [8, 7]]
 var _chat_timer: float = 2.0
-var _last_chat: Dictionary = {}   ## müşteri id -> son sohbet zamanı (ms)
+var _last_chat: Dictionary = {}
+var _last_any_chat: int = -999999   ## dükkânda en son sohbet (45 sn'de en fazla bir sohbet)   ## müşteri id -> son sohbet zamanı (ms)
 
 
 func _try_chat() -> void:
@@ -274,13 +275,16 @@ func _try_chat() -> void:
 	var now: int = Time.get_ticks_msec()
 	var free: Array = customers.filter(func(c): return is_instance_valid(c) \
 		and c.state in [Customer.State.BROWSE, Customer.State.LOOK, Customer.State.SHELF] \
-		and now - int(_last_chat.get(c.get_instance_id(), -999999)) > 60000)
+		and now - int(_last_chat.get(c.get_instance_id(), -999999)) > 150000)
+	if now - _last_any_chat < 45000:
+		return
 	for i in free.size():
 		for j in range(i + 1, free.size()):
 			var a: Customer = free[i]
 			var b: Customer = free[j]
-			if a.global_position.distance_to(b.global_position) > 2.4 or Game.rng.randf() > 0.35:
+			if a.global_position.distance_to(b.global_position) > 2.4 or Game.rng.randf() > 0.15:
 				continue
+			_last_any_chat = now
 			_last_chat[a.get_instance_id()] = now
 			_last_chat[b.get_instance_id()] = now
 			var pair: Array = CHATS[Game.rng.randi_range(0, CHATS.size() - 1)]
@@ -291,7 +295,7 @@ func _try_chat() -> void:
 				get_tree().create_timer(d + 0.35).timeout.connect(func():
 					var bb := wb.get_ref() as Customer
 					if bb:
-						bb.voice_line(line2))
+						bb.voice_line(line2, true))   # sohbetin cevabı yarım kalmasın
 			return
 
 

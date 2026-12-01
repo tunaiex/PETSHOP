@@ -155,14 +155,31 @@ func _play_at(pool: Array[AudioStreamPlayer3D], st: AudioStream, pos: Vector3, v
 
 ## Müşteri konuşması: ses (kadin_genc, kadin_orta, erkek_genc, erkek_orta, erkek_yasli) ve cümle no (1-34).
 ## Cümleler: tools/ses/satirlar.txt
-func voice(who: String, line: int, pos: Vector3, pitch: float = 1.0) -> float:
+## Konuşma düzeni (ses kalabalığı olmasın):
+##  - aynı anda tek konuşma; önemli cümleler (kasa, sahiplendirme, oyuncuya hitap) bir öncekinin
+##    bitmesini bekler
+##  - gündelik cümleler (selam, kendi kendine yorum, müşteri sohbeti) son konuşmadan 7 sn sonra
+##    ve yarı ihtimalle söylenir
+var _voice_end_ms: int = 0
+const CASUAL_GAP_MS := 7000
+
+
+func voice(who: String, line: int, pos: Vector3, pitch: float = 1.0, important: bool = true) -> float:
+	var now := Time.get_ticks_msec()
+	if now < _voice_end_ms + (0 if important else CASUAL_GAP_MS):
+		return 0.0
+	if not important and _rng.randf() > 0.5:
+		return 0.0
 	var key := "%s_%02d" % [who, line]
 	if not _voices.has(key):
 		var path := DIR + "konusma/" + key + ".ogg"
 		_voices[key] = load(path) if ResourceLoader.exists(path) else null
 	if _voices[key] == null:
 		return 0.0
-	return _play_at(_voice_pool, _voices[key], pos, 2.0, pitch)
+	var d: float = _play_at(_voice_pool, _voices[key], pos, 0.0, pitch)
+	if d > 0.0:
+		_voice_end_ms = now + int(d * 1000.0) + 400
+	return d
 
 
 ## Akvaryumun kendi fokurtusu/filtre sesi (sırayla dağıtılır ki hepsi aynı duyulmasın). Elektrik kesilince susar.
