@@ -172,7 +172,7 @@ static func _money_stack(amount: int) -> Node3D:
 			var bill: Node3D = (load(path) as PackedScene).instantiate()
 			bill.position = Vector3(rng.randf_range(-.008, .008), .0006 + n * .0009, rng.randf_range(-.006, .006))
 			bill.rotation.y = PI * 0.5 + rng.randf_range(-.18, .18)
-			_double_sided(bill)
+			_double_sided(bill, NOTE_TEX % int(b[0]))
 			root.add_child(bill)
 			rem -= int(b[0])
 			n += 1
@@ -191,8 +191,13 @@ static func _money_stack(amount: int) -> Node3D:
 	return root
 
 
-## Banknot ince bir düzlem: iki yüzü de görünsün
-static func _double_sided(n: Node) -> void:
+## Canlı renkli banknot dokuları (tools/banknot.py): modeldeki soluk doku ışıkta beyaz görünüyordu
+const NOTE_TEX := "res://assets/textures/para/banknot_%d.jpg"
+
+
+## Banknot ince bir düzlem: iki yüzü de görünsün; yeni doku verilmişse onu kullanır
+static func _double_sided(n: Node, tex_path: String = "") -> void:
+	var tex: Texture2D = load(tex_path) if tex_path != "" and ResourceLoader.exists(tex_path) else null
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for s in m.get_surface_override_material_count():
@@ -200,6 +205,11 @@ static func _double_sided(n: Node) -> void:
 			if mat is BaseMaterial3D:
 				var d := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				d.cull_mode = BaseMaterial3D.CULL_DISABLED
+				if tex:
+					d.albedo_texture = tex
+					d.albedo_color = Color.WHITE
+					d.roughness = 0.75
+					d.metallic_specular = 0.25
 				m.set_surface_override_material(s, d)
 
 
