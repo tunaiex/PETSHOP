@@ -119,6 +119,8 @@ const MODES := {
 		"money": 5000, "rent": 1.1, "spawn": 1.8, "thief": 3.0, "mishap": 3.5, "rep_loss": 1.0, "xp": 1.6, "power": 0.45, "rain": 0.4, "picky": 1.0},
 }
 var mode: String = "orta"
+## Harap başlangıç: {"active", "spots": [{id, kind, x, z, rot, y?, w?, l?}], "cleaned": [id], "painted", "lights"}
+var renovation: Dictionary = {}
 var store_xp: int = 0            ## dükkân deneyimi (LicenseDB.LEVEL_XP)
 var tutorial_step: int = -1      ## ilk gün rehberinin adımı (-1: bitti)
 var daily_goals: Array = []      ## bugünün hedefleri (Goals.make_daily)
@@ -536,9 +538,10 @@ func mode_cfg() -> Dictionary:
 	return MODES.get(mode, MODES.orta)
 
 
-func new_game(new_mode: String = "") -> void:
+func new_game(new_mode: String = "", ruined: bool = false) -> void:
 	if new_mode != "" and MODES.has(new_mode):
 		mode = new_mode
+	renovation = _make_ruin() if ruined else {}
 	_accum = 0.0
 	time_scale = 1.0
 	staff_spent.clear()
@@ -579,7 +582,7 @@ func new_game(new_mode: String = "") -> void:
 	pet_returns = []
 	store_xp = 0
 	licenses = _free_licenses()
-	tutorial_step = 0
+	tutorial_step = 0 if ruined else Goals.RENO_STEPS
 	daily_goals = []
 	goals_day = 0
 	lifetime = {"sales": 0, "revenue": 0, "kennel_sales": 0, "species": {}}
@@ -672,6 +675,70 @@ func note_sold(id: String, n: int = 1) -> void:
 
 
 # ---------------------------------------------------------------- Seviye ve ruhsatlar
+
+## Harap dükkânın pislik noktaları: çöp, koli, toz, örümcek ağı, duvar lekesi
+func _make_ruin() -> Dictionary:
+	var r := Shop.ROOM
+	var spots: Array = []
+	var pts: Array = []
+	var id := 0
+	var kinds := ["cop", "cop", "cop", "koli", "koli", "koli", "toz", "toz", "toz", "toz", "toz"]
+	for k in kinds:
+		var p := Vector2.ZERO
+		for attempt in 40:
+			p = Vector2(rng.randf_range(r.position.x + 0.9, r.end.x - 0.9), rng.randf_range(r.position.y + 0.8, r.end.y - 1.6))
+			if pts.all(func(q): return q.distance_to(p) > 1.6):
+				break
+		pts.append(p)
+		spots.append({"id": id, "kind": k, "x": p.x, "z": p.y, "rot": rng.randf() * TAU, "w": rng.randf_range(1.4, 2.2), "l": rng.randf_range(1.1, 1.8)})
+		id += 1
+	# tavan köşelerinde örümcek ağı (arka köşeler ve arka duvarın ortası)
+	for c in [Vector3(r.position.x + 0.05, 2.62, r.position.y + 0.05), Vector3(r.end.x - 0.05, 2.62, r.position.y + 0.05)]:
+		spots.append({"id": id, "kind": "ag", "x": c.x, "z": c.z, "y": c.y, "rot": 0.0 if c.x < 0 else -PI * 0.5})
+		id += 1
+	# arka duvarda rutubet lekeleri
+	for i in 2:
+		spots.append({"id": id, "kind": "leke", "x": rng.randf_range(r.position.x + 1.5, r.end.x - 1.5), "z": r.position.y + 0.02, "y": 1.75, "rot": 0.0})
+		id += 1
+	return {"active": true, "spots": spots, "cleaned": [], "painted": false, "lights": false}
+
+
+func renovation_progress() -> Array:
+	if not bool(renovation.get("active", false)):
+		return [1, 1]
+	return [(renovation.cleaned as Array).size(), (renovation.spots as Array).size()]
+
+
+func renovation_clean(id: int) -> void:
+	if not bool(renovation.get("active", false)) or id in renovation.cleaned:
+		return
+	renovation.cleaned.append(id)
+	add_xp(8, "temizlik")
+	var p := renovation_progress()
+	if p[0] >= p[1]:
+		notify.emit("Dükkân tertemiz! Şimdi boya setiyle duvarları boya.", "good")
+	_check_renovation()
+
+
+func renovation_paint() -> void:
+	renovation.painted = true
+	notify.emit("Duvarlar pırıl pırıl krem rengi oldu!", "good")
+	_check_renovation()
+
+
+func renovation_lights() -> void:
+	renovation.lights = true
+	_check_renovation()
+
+
+func _check_renovation() -> void:
+	var p := renovation_progress()
+	if p[0] >= p[1] and bool(renovation.get("painted", false)) and bool(renovation.get("lights", false)):
+		renovation.active = false
+		add_money(500)
+		notify.emit("Dükkân adam oldu! Belediyeden esnafa destek: +500 ₺. Şimdi kasayı kur.", "good")
+	check_goals()
+
 
 func store_level() -> int:
 	return LicenseDB.level_for_xp(store_xp)
@@ -1521,7 +1588,7 @@ func to_dict() -> Dictionary:
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
 		"adoption": adoption, "auid": _auid, "kennels": kennels, "kuid": _kuid, "markup": markup, "social": social, "vet_day": vet_day,
-		"store_xp": store_xp, "licenses": licenses, "pet_returns": pet_returns, "mode": mode,
+		"store_xp": store_xp, "licenses": licenses, "pet_returns": pet_returns, "mode": mode, "renovation": renovation,
 		"tutorial_step": tutorial_step, "daily_goals": daily_goals, "goals_day": goals_day, "lifetime": lifetime,
 		"achievements": achievements,
 	}
@@ -1612,6 +1679,11 @@ func from_dict(d: Dictionary) -> bool:
 		special_orders.append(o)
 	followers = int(d.get("followers", 0))
 	mode = str(d.get("mode", "orta")) if MODES.has(str(d.get("mode", "orta"))) else "orta"
+	renovation = d.get("renovation", {})
+	if renovation.has("cleaned"):
+		renovation.cleaned = (renovation.cleaned as Array).map(func(x): return int(x))
+		for sp in renovation.get("spots", []):
+			sp.id = int(sp.id)
 	tutorial_step = int(d.get("tutorial_step", -1))
 	daily_goals = d.get("daily_goals", [])
 	goals_day = int(d.get("goals_day", 0))

@@ -255,7 +255,7 @@ func _pick_mode() -> void:
 		vb.add_child(st)
 		card.pressed.connect(func():
 			Game.delete_save()
-			Game.new_game(id)
+			Game.new_game(id, true)      # yeni dükkân harap başlar: önce temizlik
 			_go())
 		row.add_child(card)
 

@@ -152,3 +152,65 @@ for k in ["color", "normal"]:
         a[..., 0] = 255 - a[..., 0]
         m = Image.fromarray(a)
     m.save(os.path.join(OUT, "ayak_izi_sag_%s.png" % k))
+
+# ------------------------------------------------------------- harabe dükkân: örümcek ağı, toz, duvar lekesi
+W = H = 512
+im = Image.new("L", (W, H), 0)
+d = ImageDraw.Draw(im)
+cx, cy = 0, 0          # köşe ağı: sol üst köşeden yayılır
+spokes = [math.radians(a) for a in np.linspace(2, 88, 11)]
+for a in spokes:
+    d.line((cx, cy, cx + math.cos(a) * 700, cy + math.sin(a) * 700), fill=200, width=2)
+for k in range(1, 22):
+    r = k * 22 + rng.uniform(-4, 4)
+    pts = []
+    for a in spokes:
+        rr = r * (1 + rng.uniform(-0.06, 0.06))
+        pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr))
+    for i in range(len(pts) - 1):
+        mx = (pts[i][0] + pts[i + 1][0]) / 2
+        my = (pts[i][1] + pts[i + 1][1]) / 2
+        sag = 6
+        d.line([pts[i], (mx - sag * 0.3, my - sag * 0.3), pts[i + 1]], fill=170, width=1)
+for _ in range(40):     # kopuk teller, toz
+    x, y = rng.uniform(0, 380, 2)
+    d.line((x, y, x + rng.uniform(-30, 30), y + rng.uniform(10, 60)), fill=120, width=1)
+im = im.filter(ImageFilter.GaussianBlur(0.6))
+a = np.asarray(im, np.float32) / 255.0
+a *= np.clip(1.2 - np.sqrt(xx.astype(np.float32) ** 2 + yy.astype(np.float32) ** 2) / 520.0, 0, 1)
+col = np.zeros((H, W, 4), np.uint8)
+col[..., 0], col[..., 1], col[..., 2] = 235, 235, 228
+col[..., 3] = (np.clip(a, 0, 1) * 255).astype(np.uint8)
+save("orumcek_agi", col)
+
+# toz: gri, lekeli, ayak izi kalıntılı
+W = H = 512
+yy, xx = np.mgrid[0:H, 0:W]
+blob = np.exp(-(((xx - 256) / 210) ** 2 + ((yy - 256) / 190) ** 2))
+dust = np.clip(blob * (0.55 + 0.6 * noise(W, H, 50)) - 0.08, 0, 1)
+specks = (rng.random((H, W)) > 0.993).astype(np.float32)
+a = np.clip(dust * 0.85 + specks * 0.6, 0, 1)
+col = np.zeros((H, W, 4), np.uint8)
+t = noise(W, H, 20, 3)
+col[..., 0] = (88 + t * 34).astype(np.uint8); col[..., 1] = (82 + t * 30).astype(np.uint8); col[..., 2] = (72 + t * 26).astype(np.uint8)
+col[..., 3] = (np.clip(a * 1.35, 0, 1) * 235).astype(np.uint8)
+save("toz", col, normal_from_height(dust * 0.5, 2.0))
+
+# duvar lekesi: rutubet / su izi (aşağı doğru akıntı)
+W, H = 512, 768
+yy, xx = np.mgrid[0:H, 0:W]
+blob = np.zeros((H, W), np.float32)
+for _ in range(6):
+    cx, cy = rng.normal(256, 70), rng.normal(220, 60)
+    blob += np.exp(-(((xx - cx) / rng.uniform(60, 130)) ** 2 + ((yy - cy) / rng.uniform(50, 110)) ** 2))
+for _ in range(7):     # akıntı izleri
+    x0 = rng.normal(256, 90)
+    w = rng.uniform(6, 16)
+    blob += np.exp(-((xx - x0 - np.sin(yy * 0.02) * 5) / w) ** 2) * np.clip((yy - 200) / 500.0, 0, 1) * np.clip(1.0 - (yy - 250) / 520.0, 0, 1) * 0.7
+blob *= 0.6 + 0.6 * noise(W, H, 40)
+a = np.clip(blob - 0.25, 0, 1)
+ring = np.clip(1 - np.abs(blob - 0.45) * 8, 0, 1) * 0.5   # kurumuş kenar halkası
+col = np.zeros((H, W, 4), np.uint8)
+col[..., 0] = (92 - ring * 30).astype(np.uint8); col[..., 1] = (84 - ring * 30).astype(np.uint8); col[..., 2] = (62 - ring * 25).astype(np.uint8)
+col[..., 3] = (np.clip(a * 0.8 + ring * 0.6, 0, 1) * 210).astype(np.uint8)
+save("duvar_lekesi", col)

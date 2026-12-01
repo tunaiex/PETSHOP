@@ -50,6 +50,7 @@ func _process(_delta: float) -> bool:
 			_test_calendar()
 			_test_modes(game)
 			_test_new_items(game)
+			_test_renovation(game)
 			if game.ADOPTION_ENABLED:
 				_test_adoption(game)
 			_test_markup(game)
@@ -337,6 +338,23 @@ func _test_adoption(game: Node) -> void:
 	check(sfx._streams.has("kopek_uluma") and sfx._streams.has("kedi_tislama"), "Köpek ve kedi ses çeşitleri yüklendi")
 
 
+func _test_renovation(game: Node) -> void:
+	game.new_game("orta", true)
+	check(game.renovation.active and game.tutorial_step == 0 and game.renovation.spots.size() >= 14, "Yeni dükkân harap başlar, ilk görev temizlik")
+	for sp in game.renovation.spots:
+		game.renovation_clean(int(sp.id))
+	game.check_goals()
+	check(game.tutorial_step == 1, "Temizlik bitince boya adımı")
+	game.renovation_paint()
+	game.renovation_lights()
+	check(not game.renovation.active and game.tutorial_step == 3, "Boya ve ışıklar bitince dükkân adam oldu")
+	var d: Dictionary = game.to_dict()
+	game.new_game("orta", true)
+	game.from_dict(d)
+	check(not game.renovation.get("active", false), "Onarım durumu kayıtla saklanır")
+	game.new_game("orta")
+
+
 func _test_new_items(game: Node) -> void:
 	game.new_game("orta")
 	game.money = 50000
@@ -410,12 +428,12 @@ func _test_achievements(game: Node) -> void:
 
 func _test_goals(game: Node) -> void:
 	game.new_game()
-	check(game.tutorial_step == 0, "Yeni oyunda rehber başlar")
+	check(game.tutorial_step == Goals.RENO_STEPS, "Yeni oyunda rehber başlar (harabesiz: kasa adımından)")
 	game.money = 50000
 	game.add_furniture("kasa", 5.6, 3.3, -90.0)
 	var m0: int = game.money
 	game.check_goals()
-	check(game.tutorial_step == 1 and game.money == m0 + Goals.STEP_MONEY, "Kasa koyunca rehber adımı geçti, ödül verildi")
+	check(game.tutorial_step == Goals.RENO_STEPS + 1 and game.money == m0 + Goals.STEP_MONEY, "Kasa koyunca rehber adımı geçti, ödül verildi")
 	game.tutorial_step = -1
 	game.check_goals()
 	check(game.daily_goals.size() == 3 and game.goals_day == game.day, "Rehber bitince 3 günlük hedef")

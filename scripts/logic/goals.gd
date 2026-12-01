@@ -8,6 +8,9 @@ extends RefCounted
 ## Game'e bağımlı değil (döngüsel bağımlılık olmasın): durum parametre olarak gelir.
 
 const TUTORIAL := [
+	{"text": "Harap dükkânı temizle", "hint": "Çöpler, koliler, toz, örümcek ağları ve lekeler: bakıp ETKİLEŞ", "check": "temiz"},
+	{"text": "Duvarları boya", "hint": "Köşedeki boya setine bak", "check": "boya"},
+	{"text": "Sigortayı onar, ışıkları yak", "hint": "Sol duvardaki sigorta kutusuna bak", "check": "isik"},
 	{"text": "Kasa tezgâhı yerleştir", "hint": "Depodaki laptop > AkvaPazar > Mobilya > Mağaza (ücretsiz)", "check": "kasa"},
 	{"text": "Bir akvaryum al ve yerleştir", "hint": "AkvaPazar > Mobilya > Akvaryum", "check": "tank"},
 	{"text": "Akvaryumu donat: kum, filtre, lamba", "hint": "Akvaryuma bakıp ETKİLEŞ", "check": "equipped"},
@@ -17,6 +20,7 @@ const TUTORIAL := [
 	{"text": "İlk satışını yap", "hint": "Müşteri kasaya gelince ürünlere dokunup okut", "check": "sale"},
 	{"text": "Günü bitir", "hint": "Kapanış saatinde rapor gelir", "check": "day2"},
 ]
+const RENO_STEPS := 3       ## harap başlangıç adımları (harabesiz oyunda atlanır)
 const STEP_MONEY := 150
 const STEP_XP := 25
 const TUTORIAL_BONUS := 1000
@@ -36,6 +40,13 @@ const DAILY := [
 
 static func tutorial_done(g: Node, i: int) -> bool:
 	match str(TUTORIAL[i].check):
+		"temiz":
+			var p: Array = g.renovation_progress()
+			return p[0] >= p[1]
+		"boya":
+			return not bool(g.renovation.get("active", false)) or bool(g.renovation.get("painted", false))
+		"isik":
+			return not bool(g.renovation.get("active", false)) or bool(g.renovation.get("lights", false))
 		"kasa":
 			return g.has_furniture("kasa")
 		"tank":

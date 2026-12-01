@@ -169,7 +169,11 @@ func _refresh_goals() -> void:
 	if Game.tutorial_step >= 0 and Game.tutorial_step < Goals.TUTORIAL.size():
 		_goals_title.text = "İLK GÜN  %d/%d  %s" % [Game.tutorial_step, Goals.TUTORIAL.size(), "▾" if _goals_open else "▸"]
 		var st: Dictionary = Goals.TUTORIAL[Game.tutorial_step]
-		items.append([st.text, false, "", st.hint])
+		var prog := ""
+		if st.check == "temiz":
+			var rp: Array = Game.renovation_progress()
+			prog = "%d/%d" % [rp[0], rp[1]]
+		items.append([st.text, false, prog, st.hint])
 		if Game.tutorial_step + 1 < Goals.TUTORIAL.size():
 			items.append([Goals.TUTORIAL[Game.tutorial_step + 1].text, false, "", "", true])
 	else:
@@ -2399,7 +2403,7 @@ func open_menu() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/baslangic.tscn"))
 	_btn(body, "Yeni oyun (kayıt silinir)", func():
 		Game.delete_save()
-		Game.new_game()
+		Game.new_game(Game.mode, true)
 		get_tree().reload_current_scene.call_deferred())
 
 
@@ -2489,6 +2493,7 @@ DÜKKÂN HAYATI
 • Gün bitince arabaya bin, eve git. Yatağa uzanınca uyursun; sabah alarmla uyanıp dükkâna dönersin.
 
 İLERLEME
+• Yeni oyunda dükkân yıllardır kapalı ve harap: önce çöpleri, kolileri, tozu, örümcek ağlarını ve lekeleri temizle, sonra boya setiyle duvarları boya, sigorta kutusundan ışıkları onar. Dükkân ancak böyle açılır.
 • Sol üstte görevler: ilk gün rehberi adım adım, sonra her sabah 3 günlük hedef. Hepsi para ve XP verir.
 • Satış ve mutlu müşteri XP kazandırır; seviye atlayınca AkvaPazar > Ruhsat'tan yeni türlerin ruhsatını alırsın.
 • Telefon > Albüm: sattığın her tür albüme girer; başarımlar ödül verir.

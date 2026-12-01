@@ -18,6 +18,7 @@ var nodes: Dictionary = {}
 var aquariums: Array = []
 var shelves: Array = []
 var mishaps: Mishaps        ## kaçan hamster, çamur, dökülen mama
+var ruin: Ruin              ## yeni oyunun harap başlangıcı (temizlenene kadar)
 var counter: FurnitureItem = null
 
 var _geo: NavigationRegion3D   ## Duvarlar, zemin ve eşyalar: müşteri yol haritası bundan çıkarılır
@@ -126,6 +127,11 @@ func build() -> void:
 	add_child(mis)
 	mis.setup(self)
 	mishaps = mis
+	if bool(Game.renovation.get("active", false)):
+		ruin = Ruin.new()
+		ruin.name = "Harabe"
+		add_child(ruin)
+		ruin.setup.call_deferred(self)
 	kennels = PetKennels.new()
 	kennels.position = KENNEL_POS
 	_geo.add_child(kennels)
@@ -601,6 +607,9 @@ func _door_action(_p: Node) -> void:
 	if Game.phase != "prep":
 		return
 	Sfx.play("click")
+	if bool(Game.renovation.get("active", false)):
+		Game.notify.emit("Dükkân bu halde açılmaz! Önce temizle, duvarları boya ve ışıkları onar.", "bad")
+		return
 	if counter == null:
 		Game.notify.emit("Önce bir kasa tezgâhı kur (TELEFON > Mobilya). Kasa olmadan satış yapılamaz.", "bad")
 		return
@@ -641,6 +650,14 @@ func _lights() -> void:
 	Game.power_changed.connect(_on_power)
 	Game.time_changed.connect(func(_m): _update_daylight())
 	_update_daylight()
+
+
+func plaster_material() -> ShaderMaterial:
+	return _mat_cache.get("plaster")
+
+
+func room_lights() -> Array:
+	return _room_lights
 
 
 func _on_power(on: bool) -> void:
