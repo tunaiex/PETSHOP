@@ -340,8 +340,8 @@ func _test_adoption(game: Node) -> void:
 func _test_new_items(game: Node) -> void:
 	game.new_game("orta")
 	game.money = 50000
-	for id in ["dokme_mama", "foto_kosesi", "temizlik_arabasi"]:
-		check(FurnitureDB.item(id).size() > 0 and ResourceLoader.exists("res://assets/models/props/%s.glb" % id), "Yeni eşya kayıtlı ve modeli var: " + id)
+	for pair in [["dokme_mama", "dokme_mama"], ["foto_kosesi", "foto_kosesi"], ["temizlik_arabasi", "temizlik_seti"]]:
+		check(FurnitureDB.item(pair[0]).size() > 0 and ResourceLoader.exists("res://assets/models/props/%s.glb" % pair[1]), "Yeni eşya kayıtlı ve modeli var: " + pair[0])
 	game.add_furniture("foto_kosesi", 0.0, 0.0, 0.0)
 	game.phase = "open"
 	game.minute = 10 * 60 + 59
@@ -383,7 +383,7 @@ func _test_mishaps(game: Node) -> void:
 	root.add_child(mess)
 	mis._messes.append({"node": mess, "kind": "spill", "age": 0.0})
 	var r0: float = game.reputation
-	mis._clean(null, mess)
+	mis._finish_clean(null, mess)
 	check(mis._messes.is_empty() and game.reputation > r0, "Pislik temizlenince itibar artar")
 	mis.queue_free()
 

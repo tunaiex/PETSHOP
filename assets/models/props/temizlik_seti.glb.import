@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d1tvnkfuqcmck"
-path="res://.godot/imported/temizlik_arabasi.glb-5d09f39b2a39e77118174267fd5827e3.scn"
+uid="uid://diqjgsgqru54f"
+path="res://.godot/imported/temizlik_seti.glb-91ef75a151ea420bd8cfb4d78e13ff87.scn"
 
 [deps]
 
-source_file="res://assets/models/props/temizlik_arabasi.glb"
-dest_files=["res://.godot/imported/temizlik_arabasi.glb-5d09f39b2a39e77118174267fd5827e3.scn"]
+source_file="res://assets/models/props/temizlik_seti.glb"
+dest_files=["res://.godot/imported/temizlik_seti.glb-91ef75a151ea420bd8cfb4d78e13ff87.scn"]
 
 [params]
 

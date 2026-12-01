@@ -309,7 +309,42 @@ func spawn_spill() -> void:
 	Game.notify.emit("Bir müşteri mama paketini düşürdü, yere saçıldı. Süpür!", "warn")
 
 
-func _clean(_p: Node, root: Node3D) -> void:
+const MOP := "res://assets/models/props/paspas.glb"
+var _cleaning: Dictionary = {}     ## temizlenmekte olan pislik kökleri
+
+
+## Paspas animasyonu: yere yatık flat mop pisliğin üstünde ileri geri 3 kez gider, sonra pislik kalkar
+func _clean(p: Node, root: Node3D) -> void:
+	if not is_instance_valid(root) or _cleaning.has(root.get_instance_id()):
+		return
+	if not ResourceLoader.exists(MOP) or not is_inside_tree():
+		_finish_clean(p, root)
+		return
+	_cleaning[root.get_instance_id()] = true
+	var mop: Node3D = (load(MOP) as PackedScene).instantiate()
+	add_child(mop)
+	var c: Vector3 = root.global_position
+	var yaw := _rng.randf() * TAU
+	var fwd := Vector3(sin(yaw), 0, cos(yaw))
+	mop.global_position = c - fwd * 0.25
+	# sap kullanıcıya doğru 55° eğik (başlık yerde düz)
+	mop.rotation = Vector3(0, yaw, 0)
+	mop.rotate_object_local(Vector3.RIGHT, deg_to_rad(-55))
+	var tw := mop.create_tween()
+	for i in 3:
+		tw.tween_property(mop, "global_position", c + fwd * 0.3 + Vector3(sin(yaw + PI * 0.5), 0, cos(yaw + PI * 0.5)) * (i - 1) * 0.12, 0.22).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(mop, "global_position", c - fwd * 0.3, 0.22).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func():
+		mop.queue_free()
+		_cleaning.erase(root.get_instance_id())
+		_finish_clean(p, root))
+	Sfx.play3d("su_sicrama", c + Vector3(0, 0.2, 0), -18.0, 1.5)
+	# pislik silinirken yavaşça kaybolur
+	for d in root.find_children("*", "Decal", true, false):
+		d.create_tween().tween_property(d, "modulate:a", 0.0, 1.3)
+
+
+func _finish_clean(_p: Node, root: Node3D) -> void:
 	var wet := false
 	for m in _messes.duplicate():
 		if m.node == root:

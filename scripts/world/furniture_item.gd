@@ -27,7 +27,7 @@ func setup(uid: int, t: String, m: Node) -> void:
 		"jenerator":
 			_build_generator()
 		"temizlik_arabasi", "dokme_mama", "foto_kosesi":
-			var pm := _prop(type)
+			var pm := _prop("temizlik_seti" if type == "temizlik_arabasi" else type)
 			if pm:
 				add_child(pm)
 		"tank_masasi":

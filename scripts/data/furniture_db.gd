@@ -248,9 +248,9 @@ const ITEMS := {
 		"desc": "Halka ışıklı fon duvarı: müşteriler fotoğraf çekip paylaşır, takipçi ve itibar getirir.",
 	},
 	"temizlik_arabasi": {
-		"name": "Temizlik arabası", "price": 650, "cat": "magaza", "max": 1,
-		"size": Vector2(0.95, 0.55), "height": 1.3,
-		"desc": "Paspas, sıkmalı kova, süpürge. Temizlik iki kat itibar verir, görevli pislikleri çok daha çabuk temizler.",
+		"name": "Flat mop temizlik seti", "price": 650, "cat": "magaza", "max": 1,
+		"size": Vector2(0.9, 0.5), "height": 1.3,
+		"desc": "10 L çift hazneli kova ve 360° döner başlıklı flat mop. Temizlik iki kat itibar verir, görevli pislikleri çok daha çabuk temizler.",
 	},
 	"jenerator": {
 		"name": "Jeneratör", "price": 1800, "cat": "magaza", "max": 1,
