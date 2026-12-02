@@ -346,7 +346,7 @@ func _build() -> void:
 	_main.sync_employees()
 	# Alışveriş arabaları videoda kullanılmasın (müşteriler sepetle gezer, çarpışma olmasın)
 	for node in _main.shop.nodes.values():
-		if is_instance_valid(node) and node is FurnitureItem and node.cart_available():
+		if is_instance_valid(node) and node.has_method("cart_available") and node.cart_available():
 			node.set_cart_reserved(true)
 	for n in 6:
 		_main.spawn_customer(false)
@@ -359,5 +359,6 @@ func _hide_signs() -> void:
 	for l in root.find_children("*", "Label3D", true, false):
 		(l as Label3D).visible = false
 		var p := l.get_parent()
-		if p and p.get_parent() is Facade and (l as Label3D).font_size == 40:
+		var gp := p.get_parent() if p else null
+		if gp and gp.get_script() and gp.get_script().get_global_name() == "Facade" and (l as Label3D).font_size == 40:
 			(p as Node3D).visible = false   # kampanya panosu (A tabela)
