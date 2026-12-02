@@ -24,15 +24,17 @@ const FUR_TEX := preload("res://assets/models/bakim/kurk_ornek.jpg")  ## kullan�
 
 ## Köpekler: tüy renkleri, tırnak koyuluğu (her tırnak için), sakinlik (1 uysal, 0 huysuz)
 const DOGS := {
-	"altin": {"ad": "Altın (Golden Retriever)", "root": Color(0.52, 0.32, 0.14), "tip": Color(0.88, 0.67, 0.39),
-		"skin": Color(0.55, 0.42, 0.36), "len": 0.024, "dark": [0.0, 0.0, 0.0, 0.0, 0.0], "sakin": 1.0, "pink": 0.0, "patch": 0.0, "foto": 0.65},
+	"altin": {"ad": "Altın (Golden Retriever)", "root": Color(0.60, 0.36, 0.13), "tip": Color(0.94, 0.73, 0.43),
+		"under": Color(0.88, 0.71, 0.46),
+		"skin": Color(0.55, 0.42, 0.36), "len": 0.024, "dark": [0.0, 0.0, 0.0, 0.0, 0.0], "sakin": 1.0, "pink": 0.0, "patch": 0.0, "foto": 0.0, "var": 0.0},
 	"kara": {"ad": "Kara (Labrador)", "root": Color(0.035, 0.032, 0.03), "tip": Color(0.13, 0.115, 0.10),
 		"skin": Color(0.12, 0.10, 0.10), "len": 0.0068, "dark": [1.0, 1.0, 1.0, 1.0, 1.0], "sakin": 0.8, "pink": 0.0, "patch": 0.0},
 	"pamuk": {"ad": "Pamuk (Jack Russell)", "root": Color(0.80, 0.78, 0.72), "tip": Color(0.97, 0.96, 0.92),
 		"skin": Color(0.78, 0.60, 0.56), "len": 0.0075, "dark": [0.0, 1.0, 0.0, 0.0, 1.0], "sakin": 0.55, "pink": 0.8, "patch": 0.55},
 }
 const SHELLS := 40
-const STRANDS := 24000   ## üst kat tek tek tel sayısı
+const STRANDS := 36000
+const CLUMPS := 1600     ## tellerin toplandığı tutam sayısı   ## üst kat tek tek tel sayısı
 const COMB := Vector3(0.0, -1.0, 0.55)  ## tüyün yattığı yön (model uzayı)
 const GOOD_MIN := 0.03     ## damarın ucundan sonra ideal bölge (t cinsinden)
 const GOOD_MAX := 0.16
@@ -58,7 +60,6 @@ var _dragging := false
 var _drag_moved := 0.0
 var _last_cut_ms: int = -10000
 var _jerk: float = 0.0
-var _drops: Array = []
 var _hud: Dictionary = {}
 var _msg_time: float = 0.0
 var _done := false
@@ -225,6 +226,7 @@ func _dress_fur(mi: MeshInstance3D) -> void:
 	hm.set_shader_parameter("tip_color", dog.tip)
 	hm.set_shader_parameter("strand_tex", FUR_TEX)
 	hm.set_shader_parameter("tex_mix", float(dog.get("foto", 0.0)))
+	hm.set_shader_parameter("tex_var", float(dog.get("var", 0.6)))
 	hair.material_override = hm
 	mi.add_child(hair)
 
@@ -250,32 +252,50 @@ func _build_strands(src: Mesh) -> ArrayMesh:
 		cum[k] = total
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
-	var seg := 4
+	var seg := 6
 	var pv := PackedVector3Array()
 	var pn := PackedVector3Array()
 	var puv := PackedVector2Array()
 	var pc := PackedColorArray()
 	var idx := PackedInt32Array()
 	var flen: float = float(dog.len)
+	# Tutamlar: önce tutam kökleri seçilir; her tel en yakın tutama doğru toplanır, ucu tutamın
+	# ucuna yaklaşır. Aynı tutamdaki teller birlikte dalgalanır -> gerçek tüy kilitleri.
+	var clumps: Array = []
+	var grid := {}
+	const CELL := 0.004
+	for c in CLUMPS:
+		var smp := _sample_surface(V, N, C, I, cum, total, rng)
+		var key := Vector3i((smp[0] / CELL).floor())
+		if not grid.has(key):
+			grid[key] = []
+		grid[key].append(clumps.size())
+		clumps.append({"p": smp[0], "phase": rng.randf() * TAU, "sway": rng.randf_range(-0.45, 0.45), "wave": rng.randf_range(0.04, 0.12)})
 	for s in STRANDS:
-		var k := cum.bsearch(rng.randf() * total)
-		k = mini(k, tri - 1)
-		var i0 := I[k * 3]
-		var i1 := I[k * 3 + 1]
-		var i2 := I[k * 3 + 2]
-		var u := rng.randf()
-		var v := rng.randf()
-		if u + v > 1.0:
-			u = 1.0 - u
-			v = 1.0 - v
-		var w := 1.0 - u - v
-		var p: Vector3 = V[i0] * w + V[i1] * u + V[i2] * v
-		var n: Vector3 = (N[i0] * w + N[i1] * u + N[i2] * v).normalized()
-		var m: float = C[i0].r * w + C[i1].r * u + C[i2].r * v
+		var smp := _sample_surface(V, N, C, I, cum, total, rng)
+		var p: Vector3 = smp[0]
+		var n: Vector3 = smp[1]
+		var m: float = smp[2]
+		var cl: Dictionary = {}
+		var bd := 1e9
+		var kc := Vector3i((p / CELL).floor())
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					for ci in grid.get(kc + Vector3i(dx, dy, dz), []):
+						var dd: float = (clumps[ci].p - p).length_squared()
+						if dd < bd:
+							bd = dd
+							cl = clumps[ci]
+		var to_clump: Vector3 = (cl.p - p) if not cl.is_empty() else Vector3.ZERO
+		var sway: float = cl.get("sway", 0.0)
+		var phase: float = cl.get("phase", 0.0)
+		var wave: float = cl.get("wave", 0.06)
 		var ct := COMB - n * COMB.dot(n)
 		ct = ct.normalized() if ct.length() > 0.01 else Vector3(0, -1, 0)
-		var lat := n.cross(ct).normalized() * rng.randf_range(-0.35, 0.35)
-		var d0 := (n * rng.randf_range(0.5, 1.0) + ct).normalized()
+		var side := n.cross(ct).normalized()
+		var lat := side * (sway + rng.randf_range(-0.12, 0.12))
+		var d0 := (n * rng.randf_range(0.22, 0.55) + ct).normalized()
 		var L := flen * m * rng.randf_range(0.6, 1.35)
 		var id := rng.randf()
 		var thick := rng.randf_range(0.7, 1.3)
@@ -283,17 +303,24 @@ func _build_strands(src: Mesh) -> ArrayMesh:
 			L *= 1.4   # ara sıra uzun, kaba kılavuz tel
 			thick *= 1.3
 		var base := pv.size()
+		var prev := p
 		for j in seg + 1:
 			var t := float(j) / seg
 			var bend := (ct - d0 + lat) * 0.45 * t * t
 			var q := p + (d0 * t + bend) * L
+			q += to_clump * 0.75 * pow(t, 1.4)                      # tutama toplan
+			q += side * sin(t * PI * 1.6 + phase) * wave * L * t    # hafif dalga
 			q.y = maxf(q.y, 0.0006 + t * 0.0008)  # masaya girmesin, üstünde kıvrılsın
-			var tan := (d0 + (ct - d0 + lat) * 0.9 * t).normalized()
+			var tan := (q - prev).normalized() if j > 0 else d0
+			prev = q
 			for sd in [-1.0, 1.0]:
 				pv.append(q)
 				pn.append(tan)
 				puv.append(Vector2(sd, t))
 				pc.append(Color(id, thick, 0, 1))
+		# ilk köşe çiftinin yönünü ikinci noktaya göre düzelt
+		pn[base] = (pv[base + 2] - pv[base]).normalized()
+		pn[base + 1] = pn[base]
 		for j in seg:
 			var b := base + j * 2
 			idx.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2])
@@ -309,14 +336,33 @@ func _build_strands(src: Mesh) -> ArrayMesh:
 	return am
 
 
+func _sample_surface(V: PackedVector3Array, N: PackedVector3Array, C: PackedColorArray, I: PackedInt32Array,
+		cum: PackedFloat32Array, total: float, rng: RandomNumberGenerator) -> Array:
+	## alan ve tüy maskesine göre yüzeyde rastgele nokta: [konum, normal, maske]
+	var tri := I.size() / 3
+	var k := mini(cum.bsearch(rng.randf() * total), tri - 1)
+	var i0 := I[k * 3]
+	var i1 := I[k * 3 + 1]
+	var i2 := I[k * 3 + 2]
+	var u := rng.randf()
+	var v := rng.randf()
+	if u + v > 1.0:
+		u = 1.0 - u
+		v = 1.0 - v
+	var w := 1.0 - u - v
+	return [V[i0] * w + V[i1] * u + V[i2] * v, (N[i0] * w + N[i1] * u + N[i2] * v).normalized(),
+		C[i0].r * w + C[i1].r * u + C[i2].r * v]
+
+
 func _fur_mat(layer: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = FUR_SHADER
 	m.set_shader_parameter("layer", layer)
 	m.set_shader_parameter("fur_len", float(dog.len) * 0.6)  # alt tüy: kısa ve yoğun
 	m.set_shader_parameter("root_color", dog.root)
-	m.set_shader_parameter("tip_color", dog.tip)
+	m.set_shader_parameter("tip_color", dog.get("under", dog.tip))
 	m.set_shader_parameter("skin_color", dog.skin)
+	m.set_shader_parameter("tex_var", float(dog.get("var", 0.6)))
 	m.set_shader_parameter("patch_amount", float(dog.patch))
 	m.set_shader_parameter("patch_color", Color(0.62, 0.38, 0.18))
 	m.set_shader_parameter("strand_tex", FUR_TEX)
@@ -508,6 +554,11 @@ func cut(i: int, t: float) -> void:
 	if t < tq and float(n.bleed) <= 0.0:
 		n.bleed = 1.0
 		n.mat.set_shader_parameter("bleeding", 1.0)
+		if is_inside_tree():
+			var fx := KanamaEfekti.new()
+			_root3d.add_child(fx)
+			fx.setup(func(): return _nail_point(i, float(n.cut)))
+			n.fx = fx
 		calm = clampf(calm - 0.35, 0.0, 1.0)
 		_jerk = 1.3
 		_sfx("kopek_sizlanma", -2.0)
@@ -540,6 +591,8 @@ func apply_powder() -> void:
 		if float(n.bleed) > 0.0 and not n.powder:
 			n.powder = true
 			n.mat.set_shader_parameter("powder", 1.0)
+			if n.has("fx"):
+				n.fx.stop()
 			any = true
 	if any:
 		_say("Pudra bastın, kanama durdu.", Color(0.9, 0.9, 0.6))
@@ -614,41 +667,11 @@ func _spawn_piece(i: int, t: float, old: float) -> void:
 	tw.chain().tween_callback(piece.queue_free)
 
 
-func _spawn_drop(i: int) -> void:
-	var n: Dictionary = _nails[i]
-	var cp: Array = _nail_point(i, float(n.cut))
-	var d := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.0008
-	s.height = 0.0017
-	d.mesh = s
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.26, 0.005, 0.015)
-	m.roughness = 0.2
-	d.material_override = m
-	_root3d.add_child(d)
-	d.global_position = cp[0] - cp[2] * 0.001
-	_drops.append({"n": d, "v": 0.0})
-
-
 func _process(delta: float) -> void:
 	_apply_cam()
 	_jerk = maxf(0.0, _jerk - delta * 2.5)
 	if not _done and Time.get_ticks_msec() - _last_cut_ms > 2500:
 		calm = clampf(calm + delta * 0.012, 0.0, float(dog.get("sakin", 1.0)))
-	# kanayan tırnaktan damla
-	for i in _nails.size():
-		var n: Dictionary = _nails[i]
-		if float(n.bleed) > 0.0 and not n.powder and _rng.randf() < delta * 1.2:
-			_spawn_drop(i)
-	for dr in _drops.duplicate():
-		var node: MeshInstance3D = dr.n
-		dr.v += 9.8 * delta * 0.25
-		node.position.y -= dr.v * delta
-		if node.position.y <= 0.0005:
-			node.position.y = 0.0003
-			node.scale = Vector3(1.6, 0.2, 1.6)
-			_drops.erase(dr)
 	if _msg_time > 0.0:
 		_msg_time -= delta
 	_hud.calm.value = calm * 100.0

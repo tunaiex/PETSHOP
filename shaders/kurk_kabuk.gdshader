@@ -97,7 +97,7 @@ void fragment() {
 	float pm = smoothstep(0.45, 0.55, big + patch_amount - 0.5) * step(0.001, patch_amount);
 	fur = mix(fur, patch_color * (0.85 + 0.15 * l), pm);
 	vec3 col = layer <= 0.0 ? mix(skin_color * 0.7, root_color, 0.6) : fur;
-	float ao = mix(0.45, 1.05, pow(clamp(layer, 0.0, 1.0), 0.5));
+	float ao = mix(0.6, 1.05, pow(clamp(layer, 0.0, 1.0), 0.5));
 	ALBEDO = col * ao * (1.0 - wet * 0.35);
 	ROUGHNESS = mix(layer <= 0.0 ? 0.95 : 0.7, 0.35, wet);
 	SPECULAR = (layer <= 0.0 ? 0.1 : 0.3) + wet * 0.3;
