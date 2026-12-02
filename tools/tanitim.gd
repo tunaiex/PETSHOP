@@ -134,6 +134,9 @@ func _apply(i: int, k: float) -> void:
 	if s[6] == "tank":
 		_tank_shot(s[1], e)
 		return
+	if s[6] == "kasa":
+		_checkout_shot(e)
+		return
 	var p: Vector3 = (s[1] as Vector3).lerp(s[2], e)
 	_cam.look_at_from_position(p, (s[3] as Vector3).lerp(s[4], e), Vector3.UP)
 
@@ -199,6 +202,31 @@ func _tank_shot(near: Vector3, e: float) -> void:
 	var pos := c + front * lerpf(0.95, 0.62, e) + side * lerpf(0.32, 0.06, e) + Vector3.UP * lerpf(0.05, -0.02, e)
 	var look := c + side * lerpf(0.10, -0.04, e) - Vector3.UP * 0.03
 	_cam.look_at_from_position(pos, look, Vector3.UP)
+
+
+## Kasa: tezgâha poşetini/sepetini bırakan müşteri ve arkasındaki sıra. Kadraj, çekim başında
+## kasada ve sırada olan müşterilerin yerine göre kurulur (yoksa tezgâhın önü).
+var _kasa_target := Vector3.INF
+
+func _checkout_shot(e: float) -> void:
+	if _kasa_target == Vector3.INF:
+		var counter := Vector3(5.6, 0.95, 3.3)
+		var pts: Array = []
+		for c in _main.customers:
+			if int(c.state) in [4, 5]:
+				pts.append(c.global_position)
+		var t := Vector3(4.75, 0.0, 3.2)
+		if not pts.is_empty():
+			t = Vector3.ZERO
+			for p in pts:
+				t += p
+			t /= pts.size()
+		_kasa_target = t.lerp(counter, 0.35)
+		_kasa_target.y = 1.05
+	var tgt := _kasa_target
+	# tezgâhın müşteri tarafından, sıranın ucundan çapraz bakış; yavaşça yaklaşır
+	var pos := tgt + Vector3(-2.3, 0.65, 1.9).lerp(Vector3(-1.6, 0.45, 1.35), e)
+	_cam.look_at_from_position(pos, tgt + Vector3(0.1 * e, 0, -0.1 * e), Vector3.UP)
 
 
 func _park_car() -> void:
