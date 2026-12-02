@@ -355,8 +355,8 @@ func _build() -> void:
 						for n in 12:
 							t.fish.append(TankSim.new_fish("neon", 0.95))
 						continue
-					# civcivler boş (susuz) bir akvaryumda, açık renk talaş/kum zemin, bir kök
-					t.kind = "kuru"; t.gravel = "natural"; t.decor = ["kok"]
+					# civcivler boş (susuz) bir akvaryumda, zemin çim halısı
+					t.kind = "kuru"; t.gravel = "natural"; t.decor = []
 					t.heater_on = false; t.air = false; t.filter = 0
 					for n in 6:
 						t.fish.append(TankSim.new_fish("civciv", 0.95))

@@ -1025,8 +1025,9 @@ func _build_decor(rng: RandomNumberGenerator) -> void:
 					mi.position = Vector3(slot.x, y0, slot.y)
 					_content.add_child(mi)
 
-	if not _is_dry() and str(data().get("gravel", "")) != "":
-		_plant_carpet(bed, used, y0 - 0.002)
+	var chicks := data().get("fish", []).any(func(f): return str(f.get("species", "")) == "civciv")
+	if (not _is_dry() or chicks) and str(data().get("gravel", "")) != "":
+		_plant_carpet(bed, used, y0 - 0.002)   # civciv tankında da çim halısı
 	_update_current(not Game.power_out)
 
 
