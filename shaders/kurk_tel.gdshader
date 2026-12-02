@@ -5,7 +5,7 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap;
 
-uniform float width = 0.00011;
+uniform float width = 0.00014;
 uniform vec3 root_color : source_color = vec3(0.50, 0.32, 0.16);
 uniform vec3 tip_color : source_color = vec3(0.86, 0.66, 0.40);
 uniform sampler2D strand_tex : source_color, filter_linear_mipmap, repeat_enable;

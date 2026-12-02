@@ -168,7 +168,7 @@ def nail_curve(s, R, phi0):
     return Vector((0, y, z)), tan
 
 
-def loft_nail(name, L, R, phi0, w0, quick=None, tip_round=0.0012):
+def loft_nail(name, L, R, phi0, w0, quick=None, tip_round=0.0021):
     """tırnak (veya damar) gövdesi. quick=(tq) verilirse damar: t<=tq, ince."""
     NS, NR = 48, 20
     bm = bmesh.new()
@@ -181,8 +181,8 @@ def loft_nail(name, L, R, phi0, w0, quick=None, tip_round=0.0012):
         side = Vector((1, 0, 0))
         up = tan.cross(side).normalized()  # dorsal yön
         if quick is None:
-            w = w0 * (1 - t) ** 0.58 + tip_round
-            h = w * 1.42
+            w = w0 * (1 - t) ** 0.45 + tip_round
+            h = w * 1.35
         else:
             # damar: kökte tırnağın ~%45'i, ucuna doğru yuvarlak biter
             f = math.sqrt(max(0.0, 1 - (i / NS) ** 2.2))
@@ -276,14 +276,14 @@ cols = np.zeros((len(vs), 4), np.float32); cols[:, 0] = fur; cols[:, 3] = 1
 col.data.foreach_set("color", cols.ravel())
 
 nails_meta = []
-NAIL = dict(L=0.0165, R=0.0170, phi0=math.radians(20), w0=0.0063, tq=0.52)
+NAIL = dict(L=0.0135, R=0.0220, phi0=math.radians(24), w0=0.0058, tq=0.55)
 for i, (x, y, z, rz) in enumerate(TOES):
     L = NAIL["L"] * (1.07 if i in (1, 2) else 0.95)
     nail = loft_nail(f"tirnak_{i}", L, NAIL["R"], NAIL["phi0"], NAIL["w0"])
     quick = loft_nail(f"damar_{i}", L, NAIL["R"], NAIL["phi0"], NAIL["w0"], quick=NAIL["tq"])
     # kök: parmağın ön-üstünün biraz içinde
     fwd = Vector((math.sin(-rz) * 0, 0, 0))
-    base_local = Vector((0, -TOE_R[1] * 0.80, TOE_R[2] * 0.30))
+    base_local = Vector((0, -TOE_R[1] * 0.72, TOE_R[2] * 0.22))
     base = Matrix.Rotation(-rz, 4, "Z") @ base_local + Vector((x, y, z))
     for o in (nail, quick):
         o.location = base
@@ -291,7 +291,7 @@ for i, (x, y, z, rz) in enumerate(TOES):
     nails_meta.append(dict(ad=nail.name, L=L, R=NAIL["R"], phi0=NAIL["phi0"], w0=NAIL["w0"],
                            tq=NAIL["tq"], kok=list(base), donus_z=-rz))
 # çiy tırnağı: küçük, iç yanda, aşağı-ileri kıvrık
-dL = 0.0125
+dL = 0.0095
 dew = loft_nail("tirnak_4", dL, 0.0085, math.radians(35), 0.0052)
 dq = loft_nail("damar_4", dL, 0.0085, math.radians(35), 0.0052, quick=0.45)
 dbase = Vector((0.0262, 0.0015, 0.0585))

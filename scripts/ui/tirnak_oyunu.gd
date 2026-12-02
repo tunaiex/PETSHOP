@@ -25,14 +25,14 @@ const FUR_TEX := preload("res://assets/models/bakim/kurk_ornek.jpg")  ## kullan�
 ## Köpekler: tüy renkleri, tırnak koyuluğu (her tırnak için), sakinlik (1 uysal, 0 huysuz)
 const DOGS := {
 	"altin": {"ad": "Altın (Golden Retriever)", "root": Color(0.52, 0.32, 0.14), "tip": Color(0.88, 0.67, 0.39),
-		"skin": Color(0.55, 0.42, 0.36), "len": 0.0150, "dark": [0.0, 0.0, 0.0, 0.0, 0.0], "sakin": 1.0, "pink": 0.0, "patch": 0.0, "foto": 0.65},
+		"skin": Color(0.55, 0.42, 0.36), "len": 0.024, "dark": [0.0, 0.0, 0.0, 0.0, 0.0], "sakin": 1.0, "pink": 0.0, "patch": 0.0, "foto": 0.65},
 	"kara": {"ad": "Kara (Labrador)", "root": Color(0.035, 0.032, 0.03), "tip": Color(0.13, 0.115, 0.10),
 		"skin": Color(0.12, 0.10, 0.10), "len": 0.0068, "dark": [1.0, 1.0, 1.0, 1.0, 1.0], "sakin": 0.8, "pink": 0.0, "patch": 0.0},
 	"pamuk": {"ad": "Pamuk (Jack Russell)", "root": Color(0.80, 0.78, 0.72), "tip": Color(0.97, 0.96, 0.92),
 		"skin": Color(0.78, 0.60, 0.56), "len": 0.0075, "dark": [0.0, 1.0, 0.0, 0.0, 1.0], "sakin": 0.55, "pink": 0.8, "patch": 0.55},
 }
 const SHELLS := 40
-const STRANDS := 16000   ## üst kat tek tek tel sayısı
+const STRANDS := 24000   ## üst kat tek tek tel sayısı
 const COMB := Vector3(0.0, -1.0, 0.55)  ## tüyün yattığı yön (model uzayı)
 const GOOD_MIN := 0.03     ## damarın ucundan sonra ideal bölge (t cinsinden)
 const GOOD_MAX := 0.16
@@ -275,8 +275,8 @@ func _build_strands(src: Mesh) -> ArrayMesh:
 		var ct := COMB - n * COMB.dot(n)
 		ct = ct.normalized() if ct.length() > 0.01 else Vector3(0, -1, 0)
 		var lat := n.cross(ct).normalized() * rng.randf_range(-0.35, 0.35)
-		var d0 := (n * rng.randf_range(0.35, 0.7) + ct).normalized()
-		var L := flen * m * rng.randf_range(0.75, 1.45)
+		var d0 := (n * rng.randf_range(0.5, 1.0) + ct).normalized()
+		var L := flen * m * rng.randf_range(0.6, 1.35)
 		var id := rng.randf()
 		var thick := rng.randf_range(0.7, 1.3)
 		if rng.randf() < 0.04:
@@ -343,7 +343,7 @@ func _nail_point(i: int, t: float) -> Array:
 
 
 func _width(md: Dictionary, t: float) -> float:
-	return float(md.w0) * pow(maxf(1.0 - t, 0.0), 0.58) + 0.0012
+	return float(md.w0) * pow(maxf(1.0 - t, 0.0), 0.45) + 0.0021
 
 
 # ------------------------------------------------------------------ kamera

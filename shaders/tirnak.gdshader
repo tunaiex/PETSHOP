@@ -24,14 +24,14 @@ varying vec3 lpos;
 
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 
-float width_at(float t) { return w0 * pow(max(1.0 - t, 0.0), 0.58) + 0.0012; }
+float width_at(float t) { return w0 * pow(max(1.0 - t, 0.0), 0.45) + 0.0021; }
 
 void vertex() {
 	lpos = VERTEX;
 }
 
 vec3 keratin(float t, float v) {
-	vec3 light_c = vec3(0.70, 0.66, 0.56);
+	vec3 light_c = vec3(0.54, 0.50, 0.42);
 	vec3 dark_c = vec3(0.055, 0.048, 0.045);
 	// boyuna ince çizgiler (tırnak lifleri)
 	float streak = hash11(floor(v * 46.0)) * 0.08 + hash11(floor(v * 13.0) + 7.0) * 0.06;
@@ -53,7 +53,7 @@ void fragment() {
 		float ndv = clamp(dot(n, VIEW), 0.0, 1.0);
 		// açık tırnakta içteki pembe damar görünür (ortası daha pembe, kenarlar daha az)
 		float q = 1.0 - smoothstep(tq - 0.14, tq + 0.015, t);
-		float pink = q * pow(ndv, 2.0) * (1.0 - dark) * 0.5;
+		float pink = q * pow(ndv, 1.4) * (1.0 - dark) * 0.6;
 		c = mix(c, vec3(0.78, 0.50, 0.48), pink);
 		// kök tarafı biraz daha koyu ve sarımsı
 		c *= mix(0.82, 1.0, smoothstep(0.0, 0.35, t));
