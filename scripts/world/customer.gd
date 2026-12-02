@@ -1181,10 +1181,35 @@ func _follow_path(delta: float) -> bool:
 		_path.pop_front()
 		return not _path.is_empty()
 	var step: float = min(d, _speed * delta)
-	position += to / d * step
-	var want := Basis.looking_at(to / d, Vector3.UP)
+	var dir := to / d
+	# Önünde başka müşteri varsa içinden geçme: yavaşla ve sağından dolaş
+	var block := _blocker(dir)
+	if block:
+		var away: Vector3 = position - block.position
+		away.y = 0
+		var right := Vector3(-dir.z, 0, dir.x)
+		var slide := (right * 0.7 + away.normalized() * 0.3).normalized()
+		position += slide * step * 0.7
+		step *= 0.3
+	position += dir * step
+	var want := Basis.looking_at(dir, Vector3.UP)
 	transform.basis = transform.basis.orthonormalized().slerp(want, clamp(delta * 8.0, 0.0, 1.0))
 	return true
+
+
+## Yürüme yönünde 0,8 m içinde, önümüzde duran ya da yürüyen bir müşteri
+func _blocker(dir: Vector3) -> Node3D:
+	if main == null:
+		return null
+	for o in main.customers:
+		if o == self or not is_instance_valid(o):
+			continue
+		var v: Vector3 = o.position - position
+		v.y = 0
+		var dist := v.length()
+		if dist > 0.01 and dist < 0.8 and v.dot(dir) / dist > 0.45:
+			return o
+	return null
 
 
 func _face(p: Vector3) -> void:
