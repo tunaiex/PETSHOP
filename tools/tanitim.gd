@@ -60,6 +60,8 @@ func _process(_delta: float) -> bool:
 			CarPaint.apply(_car, Color(0.08, 0.2, 0.42))
 	if _frame < 4:
 		return false
+	if _frame % 10 == 0:
+		_hide_signs()
 	if OS.has_environment("TANITIM_PREVIEW"):
 		return _preview()
 	_t += 1.0 / FPS
@@ -314,6 +316,14 @@ func _build() -> void:
 	_main.sync_employees()
 	for n in 9:
 		_main.spawn_customer(false)
-	for l in _main.find_children("*", "Label3D", true, false):
-		if str((l as Label3D).text).begins_with("TANK") or str((l as Label3D).text).contains("°C"):
-			(l as Label3D).visible = false
+	_hide_signs()
+
+
+## Videoda yazı levhası/tabela istemiyoruz: tank, kafes, eşya etiketleri, müşteri isim ve konuşma
+## etiketleri ve kaldırımdaki kampanya panosu gizlenir. (Dükkânın cephe tabelası bir model, kalır.)
+func _hide_signs() -> void:
+	for l in root.find_children("*", "Label3D", true, false):
+		(l as Label3D).visible = false
+		var p := l.get_parent()
+		if p and p.get_parent() is Facade and (l as Label3D).font_size == 40:
+			(p as Node3D).visible = false   # kampanya panosu (A tabela)
