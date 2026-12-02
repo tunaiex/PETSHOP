@@ -124,6 +124,7 @@ func spawn_hamster() -> void:
 	_hamster.name = "KacanHamster"
 	shop.add_child(_hamster)
 	var m: Node3D = (load(cfg[0]) as PackedScene).instantiate()
+	AnimalLook.apply(m, cfg[0])
 	var box := MeshKit.model_aabb(m)
 	var k: float = HAMSTER_LEN / maxf(maxf(box.size.x, box.size.z), 0.001)
 	m.scale = Vector3.ONE * k

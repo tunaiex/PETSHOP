@@ -18,8 +18,8 @@ uniform bool is_surface = false;
 uniform vec2 ripple_at = vec2(1e6);      // filtre çıkışının dünya xz'si (kabarcıkların yüzeye vurduğu yer)
 uniform float ripple_amp = 0.0;
 uniform float light_on = 1.0;
-uniform vec3 absorb = vec3(1.5, 0.55, 0.42);      // m^-1: kırmızı en çok yutulur
-uniform float scatter = 0.32;
+uniform vec3 absorb = vec3(0.7, 0.2, 0.15);       // m^-1: kırmızı en çok yutulur (bakımlı, berrak akvaryum suyu)
+uniform float scatter = 0.13;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -68,12 +68,12 @@ void fragment() {
 		// Hafif kırılma: dalgalı ofset, kalınlıkla artar
 		vec2 off = vec2(noise2(water_xy * 14.0), noise2(water_xy.yx * 12.0 + 3.0)) * 0.0035 * smoothstep(0.0, 0.3, thick);
 		vec3 bg = textureLod(screen_tex, SCREEN_UV + off, 0.0).rgb;
-		vec3 a = absorb * (1.0 + murk * 3.5);
+		vec3 a = absorb * (1.0 + murk * 6.0);
 		vec3 trans = exp(-a * thick);
 		float lit = mix(0.35, 1.0, light_on);
-		vec3 inscatter = mix(tint * vec3(0.55, 0.85, 0.9), dirty_color, murk) * (scatter + murk * 0.6) * (1.0 - exp(-thick * (1.2 + murk * 6.0))) * lit;
+		vec3 inscatter = mix(tint * vec3(0.55, 0.85, 0.9), dirty_color, murk) * (scatter + murk * 0.75) * (1.0 - exp(-thick * (1.2 + murk * 6.0))) * lit;
 		vec3 col = bg * trans + inscatter * (0.55 + 0.25 * light_on);
-		col *= mix(0.92, 1.05, light_on);
+		col *= mix(0.9, 1.08, light_on) * (1.0 + 0.06 * light_on * (1.0 - murk));
 		ALBEDO = col;
 		ALPHA = 1.0;
 	}

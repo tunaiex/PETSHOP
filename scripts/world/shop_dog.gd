@@ -23,6 +23,7 @@ func setup(s: Shop) -> void:
 	if not ResourceLoader.exists(MODEL):
 		return
 	var m: Node3D = (load(MODEL) as PackedScene).instantiate()
+	AnimalLook.apply(m, MODEL)
 	m.rotation.y = PI  # model +Z'ye bakar, bu düğüm -Z yönünde yürür
 	m.scale = Vector3.ONE * SCALE
 	add_child(m)

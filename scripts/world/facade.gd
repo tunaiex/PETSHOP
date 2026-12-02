@@ -224,6 +224,7 @@ func _spawn_cat(holder: Node3D) -> void:
 		return
 	_cat = Node3D.new()
 	var m: Node3D = (load(CAT) as PackedScene).instantiate()
+	AnimalLook.apply(m, CAT)
 	m.scale = Vector3.ONE * 0.5
 	_cat.add_child(m)
 	holder.add_child(_cat)

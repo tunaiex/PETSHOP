@@ -734,7 +734,7 @@ func _rebuild_content() -> void:
 			_light.rotation_degrees = Vector3(-90, 0, 0)
 			_light.spot_range = 1.2 if rack_level < 0 else _th + 0.25
 			_light.spot_angle = 65.0
-			_light.light_energy = 2.2
+			_light.light_energy = 3.0
 			_light.light_color = rack_style.get("led", Color(0.85, 0.95, 1.0)).lerp(Color.WHITE, 0.15)
 			if rack_style.has("led"):
 				_light.light_energy = 3.0
@@ -868,6 +868,56 @@ func _plant_carpet(bed: Rect2, used: Array[Vector3], y: float) -> void:
 
 
 ## Hazır dekor modelini en uzun kenarı `size` olacak şekilde zemine koyar. Model yoksa false.
+const PLANTS := ["bitki", "kilic_bitki", "anubias", "egrelti"]
+const PLANT_SHADER := "res://shaders/plant_tex.gdshader"
+
+
+## Blender'da yapılmış dokulu bitkiyi yerleştirir: boyu (m) verilir, akıntıda salınır.
+func _place_plant(name_id: String, height: float, pos: Vector3, rot: float, sway: float = 1.0, gloss: float = 0.0) -> bool:
+	var path := DECOR_MODEL % name_id
+	if not ResourceLoader.exists(path):
+		return false
+	var n := Node3D.new()
+	n.add_child((load(path) as PackedScene).instantiate())
+	var box := MeshKit.model_aabb(n)
+	if box.size.y < 0.0001:
+		n.free()
+		return false
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var src := m.get_active_material(0)
+		var mat := ShaderMaterial.new()
+		mat.shader = load(PLANT_SHADER)
+		if src is BaseMaterial3D:
+			mat.set_shader_parameter("leaf_tex", (src as BaseMaterial3D).albedo_texture)
+		mat.set_shader_parameter("plant_h", box.size.y)
+		mat.set_shader_parameter("sway", 0.0 if _is_dry() else sway)
+		mat.set_shader_parameter("gloss", gloss)
+		mat.set_shader_parameter("current_dir", CURRENT_DIR)
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.scale = Vector3.ONE * (height / box.size.y)
+	n.rotation.y = rot
+	n.position = pos
+	_content.add_child(n)
+	return true
+
+
+## Model bulunamazsa eski kodla çizilen bitki
+func _legacy_plant(id: String, rng: RandomNumberGenerator, slot: Vector2, y0: float, fit: float, rot: float) -> void:
+	var mi := MeshInstance3D.new()
+	if id == "bitki":
+		mi.mesh = MeshKit.grass_clump(rng.randi() % 1000, rng.randi_range(13, 18), rng.randf_range(0.28, _water_h - 0.12))
+		mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"sway": 0.0 if _is_dry() else 1.0})
+	else:
+		mi.mesh = MeshKit.sword_plant(rng.randi() % 1000, rng.randi_range(10, 14), rng.randf_range(0.17, 0.23))
+		mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"sway": 0.0 if _is_dry() else 0.48, "broadleaf": true})
+	mi.position = Vector3(slot.x, y0 - 0.006, slot.y)
+	mi.scale = Vector3.ONE * fit
+	mi.rotation.y = rot
+	_content.add_child(mi)
+
+
 func _place_decor(name_id: String, size: float, pos: Vector3, rot: float) -> bool:
 	var path := DECOR_MODEL % name_id
 	if not ResourceLoader.exists(path):
@@ -911,22 +961,17 @@ func _build_decor(rng: RandomNumberGenerator) -> void:
 	if data().filter > 0 or rack_style.get("sponge", false):
 		used.append(Vector3(_tw * 0.5 - 0.07, -_td * 0.5 + 0.065, 0.06))
 	var ordered: Array = []
-	for group in [["kok"], ["resif", "kaya", "kirik_kaya", "amfora", "deniz_yildizi", "kabuk", "kestane"], ["bitki", "kilic_bitki"]]:
+	for group in [["kok"], ["resif", "kaya", "kirik_kaya", "amfora", "deniz_yildizi", "kabuk", "kestane"], PLANTS]:
 		for idx in decor.size():
 			if decor[idx] in group:
 				ordered.append(idx)
 	var mirror := 1.0 if tank_id % 2 == 0 else -1.0
-	var greens := [
-		[Color(0.06, 0.25, 0.06), Color(0.35, 0.75, 0.2)],
-		[Color(0.08, 0.3, 0.1), Color(0.55, 0.85, 0.3)],
-		[Color(0.2, 0.08, 0.05), Color(0.75, 0.3, 0.2)],
-	]
 	for i in ordered.size():
 		var id: String = decor[ordered[i]]
 		var info: Dictionary = FurnitureDB.DECOR.get(id, {})
 		if info.is_empty():
 			continue
-		var plant := id in ["bitki", "kilic_bitki"]
+		var plant := id in PLANTS
 		var span := minf(float(info.size), minf(_td * 0.80, bed.size.x * 0.50))
 		if id == "kok":
 			span = minf(span, _water_h * 0.94)
@@ -947,20 +992,20 @@ func _build_decor(rng: RandomNumberGenerator) -> void:
 		var rot: float = rng.randf() * TAU
 		rot = float(entry.get("rot",rot))
 		match id:
-			"bitki", "kilic_bitki":
-				var pal: Array = greens[2] if (id == "kilic_bitki" and rng.randf() < 0.4) else greens[rng.randi_range(0, 1)]
-				var mi := MeshInstance3D.new()
-				if id == "bitki":
-					mi.mesh = MeshKit.grass_clump(rng.randi() % 1000, rng.randi_range(13, 18), rng.randf_range(0.28, _water_h - 0.12))
-					mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"base_color": pal[0], "tip_color": pal[1], "sway": 0.0 if _is_dry() else 1.0})
-					mi.position = Vector3(slot.x, y0 - 0.006, slot.y)
-				else:
-					mi.mesh = MeshKit.sword_plant(rng.randi() % 1000, rng.randi_range(10, 14), rng.randf_range(0.17, 0.23))
-					mi.material_override = MeshKit.shader_mat("res://shaders/plant.gdshader", {"base_color": pal[0], "tip_color": pal[1], "sway": 0.0 if _is_dry() else 0.48, "broadleaf": true})
-					mi.position = Vector3(slot.x, y0 - 0.005, slot.y)
-				mi.scale = Vector3.ONE * fit
-				mi.rotation.y = rot
-				_content.add_child(mi)
+			"bitki":
+				# Vallisneria öbeği: boyu su yüksekliğine göre
+				var h: float = rng.randf_range(0.28, maxf(0.3, _water_h - 0.08)) * fit
+				if not _place_plant("vallisneria_%d" % (1 + rng.randi() % 3), h, Vector3(slot.x, y0 - 0.006, slot.y), rot):
+					_legacy_plant(id, rng, slot, y0, fit, rot)
+			"kilic_bitki":
+				var red := rng.randf() < 0.35
+				var model := "kirmizi_kilic" if red else "amazon_kilici_%d" % (1 + rng.randi() % 2)
+				if not _place_plant(model, rng.randf_range(0.15, 0.21) * fit, Vector3(slot.x, y0 - 0.005, slot.y), rot):
+					_legacy_plant(id, rng, slot, y0, fit, rot)
+			"anubias":
+				_place_plant("anubias", 0.085 * fit, Vector3(slot.x, y0 - 0.002, slot.y), rot, 0.6, 1.0)
+			"egrelti":
+				_place_plant("cava_egrelti", 0.15 * fit, Vector3(slot.x, y0 - 0.002, slot.y), rot, 0.85, 0.0)
 			"kok":
 				_place_decor("dalgac_koku", span * fit, Vector3(slot.x, y0 - 0.003, slot.y), rot)
 			_:

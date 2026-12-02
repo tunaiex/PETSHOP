@@ -439,3 +439,16 @@ static func shader_mat(path: String, params: Dictionary = {}) -> ShaderMaterial:
 	for k in params:
 		m.set_shader_parameter(k, params[k])
 	return m
+
+
+## Yumuşak temas gölgesi (mobilde gerçek gölge yumuşak değil): ebeveynin altına düz leke
+static func blob_shadow(parent: Node3D, size: Vector2, strength: float = 0.5, softness: float = 0.6) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	mi.mesh = pm
+	mi.position = Vector3(0, 0.012, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = shader_mat("res://shaders/blob_shadow.gdshader", {"strength": strength, "softness": softness})
+	parent.add_child(mi)
+	return mi

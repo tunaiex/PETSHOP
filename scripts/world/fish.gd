@@ -159,6 +159,7 @@ func _build_walker() -> void:
 	walker = true
 	var cfg: Array = FishDB.LAND_MODELS[species]
 	var m: Node3D = (load(cfg[0]) as PackedScene).instantiate()
+	AnimalLook.apply(m, cfg[0])
 	var box: AABB = MeshKit.model_aabb(m)
 	# Deri giydirilmiş modellerde gerçek boyut iskeletten: mesh kutusu çok küçük kalabiliyor (muhabbet kuşu)
 	for skn in m.find_children("*", "Skeleton3D", true, false):
@@ -178,6 +179,8 @@ func _build_walker() -> void:
 	var along: float = abs(box.size.dot(fwd.abs()))
 	var k: float = float(_data.length) / max(along, 0.0001)
 	var holder := Node3D.new()
+	# Temas gölgesi (mobilde gerçek gölge yumuşak değil): hayvanın altında yumuşak leke
+	MeshKit.blob_shadow(self, Vector2(float(_data.length) * 0.55, float(_data.length) * 0.95), 0.45, 0.7)
 	# Modelin baş yönünü -Z'ye çevir
 	if fwd.is_equal_approx(Vector3(0, 0, 1)):
 		holder.rotation.y = PI

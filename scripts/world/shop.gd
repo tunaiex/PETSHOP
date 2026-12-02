@@ -852,15 +852,7 @@ func spawn(e: Dictionary) -> Node3D:
 
 ## Yumuşak temas gölgesi: eşyanın zemine "oturduğunu" hissettirir
 static func add_blob_shadow(parent: Node3D, size: Vector2, strength: float = 0.5, softness: float = 0.6) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = size
-	mi.mesh = pm
-	mi.position = Vector3(0, 0.012, 0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.material_override = MeshKit.shader_mat("res://shaders/blob_shadow.gdshader", {"strength": strength, "softness": softness})
-	parent.add_child(mi)
-	return mi
+	return MeshKit.blob_shadow(parent, size, strength, softness)
 
 
 func _index() -> void:

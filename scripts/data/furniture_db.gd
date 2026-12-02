@@ -308,6 +308,8 @@ const DECOR := {
 	"kok": {"name": "Akvaryum kökü", "price": 50, "salt": false, "model": "", "size": 0.45},
 	"bitki": {"name": "Su bitkisi", "price": 35, "salt": false, "model": "", "size": 0.3},
 	"kilic_bitki": {"name": "Kılıç bitkisi", "price": 45, "salt": false, "model": "", "size": 0.2},
+	"anubias": {"name": "Anubias", "price": 55, "salt": false, "model": "", "size": 0.14},
+	"egrelti": {"name": "Cava eğreltisi", "price": 50, "salt": false, "model": "", "size": 0.18},
 	"resif": {"name": "Resif kayası", "price": 90, "salt": true, "model": "resif_kayasi", "size": 0.34},
 	"deniz_yildizi": {"name": "Deniz yıldızı", "price": 30, "salt": true, "model": "deniz_yildizi", "size": 0.1},
 	"kabuk": {"name": "Deniz kabuğu", "price": 25, "salt": true, "model": "deniz_kabugu", "size": 0.08},

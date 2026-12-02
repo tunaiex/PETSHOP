@@ -266,6 +266,7 @@ class PenPet:
 		_rng.seed = int(d.uid) * 3571 + Time.get_ticks_msec()
 		_cfg = AdoptionPen.PETS[d.kind]
 		var m: Node3D = (load(_cfg.model) as PackedScene).instantiate()
+		AnimalLook.apply(m, _cfg.model)
 		var holder := Node3D.new()
 		var fwd: Vector3 = _cfg.fwd
 		# Başı -Z'ye (bu düğümün ileri yönü) çevir
@@ -312,6 +313,10 @@ class PenPet:
 		_finish_setup(m)
 
 	func _finish_setup(m: Node3D) -> void:
+		# Temas gölgesi: hayvan zeminde süzülüyor gibi durmasın
+		var ln: float = float(_cfg.length)
+		MeshKit.blob_shadow(self, Vector2(ln * 0.5, ln * 0.95), 0.5, 0.7)
+		MeshKit.blob_shadow(self, Vector2(ln * 0.32, ln * 0.7), 0.35, 0.3)
 		for c in m.find_children("*", "MeshInstance3D", true, false):
 			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for a in m.find_children("*", "AnimationPlayer", true, false):
@@ -331,7 +336,7 @@ class PenPet:
 		position = _random_spot()
 		rotation.y = _rng.randf() * TAU
 		_set_idle()
-		Shop.add_blob_shadow(self, Vector2(float(_cfg.length) * 0.45, float(_cfg.length)), 0.35)
+		MeshKit.blob_shadow(self, Vector2(float(_cfg.length) * 0.45, float(_cfg.length)), 0.35)
 		_tag = Label3D.new()
 		_tag.visible = false
 		_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
