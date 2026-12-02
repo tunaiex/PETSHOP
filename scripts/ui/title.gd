@@ -88,8 +88,8 @@ func _build_logo() -> void:
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
 	row.add_child(PhoneIcon.make("paw", C_ACCENT.lightened(0.2), 54))
-	row.add_child(_lbl("Aegean", 92, Color(0.97, 0.98, 0.98)))
-	var sub := _lbl("P E T   S H O P", 34, C_ACCENT.lightened(0.25))
+	row.add_child(_lbl("My Little", 92, Color(0.97, 0.98, 0.98)))
+	var sub := _lbl("P E T S H O P", 34, C_ACCENT.lightened(0.25))
 	box.add_child(sub)
 	var tag := _lbl("Akvaryumdan köpeğe, kendi pet shop'unu büyüt.", 20, Color(0.8, 0.86, 0.9))
 	box.add_child(tag)
@@ -314,9 +314,9 @@ func _settings() -> void:
 
 func _credits() -> void:
 	var body := _open_panel("Emeği Geçenler")
-	var txt := """AEGEAN PET SHOP
+	var txt := """MY LITTLE PETSHOP
 
-Tasarım ve geliştirme: Aegean ekibi
+Tasarım ve geliştirme: My Little Petshop ekibi
 Motor: Godot Engine 4.7 (MIT)
 
 Karakterler: Microsoft Rocketbox Avatar Library (MIT)

@@ -68,7 +68,7 @@ var furniture: Array = []    ## {"uid","type","x","z","rot", "tank"?, "shelf"?}
 var _fuid: int = 1
 
 # --- Dükkân
-var settings: Dictionary = {"wall": 0, "floor": 0, "name": "AEGEAN PET SHOP", "catch_game": true}
+var settings: Dictionary = {"wall": 0, "floor": 0, "name": "MY LITTLE PETSHOP", "catch_game": true}
 var shop_level: int = 0
 var employees: Dictionary = {"kasiyer": false, "bakimci": false}
 var staff_spent: Dictionary = {}   ## gün -> görevlinin otomatik siparişe harcadığı para
@@ -220,7 +220,7 @@ func _social_new_day() -> void:
 	for p in social:
 		if p.get("mine", false) and int(p.day) >= day - 3:
 			p.likes = int(p.likes) + rng.randi_range(3, 25) + followers / 200
-	var shop: String = str(settings.get("name", "AEGEAN PET SHOP"))
+	var shop: String = str(settings.get("name", "MY LITTLE PETSHOP"))
 	var tag := "@" + shop.to_lower().replace(" ", "")
 	var good: bool = reputation >= 45.0
 	var pool: Array = []
@@ -559,7 +559,7 @@ func new_game(new_mode: String = "", ruined: bool = false) -> void:
 	tanks.clear()
 	furniture.clear()
 	_fuid = 1
-	settings = {"wall": 0, "floor": 0, "name": "AEGEAN PET SHOP", "catch_game": true}
+	settings = {"wall": 0, "floor": 0, "name": "MY LITTLE PETSHOP", "catch_game": true}
 	shop_level = 0
 	employees = {"kasiyer": false, "bakimci": false}
 	boxes = []
@@ -1635,7 +1635,7 @@ func from_dict(d: Dictionary) -> bool:
 		furniture.append(e)
 	_fuid = int(d.get("fuid", furniture.size() + 1))
 	var st: Dictionary = d.get("settings", {})
-	settings = {"wall": int(st.get("wall", 0)), "floor": int(st.get("floor", 0)), "name": str(st.get("name", "AKVARYUM DÜKKÂNI")), "catch_game": bool(st.get("catch_game", true)),
+	settings = {"wall": int(st.get("wall", 0)), "floor": int(st.get("floor", 0)), "name": str(st.get("name", "MY LITTLE PETSHOP")), "catch_game": bool(st.get("catch_game", true)),
 		"auto_order": bool(st.get("auto_order", true)), "staff_budget": int(st.get("staff_budget", 600))}
 	shop_level = int(d.get("shop_level", 0))
 	var em: Dictionary = d.get("employees", {})

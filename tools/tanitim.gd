@@ -254,19 +254,21 @@ func _build() -> void:
 	var g := _game
 	g.money = 99999
 	# Uyumlu topluluklar (sıcak su tropikal, soğuk su, yırtıcı olmayan resif)
+	# Her tankta tek tür (ya da doğal ikili), seyrek ve gerçekçi sayıda
 	var fresh := [
-		[["neon", 14], ["lepistes", 8], ["kedi", 4], ["moli", 3]],
-		[["melek", 3], ["diskus", 3], ["neon", 10], ["kedi", 3]],
-		[["japon", 6]],
-		[["zebra", 10], ["lepistes", 8], ["moli", 4], ["kedi", 3]],
-		[["diskus", 4], ["neon", 14], ["kedi", 3]],
-		[["lepistes", 12], ["neon", 10], ["zebra", 6]],
+		[["neon", 12]],
+		[["melek", 4]],
+		[["japon", 5]],
+		[["lepistes", 10]],
+		[["diskus", 4]],
+		[["zebra", 10]],
 		[["koi", 3]],
-		[["beta", 1], ["kedi", 4], ["neon", 8]],
+		[["moli", 6]],
+		[["beta", 1]],
 	]
 	var salt := [
-		[["palyaco", 4], ["cerrah", 2], ["mandarin", 1]],
-		[["palyaco", 3], ["cerrah", 2]],
+		[["palyaco", 3]],
+		[["cerrah", 2]],
 	]
 	var plants := ["bitki", "kilic_bitki", "anubias", "egrelti", "kok", "bitki", "kaya", "egrelti"]
 	var furn := [
@@ -295,7 +297,7 @@ func _build() -> void:
 			t.light = true; t.air = true; t.filter = 2; t.cycle = 100.0; t.dirt = 0.0
 			match kind:
 				"fresh", "show":
-					var com: Array = [["melek", 4], ["diskus", 3], ["neon", 16], ["lepistes", 6], ["kedi", 3]] if kind == "show" else fresh[fi % fresh.size()]
+					var com: Array = [["diskus", 5]] if kind == "show" else fresh[fi % fresh.size()]
 					fi += 1
 					t.gravel = "natural"
 					var cold: bool = com[0][0] in ["japon", "koi"]
@@ -342,7 +344,11 @@ func _build() -> void:
 	g.furniture_changed.emit()
 	g.open_shop()
 	_main.sync_employees()
-	for n in 9:
+	# Alışveriş arabaları videoda kullanılmasın (müşteriler sepetle gezer, çarpışma olmasın)
+	for node in _main.shop.nodes.values():
+		if is_instance_valid(node) and node is FurnitureItem and node.cart_available():
+			node.set_cart_reserved(true)
+	for n in 6:
 		_main.spawn_customer(false)
 	_hide_signs()
 

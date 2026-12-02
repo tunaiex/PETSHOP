@@ -37,7 +37,7 @@ func _init() -> void:
 	m.add_child(vb)
 	var head := HBoxContainer.new()
 	vb.add_child(head)
-	_title = _lbl("AEGEAN PET SHOP", 30, FG)
+	_title = _lbl("MY LITTLE PETSHOP", 30, FG)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	_clock = _lbl("", 24, DIM)
