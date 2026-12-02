@@ -1864,6 +1864,10 @@ func _fill_shop_settings(body: VBoxContainer) -> void:
 	_btn(row, "Tabelayı yaz", func(): _set_setting(body, "name", le.text.strip_edges().to_upper() if le.text.strip_edges() != "" else "PETSHOP"))
 	_section(body, "Ayarlar")
 	_btn(body, "Kepçe mini oyunu: %s" % ("AÇIK" if Game.settings.get("catch_game", true) else "KAPALI"), _set_setting.bind(body, "catch_game", not Game.settings.get("catch_game", true)))
+	_section(body, "Bakım istasyonu (deneme)")
+	var gr := _row(body)
+	for k in TirnakOyunu.DOGS:
+		_btn(gr, "Tırnak kes: %s" % String(TirnakOyunu.DOGS[k].ad).get_slice(" (", 0), open_grooming.bind(k))
 
 
 func _toggle_staff(body: VBoxContainer, role: String) -> void:
@@ -3001,3 +3005,27 @@ func _share_photo(aq: Aquarium, gain: int) -> void:
 	var text := "Bugün vitrinimiz böyle! %s. Bekleriz." % ", ".join(names.slice(0, 3)) if not names.is_empty() else "Yeni tankımız hazırlanıyor, yakında!"
 	Game.social_post("", text, path, gain * 3 + Game.rng.randi_range(5, 30), true,
 		[["ayse.kaya", "Çok güzel olmuş!"], ["emre.balikci", "Hangi kumu kullanıyorsunuz?"]].slice(0, 1 + Game.rng.randi_range(0, 1)))
+
+
+## Tırnak kesme mini oyununu tam ekran açar. Sonunda puana göre bahşiş verilir.
+func open_grooming(dog_key: String) -> void:
+	_close_counter_sale()
+	if is_blocking():
+		_root.remove_child(_panel)
+		_panel.queue_free()
+	_panel_refresh = Callable()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var g := TirnakOyunu.new()
+	g.setup(dog_key)
+	_panel = g
+	_root.add_child(g)
+	g.finished.connect(func(r: Dictionary):
+		var puan: int = int(r.puan)
+		var tip: int = int(round(puan * 1.5))
+		if tip > 0:
+			Game.add_money(tip)
+		var kind := "good" if puan >= 70 else ("warn" if puan >= 40 else "bad")
+		toast("Tırnak kesimi bitti: %d puan, bahşiş +%d ₺" % [puan, tip], kind)
+		get_tree().create_timer(1.6).timeout.connect(func():
+			if _panel == g:
+				close_panel()))

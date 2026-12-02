@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_test_haggle()
 	_test_tank_sim()
 	_test_meshes()
+	_test_tirnak()
 
 
 func _process(_delta: float) -> bool:
@@ -970,3 +971,37 @@ func _test_delivery(game: Node) -> void:
 	game.next_day()
 	check(game.incoming.is_empty() and game.boxes.size() >= 1, "Ertesi sabah kargo kapıda")
 	game.new_game()
+
+
+func _test_tirnak() -> void:
+	print("-- Tırnak kesimi --")
+	var g := TirnakOyunu.new()
+	g.setup("altin")
+	root.add_child(g)
+	g._ready()
+	check(g._nails.size() == 5, "pati 5 tırnakla yüklendi (4 parmak + çiy tırnağı)")
+	var tq: float = g._nails[0].meta.tq
+	g.calm = 1.0
+	g.cut(0, tq + 0.08)
+	check(g._nails[0].done and float(g._nails[0].bleed) == 0.0, "damarın önünden kesim: tırnak tamam, kanama yok")
+	g.calm = 1.0
+	g.cut(0, tq + 0.2)
+	check(is_equal_approx(float(g._nails[0].cut), tq + 0.08), "kısalmış tırnak tekrar uzun kesilemez")
+	g.calm = 1.0
+	g.cut(1, tq - 0.1)
+	check(float(g._nails[1].bleed) > 0.0, "damar kesilince kanar")
+	check(g.calm < 0.7, "damar kesilince köpeğin sakinliği düşer")
+	var got := []
+	g.finished.connect(func(r): got.append(r))
+	g.finish()
+	check(got.is_empty(), "kanama varken bitirilemez")
+	g.apply_powder()
+	g.finish()
+	check(got.size() == 1, "pudradan sonra bitirilebilir")
+	if got.size() == 1:
+		var r: Dictionary = got[0]
+		check(int(r.puan) > 0 and int(r.puan) < 40, "puan: 1 iyi + 1 kanayan + 3 kesilmemiş = düşük (%d)" % int(r.puan))
+	var t0 := g.treats
+	g.give_treat()
+	check(g.treats == t0 - 1, "ödül maması azalır")
+	g.queue_free()
