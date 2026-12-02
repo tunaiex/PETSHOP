@@ -28,7 +28,7 @@ var SHOTS := [
 	[3.0, Vector3(-6.79, 0, 0.16), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 34.0, "tank"],
 	[3.0, Vector3(-5.26, 0, -3.19), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 34.0, "tank"],
 	[1.5, Vector3(-2.6, 0, 2.4), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 36.0, "tank"],
-	[1.5, Vector3(-2.6, 0, 0.6), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 36.0, "tank"],
+	[1.5, Vector3(-2.6, 0, 0.6), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 36.0, "hamster"],
 	[3.0, Vector3(2.35, 1.1, 0.95), Vector3(2.75, 1.02, 0.5), Vector3(3.0, 0.98, -0.45), Vector3(3.05, 0.95, -0.45), 34.0, ""],
 	[3.6, Vector3(3.3, 1.7, 5.0), Vector3(4.0, 1.5, 4.4), Vector3(5.5, 1.0, 3.0), Vector3(5.6, 0.95, 2.9), 50.0, "kasa"],
 	[2.6, Vector3(-3.6, 2.4, 4.4), Vector3(-5.4, 3.0, 4.6), Vector3(1.0, 0.9, -0.6), Vector3(1.5, 0.8, -0.8), 66.0, ""],
@@ -138,6 +138,9 @@ func _apply(i: int, k: float) -> void:
 	if s[6] == "kasa":
 		_checkout_shot(e)
 		return
+	if s[6] == "hamster":
+		_animal_shot("hamster.glb", e)
+		return
 	var p: Vector3 = (s[1] as Vector3).lerp(s[2], e)
 	_cam.look_at_from_position(p, (s[3] as Vector3).lerp(s[4], e), Vector3.UP)
 
@@ -207,27 +210,50 @@ func _tank_shot(near: Vector3, e: float) -> void:
 
 ## Kasa: tezgâha poşetini/sepetini bırakan müşteri ve arkasındaki sıra. Kadraj, çekim başında
 ## kasada ve sırada olan müşterilerin yerine göre kurulur (yoksa tezgâhın önü).
-var _kasa_target := Vector3.INF
+var _kasa := {}
 
 func _checkout_shot(e: float) -> void:
-	if _kasa_target == Vector3.INF:
-		var counter := Vector3(5.6, 0.95, 3.3)
-		var pts: Array = []
-		for c in _main.customers:
-			if int(c.state) in [4, 5]:
-				pts.append(c.global_position)
-		var t := Vector3(4.75, 0.0, 3.2)
-		if not pts.is_empty():
-			t = Vector3.ZERO
-			for p in pts:
-				t += p
-			t /= pts.size()
-		_kasa_target = t.lerp(counter, 0.35)
-		_kasa_target.y = 1.05
-	var tgt := _kasa_target
-	# tezgâhın müşteri tarafından, sıranın ucundan çapraz bakış; yavaşça yaklaşır
-	var pos := tgt + Vector3(-2.3, 0.65, 1.9).lerp(Vector3(-1.6, 0.45, 1.35), e)
-	_cam.look_at_from_position(pos, tgt + Vector3(0.1 * e, 0, -0.1 * e), Vector3.UP)
+	# oyunun kasa tezgâhı ve onun sıra noktaları (müşterilerin durduğu yer)
+	if _kasa.is_empty():
+		var c: Node3D = _main.shop.counter
+		var q0: Vector3 = c.queue_point(0)
+		var q2: Vector3 = c.queue_point(2)
+		var cp := c.global_position
+		var out := q0 - cp
+		out.y = 0
+		out = out.normalized()
+		var line := q0 - q2
+		line.y = 0
+		line = line.normalized()
+		_kasa = {"look": (cp + q0) * 0.5 + Vector3.UP * 1.0, "q0": q0, "out": out, "line": line}
+	var q0: Vector3 = _kasa.q0
+	var out: Vector3 = _kasa.out
+	var line: Vector3 = _kasa.line
+	# sıranın arkasından, müşteri tarafından çapraz; yavaşça yaklaşır
+	var pos := q0 + out * lerpf(2.1, 1.6, e) - line * lerpf(1.5, 1.0, e) + Vector3.UP * lerpf(1.7, 1.5, e)
+	_cam.look_at_from_position(pos, _kasa.look, Vector3.UP)
+
+
+## Kafesteki hayvanlara yakın çekim: hayvan modellerinin ortası, dükkânın ortasından bakış
+var _animal := {}
+
+func _animal_shot(model: String, e: float) -> void:
+	if not _animal.has(model):
+		var sum := Vector3.ZERO
+		var n := 0
+		for node in _main.find_children("*", "Node3D", true, false):
+			if str(node.scene_file_path).ends_with(model):
+				sum += node.global_position
+				n += 1
+		var c := sum / maxf(n, 1) + Vector3.UP * 0.05
+		var front := Vector3(0, 0, 2.5) - c
+		front.y = 0
+		_animal[model] = [c, front.normalized()]
+	var c: Vector3 = _animal[model][0]
+	var front: Vector3 = _animal[model][1]
+	var side := front.cross(Vector3.UP).normalized()
+	var pos := c + front * lerpf(0.85, 0.6, e) + side * lerpf(0.25, 0.05, e) + Vector3.UP * 0.22
+	_cam.look_at_from_position(pos, c, Vector3.UP)
 
 
 func _park_car() -> void:
