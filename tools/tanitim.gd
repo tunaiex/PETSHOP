@@ -101,7 +101,7 @@ func _preview() -> bool:
 		if SHOTS[idx][6] == "kasa":
 			var q := 0
 			for c in _main.customers:
-				if c.state in [Customer.State.QUEUE, Customer.State.REGISTER]:
+				if int(c.state) in [4, 5]:   # QUEUE, REGISTER
 					q += 1
 			var inside := 0
 			for c in _main.customers:
