@@ -160,7 +160,7 @@ func _environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# AgX: daha doğal, sinematik renk ve parlaklık geçişi
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.25
+	env.tonemap_exposure = 1.05
 	env.glow_enabled = true
 	env.glow_intensity = 0.45
 	env.glow_strength = 0.9
@@ -386,6 +386,7 @@ func _store_shell() -> void:
 	_collider(_geo, Vector3(0.2, 3, 14), Vector3(ROOM.position.x - 3.9, 1.5, DOOR.z + 6.0))
 	_collider(_geo, Vector3(0.2, 3, 14), Vector3(ROOM.end.x + 3.9, 1.5, DOOR.z + 6.0))
 	_collider(_geo, Vector3(ROOM.size.x + 8.0, 3, 0.2), Vector3(ROOM.get_center().x, 1.5, DOOR.z + 12.0))
+	_ao_strips()
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(ROOM.size.x, H_IN, ROOM.size.y)
 	probe.position = Vector3(ROOM.get_center().x, H_IN * 0.5, ROOM.get_center().y)
@@ -397,6 +398,52 @@ func _store_shell() -> void:
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	probe.ambient_color = Color(0.32, 0.34, 0.35)
 	add_child(probe)
+
+
+## Sahte ortam gölgesi: zemin-duvar ve duvar-tavan birleşimlerinde, köşelerde yumuşak kararma.
+## Mobil çizimde SSAO yok; bu şeritler odanın "boş ve düz" görünmesini engeller.
+func _ao_strips() -> void:
+	var root := Node3D.new()
+	root.name = "OrtamGolgesi"
+	add_child(root)
+	var r := ROOM
+	var mat_floor := MeshKit.shader_mat("res://shaders/ao_strip.gdshader", {"strength": 0.42, "power": 1.6})
+	var mat_wall := MeshKit.shader_mat("res://shaders/ao_strip.gdshader", {"strength": 0.32, "power": 1.4})
+	var mat_ceil := MeshKit.shader_mat("res://shaders/ao_strip.gdshader", {"strength": 0.38, "power": 1.6})
+	var h: float = H_IN
+	# Arka, sol, sağ duvar (ön cephe camlı, atlanır): [orta nokta, duvar boyu, odaya bakan yön]
+	var walls := [
+		[Vector3(r.get_center().x, 0, r.position.y), r.size.x, Vector3(0, 0, 1)],
+		[Vector3(r.position.x, 0, r.get_center().y), r.size.y, Vector3(1, 0, 0)],
+		[Vector3(r.end.x, 0, r.get_center().y), r.size.y, Vector3(-1, 0, 0)],
+	]
+	for w in walls:
+		var c: Vector3 = w[0]
+		var length: float = w[1]
+		var inward: Vector3 = w[2]
+		var yaw := atan2(inward.x, inward.z)
+		# zeminde 0,5 m'lik kararma (duvar dibinde en koyu)
+		_strip(root, mat_floor, Vector2(length, 0.5), c + inward * 0.25 + Vector3(0, 0.011, 0), Vector3(-PI * 0.5, yaw, 0), false)
+		# duvarın altı (0,35 m, koyu taraf aşağıda) ve üstü (0,45 m, koyu taraf yukarıda)
+		_strip(root, mat_wall, Vector2(length, 0.35), c + inward * 0.012 + Vector3(0, 0.175, 0), Vector3(0, yaw, 0), true)
+		_strip(root, mat_ceil, Vector2(length, 0.45), c + inward * 0.012 + Vector3(0, h - 0.225, 0), Vector3(0, yaw, 0), false)
+		# tavanda 0,6 m (koyu taraf duvarda)
+		_strip(root, mat_ceil, Vector2(length, 0.6), c + inward * 0.3 + Vector3(0, h - 0.012, 0), Vector3(-PI * 0.5, yaw, 0), false)
+
+
+## Şerit: QuadMesh'in üst kenarı (UV.y = 0) en koyu taraf; flip ile alt kenar koyu olur
+func _strip(root: Node3D, mat: Material, size: Vector2, pos: Vector3, rot: Vector3, flip: bool) -> void:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = size
+	mi.mesh = qm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	mi.position = pos
+	mi.rotation = rot
+	if flip:
+		mi.scale.y = -1.0
 
 
 func _build_depot_fittings() -> void:
@@ -453,7 +500,8 @@ func _finish_surface(piece: Node3D, base: String) -> void:
 		pk.clearcoat_roughness = 0.25
 		pk.uv1_triplanar = true
 		pk.uv1_world_triplanar = true
-		pk.uv1_scale = Vector3.ONE / 2.4
+		pk.uv1_scale = Vector3.ONE / 1.7          # tahtalar gerçek boyda (daha ince)
+		pk.albedo_color = Color(0.97, 0.92, 0.88)  # biraz daha az turuncu, doğal meşe
 		pk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_mat_cache["shop_floor"] = pk
 		_mat_cache["acoustic"] = MeshKit.shader_mat("res://shaders/ceiling.gdshader", {"bounce": 0.075})
@@ -796,19 +844,21 @@ func spawn(e: Dictionary) -> Node3D:
 	n.rotation = Vector3(0, deg_to_rad(e.rot), 0)
 	var info: Dictionary = FurnitureDB.item(e.type)
 	if not info.get("walkable", false):
-		add_blob_shadow(n, info.size + Vector2(0.35, 0.35))
+		# İki katlı temas gölgesi: geniş yumuşak hale + eşyanın tam altında koyu temas
+		add_blob_shadow(n, info.size + Vector2(0.6, 0.6), 0.42, 0.75)
+		add_blob_shadow(n, info.size + Vector2(0.08, 0.08), 0.6, 0.18).position.y = 0.014
 	return n
 
 
 ## Yumuşak temas gölgesi: eşyanın zemine "oturduğunu" hissettirir
-static func add_blob_shadow(parent: Node3D, size: Vector2, strength: float = 0.5) -> MeshInstance3D:
+static func add_blob_shadow(parent: Node3D, size: Vector2, strength: float = 0.5, softness: float = 0.6) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = size
 	mi.mesh = pm
 	mi.position = Vector3(0, 0.012, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.material_override = MeshKit.shader_mat("res://shaders/blob_shadow.gdshader", {"strength": strength})
+	mi.material_override = MeshKit.shader_mat("res://shaders/blob_shadow.gdshader", {"strength": strength, "softness": softness})
 	parent.add_child(mi)
 	return mi
 

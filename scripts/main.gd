@@ -18,6 +18,7 @@ var _inspector_spawned := false
 
 func _ready() -> void:
 	GameSettings.apply(get_tree())
+	GameSettings.apply.call_deferred(get_tree())   # ortam ve son işleme kurulduktan sonra tekrar
 	Game.session_active = true      # oyun sahnesi açıldı: otomatik kayıt devrede
 	if Game.loaded_from_backup:
 		Game.loaded_from_backup = false
@@ -26,6 +27,16 @@ func _ready() -> void:
 	shop.main = self
 	add_child(shop)
 	shop.build()
+	# Sinema son işlemesi (renk ayarı, vinyet, gren): 3B sahnenin üstünde, arayüzün altında
+	var post := CanvasLayer.new()
+	post.layer = -1
+	post.add_to_group("sinema")
+	var pr := ColorRect.new()
+	pr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pr.material = MeshKit.shader_mat("res://shaders/sinema.gdshader", {})
+	post.add_child(pr)
+	add_child(post)
 	hud = HUD.new()
 	hud.main = self
 	add_child(hud)

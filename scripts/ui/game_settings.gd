@@ -6,7 +6,7 @@ extends RefCounted
 
 const PATH := "user://ayarlar.cfg"
 static var volume: float = 0.8          ## 0..1
-static var quality: int = 1             ## 0 düşük, 1 orta, 2 yüksek
+static var quality: int = 1             ## 0 düşük, 1 orta, 2 yüksek, 3 ultra (bilgisayar)
 static var sensitivity: float = 1.0     ## 0.4..2.0 çarpan
 static var fps_cap: int = 60
 static var vol_sfx: float = 1.0         ## efektler (kasa, kapı, hayvan sesleri)
@@ -120,7 +120,7 @@ static func build_ui(body: VBoxContainer, tree: SceneTree, lbl: Callable, rebuil
 				rebuild.call())
 			row.add_child(b)
 		body.add_child(row)
-	choice.call("Kalite", ["Düşük (pil dostu)", "Orta", "Yüksek"], [0, 1, 2], quality, func(v): quality = v)
+	choice.call("Kalite", ["Düşük (pil dostu)", "Orta", "Yüksek", "Ultra (PC)"], [0, 1, 2, 3], quality, func(v): quality = v)
 	choice.call("FPS sınırı", ["30", "60", "120"], [30, 60, 120], fps_cap, func(v): fps_cap = v)
 	body.add_child(lbl.call("ARAYÜZ", 16, Color(1.0, 0.75, 0.25)))
 	choice.call("Görev listesi", ["Göster", "Gizle"], [true, false], show_goals, func(v): show_goals = v)
@@ -136,7 +136,28 @@ static func apply(tree: SceneTree) -> void:
 	_set_bus("Konusma", vol_voice)
 	Engine.max_fps = fps_cap
 	var vp := tree.root.get_viewport()
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(quality, 0, 2)]
-	vp.scaling_3d_scale = [0.75, 1.0, 1.0][clampi(quality, 0, 2)]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][clampi(quality, 0, 2)], true)
-	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][clampi(quality, 0, 2)])
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][clampi(quality, 0, 3)]
+	vp.scaling_3d_scale = [0.75, 1.0, 1.0, 1.0][clampi(quality, 0, 3)]
+	# Sinema son işlemesi düşük kalitede kapalı (pil)
+	for n in tree.get_nodes_in_group("sinema"):
+		(n as CanvasLayer).visible = quality >= 1
+	# Ultra (yalnız bilgisayar, Forward+): canlı dolaylı ışık, hacimsel sis, daha iyi gölge ve yansıma
+	var ultra := quality >= 3
+	for we in tree.root.find_children("*", "WorldEnvironment", true, false):
+		var env: Environment = (we as WorldEnvironment).environment
+		if env == null:
+			continue
+		env.sdfgi_enabled = ultra
+		env.sdfgi_use_occlusion = true
+		env.sdfgi_energy = 0.9
+		env.volumetric_fog_enabled = ultra
+		env.volumetric_fog_density = 0.012
+		env.volumetric_fog_albedo = Color(0.95, 0.9, 0.82)
+		env.volumetric_fog_anisotropy = 0.55
+		env.ssr_max_steps = 96 if ultra else 48
+		env.ssao_intensity = 2.0 if ultra else 1.6
+		env.ssil_intensity = 1.2 if ultra else 1.0
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = ultra
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][clampi(quality, 0, 3)], true)
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][clampi(quality, 0, 3)])
