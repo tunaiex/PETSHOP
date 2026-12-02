@@ -53,6 +53,7 @@ var _bagging := false
 var _look_anim := "bak_orta"
 var _cart_fixture: FurnitureItem
 var _cart := false          ## alışveriş arabasıyla geziyor
+var walk_vel := Vector3.ZERO ## son karedeki yürüme hızı (diğer müşteriler yol verirken bakar)
 var _once := ""            ## Şu an oynayan tek seferlik hareket (al_*, sepet_al, sepet_birak, poset_al)
 
 func _appearance(pool: Array) -> String:
@@ -1171,6 +1172,7 @@ func is_waiting_at_register() -> bool:
 
 func _follow_path(delta: float) -> bool:
 	if _path.is_empty():
+		walk_vel = Vector3.ZERO
 		return false
 	var target: Vector3 = _path[0]
 	var to := target - position
@@ -1187,10 +1189,18 @@ func _follow_path(delta: float) -> bool:
 	if block:
 		var away: Vector3 = position - block.position
 		away.y = 0
-		var right := Vector3(-dir.z, 0, dir.x)
-		var slide := (right * 0.7 + away.normalized() * 0.3).normalized()
-		position += slide * step * 0.7
-		step *= 0.3
+		var dist := away.length()
+		var bv: Vector3 = block.get("walk_vel") if block.get("walk_vel") != null else Vector3.ZERO
+		if bv.dot(dir) > 0.3 * _speed:
+			# aynı yöne yürüyor: geçmeye çalışma, arkasından mesafeyi koruyarak takip et
+			step = minf(step, maxf(0.0, dist - 0.62))
+		elif bv.length() < 0.05 or block.get_instance_id() < get_instance_id():
+			# duran birine ya da önceliği olan karşıdakine yol ver: yavaşla, sağından dolaş
+			var right := Vector3(-dir.z, 0, dir.x)
+			var slide := (right * 0.7 + away.normalized() * 0.3).normalized()
+			position += slide * step * 0.7
+			step *= 0.3
+	walk_vel = dir * (step / maxf(delta, 0.0001))
 	position += dir * step
 	var want := Basis.looking_at(dir, Vector3.UP)
 	transform.basis = transform.basis.orthonormalized().slerp(want, clamp(delta * 8.0, 0.0, 1.0))
