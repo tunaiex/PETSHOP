@@ -45,7 +45,7 @@ func _spawn(anywhere: bool = false) -> void:
 	n.rotation.y = -PI * 0.5 if dir > 0 else PI * 0.5
 	if ap and ap.has_animation("walk"):
 		ap.play("walk")
-	Shop.add_blob_shadow(n, Vector2(0.6, 0.6), 0.35)
+	MeshKit.person_shadow(n)
 	_people.append({"node": n, "ap": ap, "z": float(lane[0]), "dir": dir, "speed": _rng.randf_range(1.05, 1.4),
 		"state": "walk", "timer": _rng.randf_range(6.0, 25.0), "door_x": 0.0})
 

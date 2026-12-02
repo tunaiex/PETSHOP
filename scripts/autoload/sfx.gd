@@ -23,12 +23,12 @@ var _once: Dictionary = {}     ## döngü seslerinin tek seferlik kopyaları
 
 const DIR := "res://assets/sesler/"
 ## Kayıt dosyaları (assets/sesler/<ad>.ogg)
-const FILES := ["akvaryum_fokurtu", "araba", "alarm", "yatak", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
+const FILES := ["akvaryum_huzur", "akvaryum_fokurtu", "araba", "alarm", "yatak", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
 	"kus_civilti", "civciv", "hamster_carki", "kedi_mirlama", "kopek_nefes", "ayak_sesi", "gece_havlama", "kapi_zili",
 	"kedi_miyav", "koli", "kopek_havlama", "kopek_sizlanma", "otomatik_kapi", "poset", "su_sicrama", "yazar_kasa",
 	"kedi_tislama", "kopek_buyuk_havlama", "kopek_esneme", "kopek_hapsirma", "kopek_hirlama", "kopek_kasinma",
 	"kopek_kucuk_havlama", "kopek_mama", "kopek_oyuncak", "kopek_su", "kopek_uluma", "yavru_havlama"]
-const LOOPS := ["akvaryum_fokurtu", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
+const LOOPS := ["akvaryum_huzur", "akvaryum_fokurtu", "akvaryum_filtre", "dukkan_ortam", "sokak", "yagmur", "gece", "kalabalik",
 	"kus_civilti", "civciv", "hamster_carki", "kedi_mirlama", "kopek_nefes"]
 ## Eski sentez adı -> gerçek kayıt
 const REPLACE := {"splash": "su_sicrama", "kaching": "yazar_kasa", "chime": "kapi_zili"}
@@ -82,7 +82,7 @@ func _ready() -> void:
 		add_child(speaker)
 		_voice_pool.append(speaker)
 	_hum = AudioStreamPlayer.new()
-	_hum.stream = _streams.get("akvaryum_fokurtu", _wav(_hum_loop(), true))
+	_hum.stream = _streams.get("akvaryum_huzur", _streams.get("akvaryum_fokurtu", _wav(_hum_loop(), true)))
 	_hum.volume_db = -60.0
 	_hum.bus = "Ortam"
 	add_child(_hum)
@@ -188,12 +188,16 @@ var _power_on: bool = true
 
 
 func attach_aquarium(parent: Node3D, pos: Vector3, volume_db: float) -> AudioStreamPlayer3D:
-	var name: String = "akvaryum_filtre" if _aq_loops.size() % 3 == 2 else "akvaryum_fokurtu"
-	var p := attach_loop(parent, name, volume_db, 1.1)
+	# Yumuşak şırıltı + minik kabarcıklar (tools/ses_akvaryum.py): pet shop havası, kulağı yormaz.
+	# Her tank farklı yerden başlar, yakına gelince duyulur, uzaklaşınca kaybolur.
+	var name: String = "akvaryum_huzur" if _streams.has("akvaryum_huzur") else "akvaryum_fokurtu"
+	var p := attach_loop(parent, name, volume_db, 0.9)
 	if p:
 		p.position = pos
-		p.max_distance = 9.0
-		p.attenuation_filter_cutoff_hz = 6000.0
+		p.max_distance = 6.0
+		p.attenuation_filter_cutoff_hz = 4500.0
+		p.pitch_scale = _rng.randf_range(0.94, 1.06)
+		p.play(_rng.randf() * 18.0)
 		p.stream_paused = not _power_on
 		_aq_loops.append(weakref(p))
 	return p
@@ -229,7 +233,7 @@ func play(name: String, volume_db: float = -6.0) -> void:
 ## Filtre/hava motoru uğultusu, tank sayısına göre
 func set_hum(tanks: int, power_on: bool) -> void:
 	# Genel uğultu sadece hafif bir taban; asıl ses her akvaryumun kendi yerinden gelir
-	_hum.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-40.0 + tanks * 0.25, -40.0, -32.0)
+	_hum.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-42.0 + tanks * 0.3, -42.0, -34.0)
 	if _filter:
 		_filter.volume_db = -60.0 if (tanks == 0 or not power_on) else clamp(-44.0 + tanks * 0.2, -44.0, -36.0)
 	if power_on != _power_on:

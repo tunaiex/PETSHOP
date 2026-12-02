@@ -452,3 +452,10 @@ static func blob_shadow(parent: Node3D, size: Vector2, strength: float = 0.5, so
 	mi.material_override = shader_mat("res://shaders/blob_shadow.gdshader", {"strength": strength, "softness": softness})
 	parent.add_child(mi)
 	return mi
+
+
+## İnsan gölgesi: geniş yumuşak gölge + ayakların altında koyu temas gölgesi
+static func person_shadow(parent: Node3D) -> void:
+	blob_shadow(parent, Vector2(0.95, 0.95), 0.42, 0.85)
+	var c := blob_shadow(parent, Vector2(0.46, 0.36), 0.62, 0.45)
+	c.position.y = 0.013

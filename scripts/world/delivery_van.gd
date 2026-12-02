@@ -161,7 +161,7 @@ func _make_driver() -> void:
 	var wsk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
 	var wf: Vector3 = m.basis * (_rel(wsk, m).basis * _skel_forward(wsk))
 	_walk_off = atan2(wf.x, wf.z)
-	Shop.add_blob_shadow(_walker, Vector2(0.6, 0.6), 0.35)
+	MeshKit.person_shadow(_walker)
 	_walker.visible = false
 	var fw := Vector3(sin(_walk_off), 0, cos(_walk_off))
 	_carry = MeshKit.box(_walker, Vector3(0.46, 0.34, 0.36), Vector3(0, 1.02, 0) + fw * 0.34, MeshKit.mat(Color(0.66, 0.5, 0.33), 0.85))

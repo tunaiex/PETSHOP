@@ -36,7 +36,7 @@ func setup(r: String, m: Node, s: Shop) -> void:
 		if _anim:
 			_walk = "walk"
 			_idle = "idle"
-	Shop.add_blob_shadow(self, Vector2(0.8, 0.8), 0.4)
+	MeshKit.person_shadow(self)
 	_label = Label3D.new()
 	_label.visible = false
 	_label.text = "Kasiyer" if role == "kasiyer" else "Görevli"

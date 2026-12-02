@@ -11,11 +11,11 @@ void vertex() {
 	NORMAL.xz = turn * NORMAL.xz;
 	float tip = UV.y * UV.y;
 	tone = UV2.x;
-	float wave = sin(TIME * 1.6 - INSTANCE_CUSTOM.x * 8.0 + UV.y * 0.6);
-	float flutter = sin(TIME * 2.65 + tone * 7.0 + INSTANCE_CUSTOM.y * 4.0);
-	// Instance bases have scale only. Both ripples and blades use tank-local axes.
-	VERTEX.xz += tip * flow * (current_dir * (0.013 + wave * 0.011) +
-		vec2(-current_dir.y, current_dir.x) * flutter * 0.0035);
+	// Halı boyunca yavaşça ilerleyen, sağa sola giden çok hafif dalga (deniz çayırı gibi)
+	vec2 side = vec2(-current_dir.y, current_dir.x);
+	float wave = sin(TIME * 1.05 - INSTANCE_CUSTOM.x * 9.0);
+	float flutter = sin(TIME * 2.2 + tone * 7.0 + INSTANCE_CUSTOM.y * 6.0);
+	VERTEX.xz += tip * flow * (side * (wave * 0.011 + flutter * 0.0025) + current_dir * 0.004);
 }
 
 void fragment() {

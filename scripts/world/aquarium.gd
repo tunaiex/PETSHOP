@@ -54,7 +54,7 @@ var terrarium: bool = false
 
 func setup(id: int, wood: bool = false, terra: bool = false) -> void:
 	if not terra:
-		var snd := Sfx.attach_aquarium(self, Vector3(0, 1.0, 0), -16.0)
+		var snd := Sfx.attach_aquarium(self, Vector3(0, 1.0, 0), -12.0)
 		if snd:
 			snd.pitch_scale = 0.9 + float(id % 9) * 0.025
 	tank_id = id
@@ -192,7 +192,7 @@ func _build_static() -> void:
 	if rack_level >= 0:
 		_build_rack_tank()
 		return
-	var dark := MeshKit.mat(Color(0.05, 0.05, 0.055), 0.35)
+	var dark: Material = metal_trim()
 	if wood_stand:
 		# Hazır model: 1.304 x 0.894 x 0.62 (üst tabla). Tank ölçüsüne uydur.
 		var cab: Node3D = (load(CABINET_MODEL) as PackedScene).instantiate()
@@ -293,7 +293,7 @@ func _build_rack_tank() -> void:
 		holder.add_child(m)
 		add_child(holder)
 	else:
-		var dark := MeshKit.mat(Color(0.05, 0.05, 0.055), 0.35)
+		var dark: Material = metal_trim()
 		for x in [-_tw * 0.5, _tw * 0.5]:
 			for z in [-_td * 0.5, _td * 0.5]:
 				MeshKit.box(self, Vector3(0.02, _th, 0.02), Vector3(x, y0 + _th * 0.5, z), dark)
@@ -827,26 +827,22 @@ func _plant_carpet(bed: Rect2, used: Array[Vector3], y: float) -> void:
 	instances.transform_format = MultiMesh.TRANSFORM_3D
 	instances.use_custom_data = true
 	instances.mesh = MeshKit.hairgrass_tuft()
-	var nx := maxi(1, floori(bed.size.x / 0.025))
-	var nz := maxi(1, floori(bed.size.y / 0.025))
+	# Halı camdan cama, baştan sona: kum yatağının tamamı (kenar payı yok, patika yok)
+	bed = bed.grow(0.02)
+	var step := 0.019
+	var nx := maxi(1, floori(bed.size.x / step))
+	var nz := maxi(1, floori(bed.size.y / step))
 	instances.instance_count = nx * nz
 	var count := 0
 	for ix in nx:
 		for iz in nz:
-			var uv := Vector2((ix + rng.randf_range(0.18, 0.82)) / nx, (iz + rng.randf_range(0.18, 0.82)) / nz)
+			var uv := Vector2((ix + rng.randf_range(0.1, 0.9)) / nx, (iz + rng.randf_range(0.1, 0.9)) / nz)
 			var point := bed.position + bed.size * uv
 			var bank := 0.5 + 0.5 * sin(uv.x * 8.0 + uv.y * 3.0 + float(tank_id))
-			var density := 0.83 + 0.16 * bank - 0.25 * smoothstep(0.65, 1.0, uv.y)
-			# Ortada kıvrılan kum patikası (kullanıcı tasarımı): çim iki yana açılır
-			var path_x := 0.5 + 0.14 * sin(uv.y * 3.2 + float(tank_id) * 1.7)
-			var path_w := 0.09 + 0.05 * uv.y
-			if abs(uv.x - path_x) < path_w:
-				density -= 0.92 * (1.0 - abs(uv.x - path_x) / path_w)
-			if rng.randf() > density:
-				continue
+			# yalnız kaya/kök/bitki dibinin tam ortasına çıkmasın
 			var blocked := false
 			for item in used:
-				if point.distance_squared_to(Vector2(item.x, item.y)) < item.z * item.z * 0.40:
+				if point.distance_squared_to(Vector2(item.x, item.y)) < item.z * item.z * 0.16:
 					blocked = true
 					break
 			if blocked:
@@ -868,6 +864,16 @@ func _plant_carpet(bed: Rect2, used: Array[Vector3], y: float) -> void:
 
 
 ## Hazır dekor modelini en uzun kenarı `size` olacak şekilde zemine koyar. Model yoksa false.
+static var _metal_trim: ShaderMaterial
+
+
+## Çerçeve, kapak ve alt bant için paylaşılan fırçalanmış metal (bütün tanklar tek malzeme)
+static func metal_trim() -> ShaderMaterial:
+	if _metal_trim == null:
+		_metal_trim = MeshKit.shader_mat("res://shaders/brushed_metal.gdshader")
+	return _metal_trim
+
+
 const PLANTS := ["bitki", "kilic_bitki", "anubias", "egrelti"]
 const PLANT_SHADER := "res://shaders/plant_tex.gdshader"
 

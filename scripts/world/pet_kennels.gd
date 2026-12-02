@@ -252,6 +252,7 @@ class VetVisit:
 			m.rotation.y = PI
 			add_child(m)
 			_ap = RocketboxAnim.setup(m, rng)
+			MeshKit.person_shadow(self)
 		for i in Game.KENNEL_COUNT:
 			if not (Game.kennels[i] as Dictionary).is_empty():
 				_stops.append(i)
@@ -337,6 +338,7 @@ class KennelBuyer:
 			m.rotation.y = PI
 			add_child(m)
 			_ap = RocketboxAnim.setup(m, rng)
+			MeshKit.person_shadow(self)
 		_voice = (["kadin_genc", "kadin_orta"] if female else ["erkek_genc", "erkek_orta"])[rng.randi_range(0, 1)]
 		global_position = room.shop.outside
 		_path = room.shop.path(global_position, room.slot_front(slot))

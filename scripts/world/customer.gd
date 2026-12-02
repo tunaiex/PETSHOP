@@ -149,6 +149,7 @@ func setup(m: Node, s: Shop, seed_value: int) -> void:
 	add_child(carry)
 	carry.holder = self
 	_build_body()
+	MeshKit.person_shadow(self)
 	carry.bind_model(_model)
 	_bubble = Label3D.new()
 	_bubble.visible = false   # havada yazı yok (kullanıcı isteği)
