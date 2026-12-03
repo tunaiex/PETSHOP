@@ -4,6 +4,8 @@ extends SceneTree
 ## poşetler, sonda geniş dükkân görüntüsü. Godot Movie Maker ile kare kare kaydedilir:
 ##   godot --path . --rendering-method gl_compatibility --resolution 1080x1920 --fixed-fps 30 \
 ##         --write-movie ham.avi -s res://tools/tanitim.gd
+## Dikey kayıt için proje kökünde geçici override.cfg gerekir (proje ayarı 1280x720 yatay; Movie Maker onu kullanır):
+##   [display] window/size/viewport_width=720  window/size/viewport_height=1280   (çekimden sonra silin)
 ## Önizleme (her çekimin ortasından bir kare): TANITIM_PREVIEW=<klasör> ile aynı komut, --write-movie olmadan.
 ## Montaj: tools/tanitim_montaj.sh
 

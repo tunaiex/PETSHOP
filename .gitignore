@@ -5,3 +5,4 @@ export/
 *.apk
 *.aab
 tools/blender/_cache/
+override.cfg
