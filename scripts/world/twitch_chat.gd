@@ -7,6 +7,7 @@ extends Node
 ## Komutlar:
 ##   !gel  (!müşteri)   izleyici sıraya girer, dükkâna adıyla müşteri olarak gelir
 ##   !isim <ad>         sıradaki köpek/kedi yavrusuna isim önerir
+##   !tirnak [altin|kara|pamuk]  izleyici köpeğini bakım masasına tırnak kesimine getirir
 ##   başka her mesaj    izleyici dükkândaysa kafasının üstünde konuşma balonu olur
 ## Doküman: https://docs.godotengine.org/en/stable/classes/class_websocketpeer.html
 ##          https://dev.twitch.tv/docs/chat/irc/
@@ -125,6 +126,12 @@ func receive(user: String, display: String, col: Color, text: String) -> void:
 	var low := text.to_lower()
 	if low.begins_with("!gel") or low.begins_with("!müşteri") or low.begins_with("!musteri"):
 		_enqueue(user, display, col)
+	elif low.begins_with("!tirnak") or low.begins_with("!tırnak") or low.begins_with("!bakim") or low.begins_with("!bakım"):
+		var dog := ""
+		for k in ["altin", "kara", "pamuk"]:
+			if k in low.replace("ı", "i"):
+				dog = k
+		_enqueue(user, display, col, true, dog)
 	elif low.begins_with("!isim ") or low.begins_with("!ad "):
 		var nm := clean(text.substr(text.find(" ") + 1)).substr(0, 14).strip_edges()
 		if nm != "" and Game.pet_name_queue.size() < 30 and not "***" in nm:
@@ -136,14 +143,14 @@ func receive(user: String, display: String, col: Color, text: String) -> void:
 	chat.emit(user, display, col, text)
 
 
-func _enqueue(user: String, display: String, col: Color) -> void:
+func _enqueue(user: String, display: String, col: Color, groom: bool = false, dog: String = "") -> void:
 	if queue.any(func(q): return q.user == user) or (in_shop.has(user) and is_instance_valid(in_shop[user])):
 		return
 	if Time.get_ticks_msec() - int(_last_join.get(user, -REJOIN_COOLDOWN_MS)) < REJOIN_COOLDOWN_MS:
 		return
 	if queue.size() >= QUEUE_MAX:
 		return
-	queue.append({"user": user, "display": clean(display).substr(0, NAME_MAX), "color": col})
+	queue.append({"user": user, "display": clean(display).substr(0, NAME_MAX), "color": col, "groom": groom, "dog": dog})
 	joined_queue.emit(display, queue.size())
 
 

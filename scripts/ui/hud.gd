@@ -2512,7 +2512,7 @@ DÜKKÂN OLAYLARI
 • Gerçek takvimdeki özel günlerde (23 Nisan, 4 Ekim, bayramlar, Efsane Cuma...) dükkân daha kalabalık olur.
 
 YAYINCI MODU
-• Menü > Yayıncı modu: Twitch kanal adını yaz. İzleyiciler !gel yazınca adlarıyla müşteri olur, !isim ile yavrulara ad koyar.
+• Menü > Yayıncı modu: Twitch kanal adını yaz. İzleyiciler !gel yazınca adlarıyla müşteri olur, !isim ile yavrulara ad koyar, !tirnak ile köpeklerini bakım masasına getirir (!tirnak kara: siyah tırnaklı köpek).
 
 Kontroller: WASD + fare, E etkileşim, ESC menü. Yerleştirirken R / fare tekeri döndürür.
 Telefonda: sol taraf yürü, sağ taraf bak.

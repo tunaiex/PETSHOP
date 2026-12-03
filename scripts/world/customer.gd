@@ -240,7 +240,8 @@ func make_groomer(table: Node) -> void:
 	table.groom_client = self
 	groom_dog = ["altin", "kara", "pamuk"][_rng.randi_range(0, 2)]
 	profile = profile.duplicate()
-	profile.title = "Bakım randevusu"
+	if twitch_user == "":
+		profile.title = "Bakım randevusu"
 	_to_visit = []
 	_bubble.modulate = Color(0.75, 0.9, 1.0)
 

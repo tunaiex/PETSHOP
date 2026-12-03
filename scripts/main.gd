@@ -110,6 +110,14 @@ func _spawn_viewers(delta: float) -> void:
 	var c := spawn_customer()
 	c.make_viewer(str(v.user), str(v.display), v.color)
 	twitch.in_shop[str(v.user)] = c
+	# !tirnak: izleyici köpeğini bakım masasına getirir (masa boşsa)
+	if bool(v.get("groom", false)):
+		for node in shop.nodes.values():
+			if is_instance_valid(node) and node.has_method("groom_free") and node.groom_free():
+				c.make_groomer(node)
+				if str(v.get("dog", "")) != "":
+					c.groom_dog = str(v.dog)
+				break
 
 
 ## Müşteri sepetini tezgâha bırakınca ürünler dizilir; oyuncu dokunarak okutur
