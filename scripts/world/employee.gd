@@ -121,17 +121,27 @@ func _keeper(dt: float, moving: bool) -> void:
 	if _target and is_instance_valid(_target):
 		_wait -= dt
 		_face(_target.look_target())
+		var t: Dictionary = Game.tanks[_target.tank_id]
+		var hungry: bool = not TankSim.living(t).is_empty() and t.food < 35.0 and TankSim.best_food(t, Game.stock) != ""
+		_show_can(hungry)
+		# elini tanka uzattığı anda yem suya serpilir
+		if hungry and not _fed and _wait_total - _wait > 1.1:
+			_target.play_feed()
+			_fed = true
 		if _wait <= 0.0:
 			_care(_target)
 			_target = null
+			_fed = false
+			_show_can(false)
 		return
 	if not _job.is_empty():
 		_wait -= dt
 		if _job.has("look"):
 			_face(_job.look)
 		if _wait <= 0.0:
-			_do_job(_job)
+			var j := _job
 			_job = {}
+			_do_job(j)
 		return
 	_work_timer -= dt
 	if _work_timer > 0.0:
@@ -176,6 +186,9 @@ func _keeper(dt: float, moving: bool) -> void:
 
 var _order_hour := -1
 var _wait_total := 1.0
+var _carried: Node3D        ## kucağında taşıdığı koli (görsel)
+var _can: Node3D            ## sağ elindeki yem kutusu (görsel)
+var _fed := false           ## bu tank ziyaretinde yem serpildi mi
 
 
 ## Görevlinin o an yaptığı işe göre hareketi (yerine vardıktan sonra):
@@ -192,7 +205,7 @@ func _action_anim() -> String:
 	if _job.is_empty():
 		return ""
 	match str(_job.kind):
-		"kennel", "box":
+		"kennel", "box", "box_store":
 			return "al_alcak"
 		"shelf":
 			return ["al_alcak", "al_orta", "al_yuksek"][int(elapsed) % 3]
@@ -216,14 +229,24 @@ func _do_job(job: Dictionary) -> void:
 				Sfx.play3d("kopek_mama" if dog else "kedi_mirlama", shop.kennels.slot_center(i), -8.0)
 				Game.notify.emit("Görevli %s'i besledi ve sevdi." % k.name, "info")
 		"box":
+			# koliyi yerden alır ve kucağında depo kapısına taşır
 			for b in Game.boxes:
 				if int(b.uid) == int(job.uid):
 					Game.boxes.erase(b)
-					Game.add_stock(str(b.pid), int(b.n))
 					Game.boxes_changed.emit()
-					Sfx.play3d("koli", global_position + Vector3(0, 1, 0), -10.0)
-					Game.notify.emit("Görevli koliyi depoya taşıdı: %d %s." % [int(b.n), ProductDB.get_product(b.pid).name], "info")
-					break
+					Sfx.play3d("koli", global_position + Vector3(0, 0.6, 0), -12.0)
+					_carry_box(b)
+					var dp := _depot_point()
+					_start_job({"kind": "box_store", "box": b, "look": dp[1]}, dp[0], 1.0)
+					return
+		"box_store":
+			var b: Dictionary = job.box
+			Game.add_stock(str(b.pid), int(b.n))
+			Sfx.play3d("koli", global_position + Vector3(0, 0.4, 0), -10.0)
+			Game.notify.emit("Görevli koliyi depoya taşıdı: %d %s." % [int(b.n), ProductDB.get_product(b.pid).name], "info")
+			if _carried:
+				_carried.queue_free()
+				_carried = null
 		"shelf":
 			var e: Dictionary = Game.furniture_by_uid(int(job.uid))
 			var moved := 0
@@ -286,7 +309,8 @@ func _care(aq: Aquarium) -> void:
 	if not TankSim.living(t).is_empty() and t.food < 35.0 and food_pid != "":
 		Game.use_stock(food_pid)
 		TankSim.feed(t, ProductDB.get_product(food_pid).food)
-		aq.play_feed()
+		if not _fed:
+			aq.play_feed()
 		did.append("yem verdi")
 	if t.dirt > 60.0 and Game.stock.get("su_duzenleyici", 0) > 0:
 		Game.use_stock("su_duzenleyici")
@@ -312,6 +336,65 @@ func _follow(dt: float) -> bool:
 	global_position += to / d * min(d, 1.3 * dt)
 	transform.basis = transform.basis.orthonormalized().slerp(Basis.looking_at(to / d, Vector3.UP), clamp(dt * 8.0, 0.0, 1.0))
 	return true
+
+
+## Kucakta koli: göğüs hizasında, önünde
+func _carry_box(b: Dictionary) -> void:
+	if _carried:
+		_carried.queue_free()
+	_carried = Node3D.new()
+	DeliveryBox.build_mesh(_carried, b)
+	_carried.scale = Vector3.ONE * 0.75
+	_carried.position = Vector3(0, 0.92, -0.34)
+	add_child(_carried)
+
+
+## Depo kapısının dükkân tarafındaki önü (mağaza modelindeki stockroom_door), yoksa kasa arkası
+func _depot_point() -> Array:
+	var door: Node3D = shop._magaza.find_child("stockroom_door*", true, false) if shop._magaza else null
+	if door == null:
+		return [Vector3(3.0, 0, -2.6), Vector3(3.0, 1.0, -3.4)]
+	var d := door.global_position
+	var inward := Vector3(0, 0, 2.0) - d
+	inward.y = 0
+	inward = inward.normalized()
+	return [Vector3(d.x, 0, d.z) + inward * 0.7, Vector3(d.x, 0.8, d.z)]
+
+
+## Sağ elde küçük yem kutusu (balık beslerken görünür)
+func _show_can(on: bool) -> void:
+	if on and _can == null:
+		var sk: Skeleton3D = null
+		for c in find_children("*", "Skeleton3D", true, false):
+			sk = c
+			break
+		if sk == null or sk.find_bone("Bip01 R Hand") < 0:
+			return
+		var ba := BoneAttachment3D.new()
+		ba.bone_name = "Bip01 R Hand"
+		sk.add_child(ba)
+		var body := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.032
+		cyl.bottom_radius = 0.032
+		cyl.height = 0.1
+		body.mesh = cyl
+		body.material_override = MeshKit.mat(Color(0.95, 0.55, 0.12), 0.5)
+		body.position = Vector3(0.09, 0.02, 0.0)
+		body.rotation_degrees = Vector3(0, 0, 90)
+		ba.add_child(body)
+		var lid := MeshInstance3D.new()
+		var lc := CylinderMesh.new()
+		lc.top_radius = 0.034
+		lc.bottom_radius = 0.034
+		lc.height = 0.018
+		lid.mesh = lc
+		lid.material_override = MeshKit.mat(Color(0.15, 0.45, 0.85), 0.4)
+		lid.position = Vector3(0.0, 0.058, 0.0)
+		body.add_child(lid)
+		_can = ba
+	if _can:
+		_can.visible = on
 
 
 func _face(p: Vector3) -> void:
