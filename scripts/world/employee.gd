@@ -64,6 +64,10 @@ func _process(delta: float) -> void:
 			var act := _action_anim()
 			if act != "" and _anim.has_animation(act):
 				want = act
+		elif not moving and role == "kasiyer":
+			var act2 := _cashier_anim(dt)
+			if act2 != "" and _anim.has_animation(act2):
+				want = act2
 		if want != "" and _anim.current_animation != want:
 			_anim.play(want, 0.25)
 		_anim.speed_scale = Game.time_scale * (1.3 / RocketboxAnim.WALK_SPEED if moving else 1.0)
@@ -71,6 +75,23 @@ func _process(delta: float) -> void:
 		_cashier(dt, moving)
 	else:
 		_keeper(dt, moving)
+
+
+## Kasiyer: kasada müşteri varken önce ona bakar, sonra tezgâhtaki ürünlere uzanıp okutur
+## (elinde barkod okuyucu). Müşteri yokken bekler.
+var _scan_t := 0.0
+
+func _cashier_anim(dt: float) -> String:
+	var c: Node = main.customer_at_register() if main else null
+	if c == null or shop.counter == null or global_position.distance_to(_station()) > 0.3:
+		_scan_t = 0.0
+		_show_prop("okuyucu", false)
+		return ""
+	_scan_t += dt
+	_show_prop("okuyucu", true)
+	if _scan_t < 0.7:
+		return "bak_orta"
+	return "al_orta"
 
 
 func _cashier(dt: float, moving: bool) -> void:
@@ -187,7 +208,6 @@ func _keeper(dt: float, moving: bool) -> void:
 var _order_hour := -1
 var _wait_total := 1.0
 var _carried: Node3D        ## kucağında taşıdığı koli (görsel)
-var _can: Node3D            ## sağ elindeki yem kutusu (görsel)
 var _fed := false           ## bu tank ziyaretinde yem serpildi mi
 
 
@@ -361,9 +381,15 @@ func _depot_point() -> Array:
 	return [Vector3(d.x, 0, d.z) + inward * 0.7, Vector3(d.x, 0.8, d.z)]
 
 
-## Sağ elde küçük yem kutusu (balık beslerken görünür)
+## Sağ elde küçük eşya: "yem" (balık yemi kutusu) ya da "okuyucu" (barkod okuyucu)
+var _props := {}
+
 func _show_can(on: bool) -> void:
-	if on and _can == null:
+	_show_prop("yem", on)
+
+
+func _show_prop(kind: String, on: bool) -> void:
+	if on and not _props.has(kind):
 		var sk: Skeleton3D = null
 		for c in find_children("*", "Skeleton3D", true, false):
 			sk = c
@@ -373,28 +399,25 @@ func _show_can(on: bool) -> void:
 		var ba := BoneAttachment3D.new()
 		ba.bone_name = "Bip01 R Hand"
 		sk.add_child(ba)
-		var body := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.032
-		cyl.bottom_radius = 0.032
-		cyl.height = 0.1
-		body.mesh = cyl
-		body.material_override = MeshKit.mat(Color(0.95, 0.55, 0.12), 0.5)
-		body.position = Vector3(0.09, 0.02, 0.0)
-		body.rotation_degrees = Vector3(0, 0, 90)
-		ba.add_child(body)
-		var lid := MeshInstance3D.new()
-		var lc := CylinderMesh.new()
-		lc.top_radius = 0.034
-		lc.bottom_radius = 0.034
-		lc.height = 0.018
-		lid.mesh = lc
-		lid.material_override = MeshKit.mat(Color(0.15, 0.45, 0.85), 0.4)
-		lid.position = Vector3(0.0, 0.058, 0.0)
-		body.add_child(lid)
-		_can = ba
-	if _can:
-		_can.visible = on
+		if kind == "yem":
+			var body := MeshKit.cylinder(ba, 0.032, 0.1, Vector3(0.09, 0.02, 0.0), MeshKit.mat(Color(0.95, 0.55, 0.12), 0.5), 16)
+			body.rotation_degrees = Vector3(0, 0, 90)
+			var lid := MeshKit.cylinder(body, 0.034, 0.018, Vector3(0.0, 0.058, 0.0), MeshKit.mat(Color(0.15, 0.45, 0.85), 0.4), 16)
+			lid.visible = true
+		else:
+			# barkod okuyucu: sap + baş + kırmızı ışık camı
+			var dark := MeshKit.mat(Color(0.12, 0.12, 0.13), 0.45)
+			MeshKit.box(ba, Vector3(0.03, 0.1, 0.035), Vector3(0.07, -0.02, 0.0), dark)
+			var head := MeshKit.box(ba, Vector3(0.05, 0.045, 0.075), Vector3(0.08, 0.04, 0.03), dark)
+			var lens := MeshKit.box(ba, Vector3(0.042, 0.03, 0.004), Vector3(0.08, 0.04, 0.069), MeshKit.mat(Color(0.9, 0.08, 0.06), 0.2))
+			var m: StandardMaterial3D = lens.material_override
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.1, 0.05)
+			m.emission_energy_multiplier = 1.5
+			head.visible = true
+		_props[kind] = ba
+	if _props.has(kind):
+		(_props[kind] as Node3D).visible = on
 
 
 func _face(p: Vector3) -> void:
