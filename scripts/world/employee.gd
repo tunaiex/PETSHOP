@@ -60,8 +60,10 @@ func _process(delta: float) -> void:
 	var moving := _follow(dt)
 	if _anim:
 		var want: String = _walk if moving else _idle
-		if not moving and role != "kasiyer" and _target and is_instance_valid(_target):
-			want = "bak_orta"  # bakımcı tanka bakıyor
+		if not moving and role != "kasiyer":
+			var act := _action_anim()
+			if act != "" and _anim.has_animation(act):
+				want = act
 		if want != "" and _anim.current_animation != want:
 			_anim.play(want, 0.25)
 		_anim.speed_scale = Game.time_scale * (1.3 / RocketboxAnim.WALK_SPEED if moving else 1.0)
@@ -141,6 +143,7 @@ func _keeper(dt: float, moving: bool) -> void:
 		if TankSim.dead_count(t) > 0 or (not TankSim.living(t).is_empty() and t.food < 35.0) or t.dirt > 60.0:
 			_target = aq
 			_wait = 2.5
+			_wait_total = 2.5
 			var vp: Vector3 = aq.view_point()
 			_path = shop.path(global_position, Vector3(vp.x, 0, vp.z))
 			return
@@ -172,11 +175,34 @@ func _keeper(dt: float, moving: bool) -> void:
 
 
 var _order_hour := -1
+var _wait_total := 1.0
+
+
+## Görevlinin o an yaptığı işe göre hareketi (yerine vardıktan sonra):
+##  akvaryum: önce tanka bakar, sonra yüksekliğine göre çömelip/uzanıp yem verir, temizler
+##  bölme: eğilip hayvanı besler ve sever · raf: alt, orta, üst rafa sırayla uzanıp dizer
+##  koli: eğilip yerden alır. Boştaysa "" (bekleme animasyonu).
+func _action_anim() -> String:
+	var elapsed := _wait_total - _wait
+	if _target and is_instance_valid(_target):
+		var h: float = _target.look_target().y - global_position.y
+		if elapsed < 0.8:
+			return "bak_alt" if h < 0.75 else ("bak_orta" if h < 1.45 else "bak_ust")
+		return "al_alcak" if h < 0.75 else ("al_orta" if h < 1.45 else "al_yuksek")
+	if _job.is_empty():
+		return ""
+	match str(_job.kind):
+		"kennel", "box":
+			return "al_alcak"
+		"shelf":
+			return ["al_alcak", "al_orta", "al_yuksek"][int(elapsed) % 3]
+	return ""
 
 
 func _start_job(job: Dictionary, at: Vector3, secs: float) -> void:
 	_job = job
 	_wait = secs
+	_wait_total = secs
 	_path = shop.path(global_position, Vector3(at.x, 0, at.z))
 
 
