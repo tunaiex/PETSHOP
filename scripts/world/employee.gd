@@ -421,16 +421,16 @@ func _show_prop(kind: String, on: bool) -> void:
 			var lid := MeshKit.cylinder(body, 0.034, 0.018, Vector3(0.0, 0.058, 0.0), MeshKit.mat(Color(0.15, 0.45, 0.85), 0.4), 16)
 			lid.visible = true
 		else:
-			# barkod okuyucu: sap + baş + kırmızı ışık camı
+			# barkod okuyucu: avuçta, parmak yönünde (el kemiğinin +X'i) uzanan ince gövde;
+			# kırmızı tarama camı parmak ucunda
 			var dark := MeshKit.mat(Color(0.12, 0.12, 0.13), 0.45)
-			MeshKit.box(ba, Vector3(0.03, 0.1, 0.035), Vector3(0.07, -0.02, 0.0), dark)
-			var head := MeshKit.box(ba, Vector3(0.05, 0.045, 0.075), Vector3(0.08, 0.04, 0.03), dark)
-			var lens := MeshKit.box(ba, Vector3(0.042, 0.03, 0.004), Vector3(0.08, 0.04, 0.069), MeshKit.mat(Color(0.9, 0.08, 0.06), 0.2))
+			var body2 := MeshKit.box(ba, Vector3(0.15, 0.032, 0.055), Vector3(0.07, 0.0, 0.0), dark)
+			var lens := MeshKit.box(ba, Vector3(0.004, 0.026, 0.046), Vector3(0.147, 0.0, 0.0), MeshKit.mat(Color(0.9, 0.08, 0.06), 0.2))
 			var m: StandardMaterial3D = lens.material_override
 			m.emission_enabled = true
 			m.emission = Color(1.0, 0.1, 0.05)
-			m.emission_energy_multiplier = 1.5
-			head.visible = true
+			m.emission_energy_multiplier = 2.0
+			body2.visible = true
 		_props[kind] = ba
 	if _props.has(kind):
 		(_props[kind] as Node3D).visible = on

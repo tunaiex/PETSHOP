@@ -2,7 +2,7 @@
 # birlikte hareket eder (gövde yüzlerinin ağırlıkları korunur).
 #  - göğüs/karın: gövdenin ön yüzleri kopyalanır, 1 cm dışarı itilir, kalınlık verilir
 #  - etek: belden dize düz panel; üst kısmı leğene, alt kısmı uyluklara ağırlıklı
-#  - doku: lacivert keten, cep dikişi ve AEGEAN PET SHOP logosu (PIL)
+#  - doku: lacivert keten, cep dikişi ve MY LITTLE PETSHOP logosu (PIL)
 # Çalıştırma: python3 -I tools/blender/personel_onluk.py <karakter.glb> <çıktı.glb> <doku.png>
 import bpy, bmesh, sys, math
 from mathutils import Vector
@@ -31,8 +31,8 @@ if not Path(TEX).is_file():
     cx = W // 2
     for k in range(3):
         d.arc((cx - 60, 190 + k * 16, cx + 60, 250 + k * 16), 200, 340, fill=(232, 196, 120), width=7)
-    t = "AEGEAN"; tw = d.textlength(t, font=f1); d.text((cx - tw / 2, 270), t, font=f1, fill=(240, 226, 196))
-    t = "PET SHOP"; tw = d.textlength(t, font=f2); d.text((cx - tw / 2, 335), t, font=f2, fill=(232, 196, 120))
+    t = "MY LITTLE"; tw = d.textlength(t, font=f1); d.text((cx - tw / 2, 270), t, font=f1, fill=(240, 226, 196))
+    t = "PETSHOP"; tw = d.textlength(t, font=f2); d.text((cx - tw / 2, 335), t, font=f2, fill=(232, 196, 120))
     for x0 in (300, 540):
         d.rectangle((x0, 640, x0 + 184, 790), outline=(70, 88, 112), width=4)
         for x in range(x0 + 8, x0 + 184, 12):

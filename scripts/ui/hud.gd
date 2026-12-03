@@ -2492,6 +2492,7 @@ GÜN
 DÜKKÂN HAYATI
 • Fiyat listesi (Menü ya da raf/kafes paneli): her balık, hayvan ve ürünün satış fiyatını sen belirle. Pahalıysa müşteri almaz.
 • Kedi & köpek bölmeleri: hayvan getir, besle, tasma takıp gezdir. Veterineri çağırırsan aşılar, değerleri artar.
+• Bakım masası (AkvaPazar > Mobilya): müşteriler köpeklerini tırnak kesimine getirir. Masaya bakıp ETKİLEŞ: tırnağa tıkla, damarın birkaç milim önünden kes. Siyah tırnakta kesitte koyu nokta görünce dur; kanatırsan pudra bas (P). Acele edersen köpek ayağını çeker, ödül maması (T) sakinleştirir.
 • Üstteki kamera düğmesi: 6 güvenlik kamerasını izle, birine dokunup tam ekran bak.
 • Telefon > PatiGram: tank fotoğrafların, müşteri yorumları ve sahiplendirilen dostlar. Kalbe dokunup beğen.
 • Gün bitince arabaya bin, eve git. Yatağa uzanınca uyursun; sabah alarmla uyanıp dükkâna dönersin.
