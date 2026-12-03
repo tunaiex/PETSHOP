@@ -22,15 +22,16 @@ const WARM := 4.0        ## kayıt başındaki ısınma (montajda kesilir); bu s
 
 ## [süre, kamera baş, kamera son, bakış baş, bakış son, fov, özel]
 var SHOTS := [
-	[2.4, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 58.0, "araba"],
-	[2.6, Vector3(-1.4, 1.7, 10.6), Vector3(1.2, 1.6, 1.8), Vector3(1.2, 1.5, 4.8), Vector3(0.6, 1.3, -2.5), 62.0, "kapi"],
-	[2.0, Vector3(-4.4, 1.45, 3.6), Vector3(-4.8, 1.35, -1.4), Vector3(-7.0, 1.25, 2.4), Vector3(-7.0, 1.2, -2.6), 50.0, ""],
-	[2.0, Vector3(-6.79, 0, 0.16), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 34.0, "tank"],
-	[2.0, Vector3(-5.26, 0, -3.19), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 34.0, "tank"],
-	[1.4, Vector3(-2.6, 0, 2.4), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 36.0, "tank"],
-	[1.2, Vector3(-2.6, 0, 0.6), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 36.0, "hamster"],
-	[1.8, Vector3(2.35, 1.1, 0.95), Vector3(2.75, 1.02, 0.5), Vector3(3.0, 0.98, -0.45), Vector3(3.05, 0.95, -0.45), 34.0, ""],
-	[2.6, Vector3(3.3, 1.7, 5.0), Vector3(4.0, 1.5, 4.4), Vector3(5.5, 1.0, 3.0), Vector3(5.6, 0.95, 2.9), 50.0, "kasa"],
+	[3.6, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 58.0, "araba"],
+	[3.4, Vector3(-1.4, 1.7, 10.6), Vector3(1.2, 1.6, 1.8), Vector3(1.2, 1.5, 4.8), Vector3(0.6, 1.3, -2.5), 62.0, "kapi"],
+	[3.0, Vector3(-4.4, 1.45, 3.6), Vector3(-4.8, 1.35, -1.4), Vector3(-7.0, 1.25, 2.4), Vector3(-7.0, 1.2, -2.6), 50.0, ""],
+	[3.0, Vector3(-6.79, 0, 0.16), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 34.0, "tank"],
+	[3.0, Vector3(-5.26, 0, -3.19), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 34.0, "tank"],
+	[1.5, Vector3(-2.6, 0, 2.4), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 36.0, "tank"],
+	[1.5, Vector3(-2.6, 0, 0.6), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 36.0, "hamster"],
+	[3.0, Vector3(2.35, 1.1, 0.95), Vector3(2.75, 1.02, 0.5), Vector3(3.0, 0.98, -0.45), Vector3(3.05, 0.95, -0.45), 34.0, ""],
+	[3.6, Vector3(3.3, 1.7, 5.0), Vector3(4.0, 1.5, 4.4), Vector3(5.5, 1.0, 3.0), Vector3(5.6, 0.95, 2.9), 50.0, "kasa"],
+	[2.6, Vector3(-3.6, 2.4, 4.4), Vector3(-5.4, 3.0, 4.6), Vector3(1.0, 0.9, -0.6), Vector3(1.5, 0.8, -0.8), 66.0, ""],
 ]
 
 
