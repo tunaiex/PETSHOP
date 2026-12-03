@@ -369,7 +369,17 @@ func _carry_box(b: Dictionary) -> void:
 	if _carried:
 		_carried.queue_free()
 	_carried = Node3D.new()
-	DeliveryBox.build_mesh(_carried, b)
+	var mesh := Node3D.new()
+	_carried.add_child(mesh)
+	DeliveryBox.build_mesh(mesh, b)
+	# koli modelinin orijini köşede: merkezini ellerin arasına getir
+	var box := AABB()
+	var first := true
+	for mi in mesh.find_children("*", "MeshInstance3D", true, false):
+		var bb: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
+		box = bb if first else box.merge(bb)
+		first = false
+	mesh.position = -box.get_center()
 	_carried.scale = Vector3.ONE * 0.75
 	_carried.position = Vector3(0, 0.92, -0.34)
 	add_child(_carried)
@@ -440,14 +450,14 @@ func _update_ik() -> void:
 	_ik.right_target = Vector3.INF
 	if _carried and is_instance_valid(_carried):
 		var c := base + fwd * 0.34 + Vector3.UP * 1.0
-		_carried.global_position = c - Vector3.UP * 0.12
+		_carried.global_position = c
 		_ik.left_target = c - right * 0.17 - Vector3.UP * 0.02
 		_ik.right_target = c + right * 0.17 - Vector3.UP * 0.02
 		_ik.left_pole = c - right * 0.7 - fwd * 0.3 - Vector3.UP * 0.3
 		_ik.right_pole = c + right * 0.7 - fwd * 0.3 - Vector3.UP * 0.3
 	elif role == "kasiyer" and _scan_t > 0.0:
 		var sway := sin(_scan_t * 3.2) * 0.11
-		var top := base + fwd * 0.44 + Vector3.UP * 1.02
+		var top := base + fwd * 0.42 + Vector3.UP * 1.12
 		_ik.right_target = top + right * (0.06 + sway) + Vector3.UP * absf(sway) * 0.4
 		_ik.left_target = top - right * 0.14 - fwd * 0.03
 		_ik.left_pole = base - right * 0.8 - fwd * 0.2 + Vector3.UP * 0.6
