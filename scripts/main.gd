@@ -233,6 +233,12 @@ func _spawn_varied() -> void:
 			_special_spawned[str(o.id) + "_" + str(Game.day)] = true
 			spawn_customer().make_special(o)
 			return
+	# Bakım masası boşsa bazen köpeğini tırnak kesimine getiren müşteri gelir
+	if Game.rng.randf() < 0.18:
+		for node in shop.nodes.values():
+			if is_instance_valid(node) and node.has_method("groom_free") and node.groom_free():
+				spawn_customer().make_groomer(node)
+				return
 	var c := spawn_customer()
 	# Bazen çift, anne-çocuk ya da arkadaş grubu gelir: biri hemen arkasından girer
 	if Game.rng.randf() < 0.28 and customers.size() < max_customers() - 1:

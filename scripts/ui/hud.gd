@@ -3008,7 +3008,7 @@ func _share_photo(aq: Aquarium, gain: int) -> void:
 
 
 ## Tırnak kesme mini oyununu tam ekran açar. Sonunda puana göre bahşiş verilir.
-func open_grooming(dog_key: String) -> void:
+func open_grooming(dog_key: String, on_done: Callable = Callable()) -> void:
 	_close_counter_sale()
 	if is_blocking():
 		_root.remove_child(_panel)
@@ -3021,11 +3021,14 @@ func open_grooming(dog_key: String) -> void:
 	_root.add_child(g)
 	g.finished.connect(func(r: Dictionary):
 		var puan: int = int(r.puan)
-		var tip: int = int(round(puan * 1.5))
-		if tip > 0:
-			Game.add_money(tip)
-		var kind := "good" if puan >= 70 else ("warn" if puan >= 40 else "bad")
-		toast("Tırnak kesimi bitti: %d puan, bahşiş +%d ₺" % [puan, tip], kind)
+		if on_done.is_valid():
+			on_done.call(r)   # gerçek müşteri: ücreti ve bahşişi müşteri öder
+		else:
+			var tip: int = int(round(puan * 1.5))
+			if tip > 0:
+				Game.add_money(tip)
+			var kind := "good" if puan >= 70 else ("warn" if puan >= 40 else "bad")
+			toast("Tırnak kesimi bitti: %d puan, bahşiş +%d ₺" % [puan, tip], kind)
 		get_tree().create_timer(1.6).timeout.connect(func():
 			if _panel == g:
 				close_panel()))

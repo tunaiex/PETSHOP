@@ -178,6 +178,12 @@ const ITEMS := {
 		"shelf": {"levels": [0.55], "width": 1.3, "depth": 0.5, "z": 0.0, "sides": 1, "cold": true},
 		"desc": "Üstten açılan dondurucu.",
 	},
+	"bakim_masasi": {
+		"name": "Bakım masası", "price": 650, "cat": "dekor", "appeal": 2,
+		"glb": "res://assets/models/bakim/bakim_masasi.glb",
+		"size": Vector2(1.1, 0.7), "height": 1.7,
+		"desc": "Köpek bakımı: müşteriler köpeklerini tırnak kesimine getirir. Hizmet ücreti + bahşiş.",
+	},
 	"kedi_agaci": {
 		"name": "Kedi tırmalama ağacı", "price": 240, "cat": "dekor", "appeal": 3,
 		"product_model": "pet_aksesuar", "part": "cat_tree", "model_h": 1.1,

@@ -222,6 +222,94 @@ func make_complainer(c: Dictionary) -> void:
 	say("Dün aldığım %s öldü!" % FishDB.display_name(c.species), 4.0)
 
 
+# ------------------------------------------------------------------ Bakım müşterisi
+## Köpeğini tırnak kesimine getiren müşteri. Durum akışı (game-ai: tek sahipli küçük FSM):
+##  ENTER (içeri gir) -> GIDIYOR (masaya yürü) -> BEKLIYOR (köpek masada, sabır azalır)
+##  -> bitti (öde, bahşiş) ya da sabır bitti (kız) -> LEAVE
+var groom_table: Node = null
+var groom_dog: String = "altin"
+var _groom_phase := ""          ## "", gidiyor, bekliyor, bitti
+var _groom_wait := 0.0
+const GROOM_FEE := 150          ## hizmet ücreti (₺); puan iyiyse bahşiş eklenir
+const GROOM_PATIENCE := 150.0   ## oyun saniyesi
+
+
+func make_groomer(table: Node) -> void:
+	kind = "groomer"
+	groom_table = table
+	table.groom_client = self
+	groom_dog = ["altin", "kara", "pamuk"][_rng.randi_range(0, 2)]
+	profile = profile.duplicate()
+	profile.title = "Bakım randevusu"
+	_to_visit = []
+	_bubble.modulate = Color(0.75, 0.9, 1.0)
+
+
+func groom_ready() -> bool:
+	return _groom_phase == "bekliyor"
+
+
+func _groom_tick(delta: float, moving: bool) -> void:
+	if not is_instance_valid(groom_table):
+		if _groom_phase != "bitti":
+			_groom_phase = "bitti"
+			_leave()
+		return
+	match _groom_phase:
+		"":
+			if state == State.ENTER and not moving:
+				_groom_phase = "gidiyor"
+				_path = shop.path(position, groom_table.groom_point())
+		"gidiyor":
+			if not moving:
+				_groom_phase = "bekliyor"
+				_groom_wait = GROOM_PATIENCE * float(profile.get("patience", 1.0))
+				_face(groom_table.global_position)
+				groom_table.show_groom_dog(groom_dog)
+				say("Köpeğimin tırnakları çok uzadı, keser misiniz?", 4.0)
+				Game.notify.emit("Bakım masasında müşteri bekliyor: tırnak kesimi.", "info")
+		"bekliyor":
+			_face(groom_table.global_position)
+			_groom_wait -= delta * Game.time_scale
+			if _groom_wait < 30.0 and _bubble_timer <= 0.0:
+				say("Hâlâ bekliyorum...", 2.5)
+			if _groom_wait <= 0.0:
+				say("Bu kadar beklenir mi! Başka yere gidiyorum.", 3.5)
+				Game.change_reputation(-1.5)
+				_end_groom()
+
+
+## Tırnak kesimi bitti: hizmet ücreti + puana göre bahşiş; kanattıysan bahşiş yok, itibar düşer
+func groom_finished(r: Dictionary) -> void:
+	var puan: int = int(r.get("puan", 0))
+	var bled := false
+	for n in r.get("notlar", []):
+		if "damar" in str(n):
+			bled = true
+	var tip: int = 0 if bled else int(round(GROOM_FEE * clampf((puan - 40) / 60.0, 0.0, 1.0)))
+	Game.add_money(GROOM_FEE + tip)
+	if bled:
+		say("Kanattınız! Bir daha getirmem...", 3.5)
+		Game.change_reputation(-2.0)
+	elif puan >= 80:
+		say("Harika olmuş, çok teşekkürler!", 3.0)
+		Game.change_reputation(1.5)
+	else:
+		say("Teşekkürler.", 2.5)
+	if main and main.hud:
+		main.hud.toast("Bakım: %d ₺ ücret%s (puan %d)" % [GROOM_FEE, (" + %d ₺ bahşiş" % tip) if tip > 0 else "", puan], "good" if puan >= 70 and not bled else "warn")
+	_end_groom()
+
+
+func _end_groom() -> void:
+	_groom_phase = "bitti"
+	if is_instance_valid(groom_table):
+		groom_table.hide_groom_dog()
+		if groom_table.groom_client == self:
+			groom_table.groom_client = null
+	_leave()
+
+
 func make_thief() -> void:
 	kind = "thief"
 	_to_visit = shop.shelves.filter(func(sh): return Game.shelf_total(sh.entry()) > 0)
@@ -646,6 +734,9 @@ func _process(delta: float) -> void:
 	_animate(delta, moving)
 	_gesture = maxf(0,_gesture-delta*Game.time_scale)
 	carry.tick(delta*Game.time_scale,shop.counter,_stand_base() if _returning and not moving else Vector3.INF)
+	if kind == "groomer" and state != State.LEAVE and state != State.GONE:
+		_groom_tick(delta, moving)
+		return
 	match state:
 		State.ENTER:
 			if not moving:

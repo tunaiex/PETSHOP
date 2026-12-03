@@ -62,6 +62,8 @@ func setup(uid: int, t: String, m: Node) -> void:
 
 func _build_model(info: Dictionary) -> void:
 	var sm := FurnitureDB.instance_model(type)
+	if sm == null and info.has("glb") and ResourceLoader.exists(str(info.glb)):
+		sm = (load(str(info.glb)) as PackedScene).instantiate()
 	if sm == null and info.has("product_model"):
 		sm = ProductDB.instance_path(info.product_model, str(info.get("part", "")), float(info.get("model_h", 1.0)))
 	if sm:
@@ -259,7 +261,63 @@ func queue_point(i: int) -> Vector3:
 	return to_global(Vector3(0.45 - 0.95 * (i + 1), 0, 0.85 + 0.12 * (i % 2)))
 
 
+# ------------------------------------------------------------------ Bakım masası
+var groom_client: Node = null      ## masada bekleyen bakım müşterisi
+var _groom_dog: Node3D
+const GROOM_DOGS := {"altin": "kopek_melez", "kara": "kopek_doberman", "pamuk": "kopek_chihuahua"}
+
+
+## Müşterinin masanın önünde duracağı yer (müşteri tarafı +Z)
+func groom_point() -> Vector3:
+	return to_global(Vector3(0.0, 0, 0.75))
+
+
+func groom_free() -> bool:
+	return type == "bakim_masasi" and not is_instance_valid(groom_client)
+
+
+## Müşterinin köpeği masanın tablasına çıkar (bekleme animasyonuyla)
+func show_groom_dog(key: String) -> void:
+	hide_groom_dog()
+	var path := "res://assets/models/animals/%s.glb" % GROOM_DOGS.get(key, "kopek_melez")
+	if not ResourceLoader.exists(path):
+		return
+	var m: Node3D = (load(path) as PackedScene).instantiate()
+	var box := MeshKit.model_aabb(m)
+	var k: float = 0.42 / maxf(box.size.y, 0.01)
+	m.scale = Vector3.ONE * k
+	m.position = Vector3(-box.get_center().x * k, 0.812 - box.position.y * k, -box.get_center().z * k)
+	m.rotation.y = PI * 0.5
+	_groom_dog = Node3D.new()
+	_groom_dog.add_child(m)
+	add_child(_groom_dog)
+	for ap in m.find_children("*", "AnimationPlayer", true, false):
+		var names: PackedStringArray = (ap as AnimationPlayer).get_animation_list()
+		var pick := ""
+		for nm in names:
+			if "idle" in nm.to_lower() or "sit" in nm.to_lower():
+				pick = nm
+				break
+		if pick == "" and names.size() > 0:
+			pick = names[0]
+		if pick != "":
+			var an: Animation = (ap as AnimationPlayer).get_animation(pick)
+			an.loop_mode = Animation.LOOP_LINEAR
+			(ap as AnimationPlayer).play(pick)
+		break
+
+
+func hide_groom_dog() -> void:
+	if is_instance_valid(_groom_dog):
+		_groom_dog.queue_free()
+	_groom_dog = null
+
+
 func get_prompt() -> String:
+	if type == "bakim_masasi":
+		if is_instance_valid(groom_client) and groom_client.groom_ready():
+			return "Tırnak kes (%s bekliyor)" % String(TirnakOyunu.DOGS[groom_client.groom_dog].ad).get_slice(" (", 0)
+		return "Bakım masası: randevu bekleniyor"
 	if type == "market_arabasi" and not cart_available():
 		return "Market arabası kullanımda"
 	if type == "kasa":
@@ -275,6 +333,11 @@ func get_prompt() -> String:
 func interact(player: Node) -> void:
 	if type == "market_arabasi" and not cart_available():
 		return
+	if type == "bakim_masasi":
+		if is_instance_valid(groom_client) and groom_client.groom_ready():
+			var c: Node = groom_client
+			player.hud.open_grooming(c.groom_dog, func(r: Dictionary): c.groom_finished(r))
+			return
 	if type == "kasa" and main and main.customer_at_register():
 		if main.customer_at_register().kind == "complainer":
 			player.hud.open_register()
