@@ -18,6 +18,7 @@ var _wait: float = 0.0
 var _work_timer: float = 3.0
 var _target: Aquarium
 var _label: Label3D
+var _ik: ArmIK               ## kolları hedefe büken IK (koli tutma, barkod okutma)
 
 
 func setup(r: String, m: Node, s: Shop) -> void:
@@ -32,6 +33,10 @@ func setup(r: String, m: Node, s: Shop) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 11 if role == "kasiyer" else 23
 		_anim = RocketboxAnim.setup(inst, rng)
+		for sk in inst.find_children("*", "Skeleton3D", true, false):
+			_ik = ArmIK.new()
+			sk.add_child(_ik)
+			break
 		_apron_physics(inst)
 		if _anim:
 			_walk = "walk"
@@ -71,6 +76,7 @@ func _process(delta: float) -> void:
 		if want != "" and _anim.current_animation != want:
 			_anim.play(want, 0.25)
 		_anim.speed_scale = Game.time_scale * (1.3 / RocketboxAnim.WALK_SPEED if moving else 1.0)
+	_update_ik()
 	if role == "kasiyer":
 		_cashier(dt, moving)
 	else:
@@ -89,9 +95,7 @@ func _cashier_anim(dt: float) -> String:
 		return ""
 	_scan_t += dt
 	_show_prop("okuyucu", true)
-	if _scan_t < 0.7:
-		return "bak_orta"
-	return "al_orta"
+	return "idle"   # gövde dik; eller IK ile tezgâhta (_update_ik)
 
 
 func _cashier(dt: float, moving: bool) -> void:
@@ -224,6 +228,8 @@ func _action_anim() -> String:
 		return "al_alcak" if h < 0.75 else ("al_orta" if h < 1.45 else "al_yuksek")
 	if _job.is_empty():
 		return ""
+	if _carried and _wait_total - _wait < 0.5:
+		return ""   # koliyi taşırken: kollar IK ile kolide
 	match str(_job.kind):
 		"kennel", "box", "box_store":
 			return "al_alcak"
@@ -418,6 +424,34 @@ func _show_prop(kind: String, on: bool) -> void:
 		_props[kind] = ba
 	if _props.has(kind):
 		(_props[kind] as Node3D).visible = on
+
+
+## Kol hedefleri: koli taşırken iki el kolinin iki yanında; kasiyer okuturken sağ el (okuyucu)
+## tezgâhın üstünde ürünlerin üzerinde gezinir, sol el ürünü tutar. Diğer zamanlar animasyon.
+func _update_ik() -> void:
+	if _ik == null:
+		return
+	var fwd := -global_basis.z
+	fwd.y = 0
+	fwd = fwd.normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var base := global_position
+	_ik.left_target = Vector3.INF
+	_ik.right_target = Vector3.INF
+	if _carried and is_instance_valid(_carried):
+		var c := base + fwd * 0.34 + Vector3.UP * 1.0
+		_carried.global_position = c - Vector3.UP * 0.12
+		_ik.left_target = c - right * 0.17 - Vector3.UP * 0.02
+		_ik.right_target = c + right * 0.17 - Vector3.UP * 0.02
+		_ik.left_pole = c - right * 0.7 - fwd * 0.3 - Vector3.UP * 0.3
+		_ik.right_pole = c + right * 0.7 - fwd * 0.3 - Vector3.UP * 0.3
+	elif role == "kasiyer" and _scan_t > 0.0:
+		var sway := sin(_scan_t * 3.2) * 0.11
+		var top := base + fwd * 0.44 + Vector3.UP * 1.02
+		_ik.right_target = top + right * (0.06 + sway) + Vector3.UP * absf(sway) * 0.4
+		_ik.left_target = top - right * 0.14 - fwd * 0.03
+		_ik.left_pole = base - right * 0.8 - fwd * 0.2 + Vector3.UP * 0.6
+		_ik.right_pole = base + right * 0.8 - fwd * 0.2 + Vector3.UP * 0.6
 
 
 func _face(p: Vector3) -> void:
