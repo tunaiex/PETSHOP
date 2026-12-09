@@ -76,6 +76,9 @@ func _place_player(pos: Vector3, yaw: float) -> void:
 
 ## Dükkândan ayrıl: araba sahnesi, sonra ev
 func depart() -> void:
+	if Net.is_client():
+		_hud.toast("Co-op'ta günü ev sahibi bitirir.", "info")
+		return
 	if running or Game.phase != "report":
 		return
 	running = true

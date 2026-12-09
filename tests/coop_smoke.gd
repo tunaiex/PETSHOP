@@ -125,7 +125,11 @@ func _process(_d: float) -> bool:
 			_sell_stage = 2
 			print("client: kasada müşteri var, satış isteği gönderildi")
 		elif _sell_stage == 2 and int(_net._base.money) > _money_before:
-			print("COOP_SELL_OK para ", _money_before, "->", int(_net._base.money))
+			var crates := 0
+			for k in _net.get_node("Kuklalar").get_children():
+				if k.get("_crate") != null and k._crate.visible:
+					crates += 1
+			print("COOP_SELL_OK para ", _money_before, "->", int(_net._base.money), " sepetli_kukla=", crates)
 			return true
 	if ms > (160000 if "--shot" in OS.get_cmdline_user_args() or "--sell" in OS.get_cmdline_user_args() or "--talk" in OS.get_cmdline_user_args() else 40000):
 		print("COOP_FAIL zaman aşımı")

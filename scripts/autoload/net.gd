@@ -90,6 +90,19 @@ func local_addresses() -> Array:
 	return out if not out.is_empty() else ["127.0.0.1"]
 
 
+func _ready() -> void:
+	Game.day_ended.connect(func(report: Dictionary):
+		if is_host() and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+			_receive_report.rpc(report))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_report(report: Dictionary) -> void:
+	var main := _main()
+	if main and main.hud:
+		main.hud.show_report(report)
+
+
 func _connect_signals() -> void:
 	if not multiplayer.peer_connected.is_connected(_on_peer_connected):
 		multiplayer.peer_connected.connect(_on_peer_connected)
@@ -427,14 +440,14 @@ func _npc_payload(main: Node) -> Array:
 	var out: Array = []
 	for c in main.customers:
 		if is_instance_valid(c) and c.is_inside_tree():
-			out.append(["m_%d" % c.get_instance_id(), str(c.appearance_path), c.global_position, c.rotation.y, _anim_of(c)])
+			out.append(["m_%d" % c.get_instance_id(), str(c.appearance_path), c.global_position, c.rotation.y, _anim_of(c), _prop_xf(c.carry.crate), _prop_xf(c.carry.paper)])
 	for b in _buyers(main):
 		if is_instance_valid(b) and str(b.model_path) != "":
 			out.append(["a_%d" % b.get_instance_id(), str(b.model_path), b.global_position, b.rotation.y, _anim_of_ap(b.get("_ap"))])
 	for role_name in main.employees:
 		var e: Node3D = main.employees[role_name]
 		if is_instance_valid(e):
-			out.append(["c_%s" % role_name, "res://assets/models/characters/%s.glb" % ("kasiyer_kadin_onluk" if role_name == "kasiyer" else "bakimci_erkek_onluk"), e.global_position, e.rotation.y, _anim_of(e)])
+			out.append(["c_%s" % role_name, "res://assets/models/characters/%s.glb" % ("kasiyer_kadin_onluk" if role_name == "kasiyer" else "bakimci_erkek_onluk"), e.global_position, e.rotation.y, _anim_of(e), null, null, _prop_xf(e.get("_carried"))])
 	return out
 
 
@@ -486,6 +499,13 @@ func _buyers(main: Node) -> Array:
 	return out
 
 
+## Sepet / poşetin dünya dönüşümü (görünmüyorsa null)
+func _prop_xf(n) -> Variant:
+	if n is Node3D and is_instance_valid(n) and n.is_inside_tree() and n.is_visible_in_tree():
+		return n.global_transform
+	return null
+
+
 func _anim_of_ap(ap) -> String:
 	return str(ap.current_animation) if ap is AnimationPlayer else ""
 
@@ -507,7 +527,9 @@ func _receive_puppets(players: Array, npcs: Array) -> void:
 		_show_puppet(key, "res://assets/models/characters/bakimci_erkek.glb", p[1], p[2], "", str(names.get(id, "Ev sahibi" if id == 1 else "Arkadaş")))
 	for n in npcs:
 		seen[n[0]] = true
-		_show_puppet(n[0], n[1], n[2], n[3], n[4], "")
+		var p := _show_puppet(n[0], n[1], n[2], n[3], n[4], "")
+		if p and n.size() > 6:
+			p.props(n[5], n[6], n[7] if n.size() > 7 else null)
 	var root := get_node_or_null("Kuklalar")
 	if root:
 		for c in root.get_children():
@@ -515,10 +537,10 @@ func _receive_puppets(players: Array, npcs: Array) -> void:
 				c.queue_free()
 
 
-func _show_puppet(key: String, model: String, pos: Vector3, yaw: float, anim: String, label: String) -> void:
+func _show_puppet(key: String, model: String, pos: Vector3, yaw: float, anim: String, label: String) -> NetPuppet:
 	var main := _main()
 	if main == null:
-		return
+		return null
 	var root := get_node_or_null("Kuklalar")
 	if root == null:
 		root = Node3D.new()
@@ -531,6 +553,7 @@ func _show_puppet(key: String, model: String, pos: Vector3, yaw: float, anim: St
 		root.add_child(p)
 		p.setup(model, label)
 	p.target(pos, yaw, anim)
+	return p
 
 
 func _clear_puppets() -> void:

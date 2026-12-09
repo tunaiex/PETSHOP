@@ -39,6 +39,56 @@ func setup(model: String, label: String) -> void:
 		add_child(l)
 
 
+## Müşterinin sepeti ve poşeti: ev sahibindeki dünya konumlarına yerleştir (yoksa gizle)
+var _crate: Node3D
+var _paper: Node3D
+var _crate_to = null
+var _paper_to = null
+
+
+var _box: Node3D
+
+
+func props(crate_xf, paper_xf, box_xf = null) -> void:
+	_crate_to = crate_xf
+	_paper_to = paper_xf
+	# görevlinin kucağındaki koli
+	if box_xf != null and _box == null:
+		_box = Node3D.new()
+		_box.top_level = true
+		add_child(_box)
+		MeshKit.box(_box, Vector3(0.42, 0.3, 0.32), Vector3.ZERO, MeshKit.mat(Color(0.72, 0.55, 0.36), 0.85))
+		MeshKit.box(_box, Vector3(0.43, 0.012, 0.06), Vector3(0, 0.151, 0), MeshKit.mat(Color(0.62, 0.5, 0.36), 0.6))
+	if _box:
+		_box.visible = box_xf != null
+		if box_xf != null:
+			_box.global_position = (box_xf as Transform3D).origin
+			_box.global_rotation.y = rotation.y
+	if crate_xf != null and _crate == null:
+		_crate = (load("res://assets/models/props/kirmizi_sepet.glb") as PackedScene).instantiate()
+		_crate.top_level = true
+		add_child(_crate)
+	if paper_xf != null and _paper == null:
+		_paper = Node3D.new()
+		_paper.top_level = true
+		add_child(_paper)
+		var kraft := MeshKit.mat(Color(.61, .43, .24), .93)
+		for side in [-1, 1]:
+			MeshKit.box(_paper, Vector3(.34, .20, .008), Vector3(0, .10, side * .10), kraft)
+			MeshKit.box(_paper, Vector3(.008, .20, .20), Vector3(side * .166, .10, 0), kraft)
+			for x in [-.06, .06]:
+				MeshKit.box(_paper, Vector3(.009, .13, .009), Vector3(x, .265, side * .082), kraft)
+			MeshKit.box(_paper, Vector3(.13, .009, .009), Vector3(0, .33, side * .082), kraft)
+	if _crate:
+		_crate.visible = crate_xf != null
+		if crate_xf != null and _crate.global_position.distance_to((crate_xf as Transform3D).origin) > 1.5:
+			_crate.global_transform = crate_xf
+	if _paper:
+		_paper.visible = paper_xf != null
+		if paper_xf != null and _paper.global_position.distance_to((paper_xf as Transform3D).origin) > 1.5:
+			_paper.global_transform = paper_xf
+
+
 func target(pos: Vector3, yaw: float, anim: String) -> void:
 	if not _have:
 		global_position = pos
@@ -55,6 +105,11 @@ func _process(delta: float) -> void:
 		return
 	global_position = global_position.lerp(_to_pos, clampf(delta * 12.0, 0.0, 1.0))
 	rotation.y = lerp_angle(rotation.y, _to_yaw, clampf(delta * 10.0, 0.0, 1.0))
+	var k := clampf(delta * 12.0, 0.0, 1.0)
+	if _crate and _crate_to != null:
+		_crate.global_transform = _crate.global_transform.interpolate_with(_crate_to, k)
+	if _paper and _paper_to != null:
+		_paper.global_transform = _paper.global_transform.interpolate_with(_paper_to, k)
 	if _anim == null:
 		return
 	var a := _want_anim

@@ -2379,6 +2379,10 @@ func show_report(r: Dictionary) -> void:
 		if int(ct.prize) > 0:
 			txt += " — ödül %s ₺!" % Aquarium._fmt(ct.prize)
 		body.add_child(_lbl(txt, 22, C_GOOD if int(ct.prize) > 0 else C_WARN))
+	if Net.is_client():
+		# co-op: günü ve dükkânı ev sahibi yönetir; arkadaş raporu sadece görür
+		_btn(body, "Kapat", close_panel)
+		return
 	if r.over:
 		var o := _lbl("Üç gün üst üste borçta kaldın. Dükkân kapandı!", 24, C_BAD)
 		body.add_child(o)
