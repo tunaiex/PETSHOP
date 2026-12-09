@@ -25,7 +25,6 @@ var names := {}                ## peer id -> ad
 var _players := {}             ## peer id -> [konum, yön] (host'ta toplanır)
 var _puppet_t := 0.0
 var _state_t := 0.0
-var _struct_sig := ""
 var _pending_snapshot: Dictionary = {}
 
 
@@ -74,7 +73,8 @@ func leave() -> void:
 	role = ""
 	names = {}
 	_players = {}
-	_struct_sig = ""
+	_base = {}
+	_last_hash = 0
 	_clear_puppets()
 
 
@@ -100,7 +100,6 @@ func _on_peer_connected(id: int) -> void:
 	_long_timeout(id)
 	if is_host():
 		_receive_snapshot.rpc_id(id, Game.to_dict(), _extra())
-		_struct_sig = ""
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -157,73 +156,218 @@ func _extra() -> Dictionary:
 	return {"minute": Game.minute, "phase": Game.phase, "time_scale": Game.time_scale, "names": names}
 
 
-# ------------------------------------------------------------------ host -> client: kayıt ve durum
+# ------------------------------------------------------------------ dükkân durumu: iki yönlü eşitleme
+## Arkadaş kendi oyununda her şeyi normal yapar (mobilya, sipariş, besleme, fiyat, bakım...). Oyunu
+## saniyede birkaç kez "son eşitlemeden beri ne değişti" diye bakar ve (taban, benim) çiftini
+## ev sahibine yollar. Ev sahibi bunu kendi durumuyla ÜÇ YÖNLÜ BİRLEŞTİRİR (merge) ve sonucu
+## herkese gönderir. Böylece iki kişi aynı anda iş yapsa da ikisinin değişikliği de kalır.
+
+var _base: Dictionary = {}       ## client: ev sahibinden gelen son kayıt (değişiklik bunun üstüne)
+var _push_t := 0.0
+var _last_hash := 0
+const PUSH_HZ := 4.0
+const COUNTER_KEYS := ["fuid", "buid", "auid", "kuid"]
+
+
 @rpc("authority", "call_remote", "reliable")
 func _receive_snapshot(d: Dictionary, extra: Dictionary) -> void:
-	_apply_full(d, extra)
-	var scene := get_tree().current_scene
-	if scene == null or scene.scene_file_path != GAME_SCENE:
-		get_tree().change_scene_to_file.call_deferred(GAME_SCENE)
-	status_changed.emit("Bağlandın!")
+	var first := _base.is_empty()
+	var target := d
+	if not first:
+		# Henüz gönderilmemiş yerel değişiklik varsa kaybolmasın: gelen kaydın üstüne birleştir
+		var cur := Game.to_dict()
+		if cur != _base:
+			target = merge(_base, cur, d) as Dictionary
+	_base = d.duplicate(true)
+	_apply_full(target, extra)
+	if first:
+		_claim_id_range()
+		var scene := get_tree().current_scene
+		if scene == null or scene.scene_file_path != GAME_SCENE:
+			get_tree().change_scene_to_file.call_deferred(GAME_SCENE)
+		status_changed.emit("Bağlandın!")
 	print("net: snapshot alındı, para=", Game.money)
 
 
-func _apply_full(d: Dictionary, extra: Dictionary) -> void:
-	Game.from_dict(d)
-	Game.minute = float(extra.get("minute", Game.minute))
-	Game.phase = str(extra.get("phase", Game.phase))
-	Game.time_scale = float(extra.get("time_scale", 1.0))
-	names = extra.get("names", names)
-	Game.furniture_changed.emit()
-	Game.boxes_changed.emit()
-	for t in Game.tanks:
-		Game.tank_changed.emit(t.id)
-	Game.money_changed.emit(Game.money)
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _receive_time(minute: float, ph: String, ts: float, nm: Dictionary) -> void:
+	Game.minute = minute
+	Game.time_scale = ts
+	names = nm
+	if ph != Game.phase:
+		Game.phase = ph
+		Game.phase_changed.emit(ph)
+	Game.time_changed.emit(int(minute))
 
 
-## Yapı imzası: mobilya, tanklardaki canlı sayısı ve dekor, kolilerin sayısı değişince tam kayıt gider
-func _structure_sig() -> String:
-	var parts: Array = [str(Game.furniture).hash(), Game.boxes.size(), Game.kennels.size()]
-	for t in Game.tanks:
-		parts.append("%d:%d:%s:%s" % [int(t.id), TankSim.living(t).size(), str(t.get("decor", [])), str(t.get("gravel", ""))])
-	return str(parts).md5_text()
+@rpc("any_peer", "call_remote", "reliable")
+func _push_changes(base: Dictionary, mine: Dictionary) -> void:
+	if not is_host():
+		return
+	var merged: Dictionary = merge(base, mine, Game.to_dict())
+	_apply_full(merged, {})
+	_last_hash = 0   # bir sonraki adımda herkese yeni durum gitsin
+	_send_state()
 
 
 func _send_state() -> void:
-	var sig := _structure_sig()
-	if sig != _struct_sig:
-		_struct_sig = sig
-		_receive_snapshot.rpc(Game.to_dict(), _extra())
+	var d := Game.to_dict()
+	var h := var_to_str(d).hash()
+	if h != _last_hash:
+		_last_hash = h
+		_receive_snapshot.rpc(d, _extra())
+	else:
+		_receive_time.rpc(Game.minute, Game.phase, Game.time_scale, names)
+
+
+func _push_if_changed() -> void:
+	if _base.is_empty():
 		return
-	var tanks: Array = []
+	var cur := Game.to_dict()
+	if cur != _base:
+		_push_changes.rpc_id(1, _base, cur)
+		_base = cur.duplicate(true)
+
+
+## Kaydı oyuna uygula; yalnızca değişen kısımlar için sinyal yay (akvaryumlar boşuna yeniden kurulmasın).
+## Bu oyuncunun kimlik sayaçları ve kucağındaki koli korunur.
+func _apply_full(d: Dictionary, extra: Dictionary) -> void:
+	var old_furn := var_to_str(Game.furniture)
+	var old_boxes := var_to_str(Game.boxes)
+	var old_money := Game.money
+	var old_kennels := var_to_str(Game.kennels)
+	var old_tanks := {}
 	for t in Game.tanks:
-		tanks.append([int(t.id), float(t.get("food", 0.0)), float(t.get("dirt", 0.0)), float(t.get("cycle", 0.0))])
-	_receive_state.rpc({"money": Game.money, "minute": Game.minute, "phase": Game.phase, "day": Game.day,
-		"reputation": Game.reputation, "stock": Game.stock, "time_scale": Game.time_scale, "tanks": tanks, "names": names})
-
-
-@rpc("authority", "call_remote", "reliable")
-func _receive_state(s: Dictionary) -> void:
-	var money_changed: bool = int(s.money) != Game.money
-	Game.money = int(s.money)
-	Game.minute = float(s.minute)
-	Game.day = int(s.day)
-	Game.reputation = float(s.reputation)
-	Game.stock = s.stock
-	Game.time_scale = float(s.time_scale)
-	names = s.get("names", names)
-	if str(s.phase) != Game.phase:
-		Game.phase = str(s.phase)
-		Game.phase_changed.emit(Game.phase)
-	for row in s.tanks:
-		for t in Game.tanks:
-			if int(t.id) == int(row[0]):
-				t.food = row[1]
-				t.dirt = row[2]
-				t.cycle = row[3]
-	if money_changed:
+		old_tanks[int(t.id)] = _tank_sig(t)
+	var counters := {"fuid": Game._fuid, "buid": Game._buid, "auid": Game._auid, "kuid": Game._kuid, "fish": TankSim._uid_counter}
+	var carry: Dictionary = Game.carrying.duplicate(true)
+	Game.from_dict(d)
+	Game._fuid = counters.fuid
+	Game._buid = counters.buid
+	Game._auid = counters.auid
+	Game._kuid = counters.kuid
+	TankSim._uid_counter = counters.fish
+	if not carry.is_empty():
+		for b in Game.boxes.duplicate():
+			if int(b.get("uid", -1)) == int(carry.get("uid", -2)):
+				Game.boxes.erase(b)
+		Game.carrying = carry
+	if extra.has("minute"):
+		Game.minute = float(extra.minute)
+		Game.time_scale = float(extra.get("time_scale", Game.time_scale))
+		names = extra.get("names", names)
+		if str(extra.get("phase", Game.phase)) != Game.phase:
+			Game.phase = str(extra.phase)
+			Game.phase_changed.emit(Game.phase)
+	if var_to_str(Game.furniture) != old_furn:
+		Game.furniture_changed.emit()
+	if var_to_str(Game.boxes) != old_boxes:
+		Game.boxes_changed.emit()
+	if var_to_str(Game.kennels) != old_kennels:
+		Game.kennels_changed.emit()
+	for t in Game.tanks:
+		if old_tanks.get(int(t.id), "") != _tank_sig(t):
+			Game.tank_changed.emit(int(t.id))
+	if Game.money != old_money:
 		Game.money_changed.emit(Game.money)
-	Game.time_changed.emit(int(Game.minute))
+	Game.stock_changed.emit()
+
+
+func _tank_sig(t: Dictionary) -> String:
+	var fish: Array = []
+	for f in t.get("fish", []):
+		fish.append([f.get("uid"), f.get("alive"), f.get("species")])
+	return var_to_str([fish, t.get("decor"), t.get("gravel"), t.get("kind"), t.get("salt"), t.get("light"), t.get("filter"), t.get("heater_on"), t.get("air")])
+
+
+## Arkadaşın yeni ekledikleri ev sahibininkilerle aynı numarayı almasın: her oyuncuya ayrı aralık
+func _claim_id_range() -> void:
+	var base := (multiplayer.get_unique_id() % 89 + 1) * 10_000_000
+	Game._fuid = maxi(Game._fuid, base)
+	Game._buid = maxi(Game._buid, base)
+	Game._auid = maxi(Game._auid, base)
+	Game._kuid = maxi(Game._kuid, base)
+	TankSim._uid_counter = maxi(TankSim._uid_counter, base)
+
+
+# ------------------------------------------------------------------ üç yönlü birleştirme
+## base: iki tarafın da bildiği son durum, mine: arkadaşın şimdiki durumu, theirs: ev sahibininki.
+##  - yalnız bir taraf değiştirdiyse o değişiklik
+##  - sayılar: ev sahibininkine arkadaşın farkı eklenir (ikisi de para harcarsa ikisi de düşer)
+##  - sözlükler: anahtar anahtar
+##  - kimlikli listeler (uid/id): ekleme, silme ve değişiklik kimliğe göre
+##  - aynı uzunlukta kimliksiz listeler: eleman eleman; diğerleri: arkadaşın değiştirdiği
+static func merge(base, mine, theirs):
+	if typeof(mine) == typeof(base) and mine == base:
+		return theirs
+	if typeof(theirs) == typeof(base) and theirs == base:
+		return mine
+	if (mine is int or mine is float) and (base is int or base is float) and (theirs is int or theirs is float):
+		var v = theirs + (mine - base)
+		return int(v) if mine is int and theirs is int and base is int else v
+	if mine is Dictionary and base is Dictionary and theirs is Dictionary:
+		var out: Dictionary = theirs.duplicate()
+		for k in mine:
+			if COUNTER_KEYS.has(k):
+				continue
+			if not base.has(k):
+				out[k] = mine[k]
+			elif theirs.has(k):
+				out[k] = merge(base[k], mine[k], theirs[k])
+		for k in base:
+			if not mine.has(k) and theirs.has(k) and theirs[k] == base[k]:
+				out.erase(k)
+		return out
+	if mine is Array and base is Array and theirs is Array:
+		var key := _id_key(mine, base, theirs)
+		if key != "":
+			return _merge_by_id(base, mine, theirs, key)
+		if mine.size() == base.size() and theirs.size() == base.size():
+			var arr: Array = []
+			for i in base.size():
+				arr.append(merge(base[i], mine[i], theirs[i]))
+			return arr
+		return mine
+	return mine
+
+
+static func _id_key(a: Array, b: Array, c: Array) -> String:
+	for arr in [a, b, c]:
+		for e in arr:
+			if e is Dictionary:
+				if e.has("uid"):
+					return "uid"
+				if e.has("id"):
+					return "id"
+			return ""
+	return ""
+
+
+static func _merge_by_id(base: Array, mine: Array, theirs: Array, key: String) -> Array:
+	var bm := {}
+	for e in base:
+		bm[e.get(key)] = e
+	var mm := {}
+	for e in mine:
+		mm[e.get(key)] = e
+	var out: Array = []
+	var seen := {}
+	for e in theirs:
+		var id = e.get(key)
+		seen[id] = true
+		if bm.has(id) and not mm.has(id):
+			if e == bm[id]:
+				continue       # arkadaş sildi (ev sahibi dokunmamış)
+			out.append(e)      # ev sahibi değiştirdiyse onunki kalır
+		elif bm.has(id) and mm.has(id):
+			out.append(merge(bm[id], mm[id], e))
+		else:
+			out.append(e)
+	for e in mine:
+		var id = e.get(key)
+		if not bm.has(id) and not seen.has(id):
+			out.append(e)          # arkadaşın yeni ekledikleri
+	return out
 
 
 # ------------------------------------------------------------------ kuklalar (oyuncular, müşteriler, çalışanlar)
@@ -246,6 +390,11 @@ func _process(delta: float) -> void:
 		if _state_t >= 1.0 / STATE_HZ:
 			_state_t = 0.0
 			_send_state()
+	else:
+		_push_t += delta
+		if _push_t >= 1.0 / PUSH_HZ:
+			_push_t = 0.0
+			_push_if_changed()
 
 
 func _main() -> Node:

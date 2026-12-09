@@ -60,6 +60,7 @@ func _process(_d: float) -> bool:
 			_main.player.global_position = Vector3(3.4, 0.05, 1.6)   # ev sahibi kasanın yanında
 			_main.player.rotation.y = -PI * 0.5
 		if tick and ms % 5000 < 1000:
+			print("host: mobilya=", _g.furniture.size())
 			print("host: para=", _g.money, " tank0_yem=", snappedf(float(_g.tanks[0].food), 0.1), " isimler=", _net.names)
 		return ms > (170000 if "--long" in OS.get_cmdline_user_args() else 50000)
 	# client
@@ -87,15 +88,31 @@ func _process(_d: float) -> bool:
 				return true
 		elif cs and cs.scene_file_path == "res://scenes/main.tscn" and n >= 2 and not _feed_sent and _g.tanks.size() > 0:
 			_food_before = float(_g.tanks[0].food)
-			_net.request("feed", {"tank": 0, "pid": _feed_pid()})
+			# arkadaş kendi oyununda normal iş yapar: tankı besler, reyon kurar, para harcar
+			TankSim.feed(_g.tanks[0], ProductDB.get_product(_feed_pid()).food)
+			_g.use_stock(_feed_pid())
+			_g.money -= 500
+			_g.add_furniture("reyon", 0.6, -0.2, 0.0)
 			_feed_sent = true
-		elif _feed_sent and float(_g.tanks[0].food) > _food_before + 1.0:
+		elif _feed_sent and _g.furniture.size() >= 3 and _host_seen():
 			print("COOP_OK kukla=", n, " para=", _g.money, " yem ", snappedf(_food_before, 0.1), "->", snappedf(float(_g.tanks[0].food), 0.1))
 			return true
 	if ms > (160000 if "--shot" in OS.get_cmdline_user_args() else 40000):
 		print("COOP_FAIL zaman aşımı")
 		return true
 	return false
+
+
+## Ev sahibinin onayladığı kayıt arkadaşın değişikliğini içeriyor mu (reyon, para farkı)
+func _host_seen() -> bool:
+	var b: Dictionary = _net._base
+	if b.is_empty():
+		return false
+	var has_reyon := false
+	for f in b.get("furniture", []):
+		if str(f.get("type", "")) == "reyon":
+			has_reyon = true
+	return has_reyon and float(b.tanks[0].food) > _food_before + 1.0
 
 
 func _feed_pid() -> String:

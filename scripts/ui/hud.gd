@@ -1267,13 +1267,6 @@ func _remove_rack_tank(aq: Aquarium) -> void:
 
 
 func _feed(body: VBoxContainer, aq: Aquarium, pid: String) -> void:
-	if Net.is_client():
-		Net.request("feed", {"tank": aq.tank_id, "pid": pid})
-		aq.play_feed()
-		if player:
-			player.hands.hold_food(pid)
-		close_panel()
-		return
 	var t: Dictionary = Game.tanks[aq.tank_id]
 	if Game.use_stock(pid):
 		var food: String = ProductDB.get_product(pid).food
@@ -1292,10 +1285,6 @@ func _feed(body: VBoxContainer, aq: Aquarium, pid: String) -> void:
 
 
 func _water_change(body: VBoxContainer, aq: Aquarium) -> void:
-	if Net.is_client():
-		Net.request("water", {"tank": aq.tank_id})
-		close_panel()
-		return
 	var t: Dictionary = Game.tanks[aq.tank_id]
 	if Game.use_stock("su_duzenleyici"):
 		TankSim.water_change(t)

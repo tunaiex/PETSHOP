@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_tank_sim()
 	_test_meshes()
 	_test_tirnak()
+	_test_coop_merge()
 
 
 func _process(_delta: float) -> bool:
@@ -1008,3 +1009,19 @@ func _test_tirnak() -> void:
 	g.give_treat()
 	check(g.treats == t0 - 1, "ödül maması azalır")
 	g.queue_free()
+
+
+func _test_coop_merge() -> void:
+	print("-- Co-op birleştirme --")
+	var net: Node = root.get_node("Net")
+	var base := {"money": 1000, "stock": {"yem": 10, "kum": 2}, "furniture": [{"uid": 1, "type": "kasa", "x": 0.0}], "name": "A", "tanks": [{"id": 0, "food": 50.0, "fish": [{"uid": 5}, {"uid": 6}]}]}
+	var mine := {"money": 900, "stock": {"yem": 8, "kum": 2}, "furniture": [{"uid": 1, "type": "kasa", "x": 0.0}, {"uid": 10000001, "type": "reyon", "x": 1.0}], "name": "A", "tanks": [{"id": 0, "food": 80.0, "fish": [{"uid": 5}]}]}
+	var theirs := {"money": 1200, "stock": {"yem": 9, "kum": 2}, "furniture": [{"uid": 1, "type": "kasa", "x": 0.0}, {"uid": 2, "type": "raf", "x": 2.0}], "name": "B", "tanks": [{"id": 0, "food": 45.0, "fish": [{"uid": 5}, {"uid": 6}, {"uid": 7}]}]}
+	var m: Dictionary = net.merge(base, mine, theirs)
+	check(int(m.money) == 1100, "İki taraf da para harcar/kazanırsa ikisi de geçerli (%d)" % int(m.money))
+	check(int(m.stock.yem) == 7, "Stok farkları toplanır (%d)" % int(m.stock.yem))
+	check(m.furniture.size() == 3, "İki tarafın eklediği mobilyalar da kalır")
+	check(str(m.name) == "B", "Yalnız ev sahibinin değiştirdiği ayar korunur")
+	check(is_equal_approx(float(m.tanks[0].food), 75.0), "Tank yemi farkı eklenir")
+	var uids: Array = m.tanks[0].fish.map(func(f): return int(f.uid))
+	check(uids.has(5) and not uids.has(6) and uids.has(7), "Arkadaşın sattığı balık çıkar, ev sahibinin eklediği kalır")
