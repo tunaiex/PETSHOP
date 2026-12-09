@@ -32,8 +32,11 @@ const DOGS := {
 	"pamuk": {"ad": "Pamuk (Jack Russell)", "root": Color(0.80, 0.78, 0.72), "tip": Color(0.97, 0.96, 0.92),
 		"skin": Color(0.78, 0.60, 0.56), "len": 0.0075, "dark": [0.0, 1.0, 0.0, 0.0, 1.0], "sakin": 0.55, "pink": 0.8, "patch": 0.55},
 }
-const SHELLS := 40
-const STRANDS := 36000
+## Tüy yükü grafik kalitesine göre (GameSettings.quality: 0 düşük .. 3 ultra); zayıf telefonda hafif
+const SHELLS_BY_Q := [14, 24, 40, 40]
+const STRANDS_BY_Q := [7000, 22000, 30000, 36000]
+var SHELLS := 40
+var STRANDS := 36000
 const CLUMPS := 1600     ## tellerin toplandığı tutam sayısı   ## üst kat tek tek tel sayısı
 const COMB := Vector3(0.0, -1.0, 0.55)  ## tüyün yattığı yön (model uzayı)
 const GOOD_MIN := 0.03     ## damarın ucundan sonra ideal bölge (t cinsinden)
@@ -77,6 +80,9 @@ func setup(key: String = "altin") -> void:
 func _ready() -> void:
 	if _vp != null:
 		return   # testte elle çağrılmış olabilir
+	var q: int = clampi(int(GameSettings.quality), 0, 3)
+	SHELLS = SHELLS_BY_Q[q]
+	STRANDS = STRANDS_BY_Q[q]
 	if dog.is_empty():
 		setup(dog_key)
 	_rng.randomize()
@@ -88,7 +94,7 @@ func _ready() -> void:
 	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vc)
 	_vp = SubViewport.new()
-	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][clampi(int(GameSettings.quality), 0, 3)]
 	_vp.own_world_3d = true
 	vc.add_child(_vp)
 	_build_world()
@@ -482,6 +488,8 @@ func _to_vp(pos: Vector2) -> Vector2:
 
 func _click_at(pos: Vector2) -> void:
 	var vp := _to_vp(pos)
+	if _sel >= 0:
+		_update_guide(pos)   # dokunmatikte fare gezdirme yok: dokunulan noktayı kesim yeri yap
 	if _sel >= 0 and _guide_t >= 0.0:
 		cut(_sel, _guide_t)
 		return

@@ -6,10 +6,14 @@ config_version=5
 [application]
 
 config/name="My Little Petshop"
-config/description="Birinci şahıs akvaryum dükkânı yönetim oyunu"
+config/description="Birinci şahıs pet shop yönetim oyunu: akvaryumlar, kedi-köpekler, bakım istasyonu"
 run/main_scene="res://scenes/baslangic.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
-config/icon="res://icon.svg"
+config/icon="res://assets/store/ikon_512.png"
+boot_splash/bg_color=Color(0.047, 0.204, 0.361, 1)
+boot_splash/image="res://assets/store/ikon_512.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 
 [autoload]
 
