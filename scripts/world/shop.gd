@@ -77,7 +77,7 @@ func build() -> void:
 	Game.boxes_changed.connect(sync_boxes)
 	Game.time_changed.connect(func(_m): _clock.text = Game.clock_text())
 	# Dükkânın köpeği
-	var dog := ShopDog.new()
+	dog = ShopDog.new()
 	dog.position = DOG_START
 	dog.rotation.y = PI * 0.5
 	add_child(dog)
@@ -319,6 +319,7 @@ const H_IN := 3.0
 ## Mağaza sahnesindeki "SatisAlani" ve "Kapi" düğümlerinden okunur; bunlar varsayılanlar.
 static var ROOM := Rect2(-7.1, -3.5, 14.2, 8.2)
 static var DOOR := Vector3(1.2, 0, 4.8)
+var dog: Node3D            ## dükkânın köpeği (müşteriler ona da yol verir)
 static var DELIVERY := Vector3(-1.45, 0, 5.4)
 static var PLAYER_START := Vector3(1.2, 0.05, 8.0)
 static var DOG_START := Vector3(3.0, 0, 3.6)
@@ -916,6 +917,11 @@ func _bake() -> void:
 ## Müşteri için iki nokta arası yürüme yolu (bulunamazsa düz çizgi)
 func path(from: Vector3, to: Vector3) -> Array:
 	var map: RID = get_world_3d().navigation_map
+	# Hedef bir eşyanın içine düşerse gezilebilir alandaki en yakın noktaya çek (içinden geçmesin)
+	if NavigationServer3D.map_get_iteration_id(map) > 0:
+		var snap: Vector3 = NavigationServer3D.map_get_closest_point(map, to)
+		if snap != Vector3.ZERO or to.length() < 0.01:
+			to = Vector3(snap.x, 0, snap.z)
 	var pts: PackedVector3Array = NavigationServer3D.map_get_path(map, from, to, true)
 	if pts.size() < 2:
 		return [to]

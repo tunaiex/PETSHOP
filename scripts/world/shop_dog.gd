@@ -79,8 +79,30 @@ func _on_anim_done(n: StringName) -> void:
 
 ## Satış alanında rastgele bir nokta
 func _random_spot() -> Vector3:
+	# Köpeğin gövdesi (baş-kuyruk ~0,8 m) eşyalara taşmasın: her yönde en az 0,5 m boşluk olan bir nokta
 	var r: Rect2 = Shop.ROOM
-	return Vector3(_rng.randf_range(r.position.x + 0.6, r.end.x - 0.6), 0, _rng.randf_range(r.position.y + 0.6, r.end.y - 0.8))
+	var p := position
+	for i in 16:
+		p = Vector3(_rng.randf_range(r.position.x + 0.6, r.end.x - 0.6), 0, _rng.randf_range(r.position.y + 0.6, r.end.y - 0.8))
+		if _clear(p):
+			return p
+	return p
+
+
+func _clear(p: Vector3, radius: float = 0.5) -> bool:
+	var map: RID = get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) <= 0:
+		return true
+	var c: Vector3 = NavigationServer3D.map_get_closest_point(map, p)
+	if Vector2(c.x - p.x, c.z - p.z).length() > 0.05:
+		return false
+	for k in 8:
+		var a := TAU * k / 8.0
+		var q := p + Vector3(cos(a), 0, sin(a)) * radius
+		var cq: Vector3 = NavigationServer3D.map_get_closest_point(map, q)
+		if Vector2(cq.x - q.x, cq.z - q.z).length() > 0.05:
+			return false
+	return true
 
 
 func _process(delta: float) -> void:
@@ -102,6 +124,9 @@ func _process(delta: float) -> void:
 					_path.pop_front()
 				else:
 					var sp: float = WALK_SPEED * (0.95 if _ap and _ap.current_animation == "Walk" else 0.9)
+					# önünde müşteri varsa içinden geçme: bekle
+					if _someone_ahead(to / d):
+						sp = 0.0
 					position += to / d * min(d, sp * dt)
 					var want := Basis.looking_at(to / d, Vector3.UP)
 					transform.basis = transform.basis.orthonormalized().slerp(want, clamp(dt * 5.0, 0.0, 1.0))
@@ -115,12 +140,27 @@ func _process(delta: float) -> void:
 				_next()
 
 
+func _someone_ahead(dir: Vector3) -> bool:
+	var m: Node = shop.main if shop else null
+	if m == null:
+		return false
+	for c in m.customers:
+		if not is_instance_valid(c):
+			continue
+		var v: Vector3 = c.global_position - global_position
+		v.y = 0
+		var dist := v.length()
+		if dist < 0.65 and dist > 0.01 and v.dot(dir) / dist > 0.3:
+			return true
+	return false
+
+
 func _next() -> void:
 	var roll: float = _rng.randf()
-	if _state == "sit" or _state == "lie" or roll < 0.55:
+	if _state == "sit" or _state == "lie" or roll < 0.55 or not _clear(position, 0.45):
 		var p: Array = shop.path(position, _random_spot())
 		if p.size() >= 2:
-			_path = p.slice(1)
+			_path = p   # path() zaten başlangıç noktasını içermez; tamamı gezilebilir alanda
 			_state = "walk"
 			_play("Sniff" if _rng.randf() < 0.35 else "Walk")
 			return

@@ -476,8 +476,30 @@ func _inspection_result() -> void:
 		Game.notify.emit("Müfettiş %d sorun buldu (%s). Ceza: %d ₺" % [_issues.size(), ", ".join(_issues), fine], "bad")
 
 
-func _go(target: Vector3) -> void:
-	_path = shop.path(position, target)
+func _go(target: Vector3, exact: bool = false) -> void:
+	_path = shop.path(position, target if exact else _free_spot(target))
+
+
+## Durulacak nokta başka bir müşterinin bulunduğu ya da gittiği yerse yanına kay (iç içe girmesin)
+func _free_spot(target: Vector3) -> Vector3:
+	if main == null:
+		return target
+	var dir := target - position
+	dir.y = 0
+	var side := Vector3(-dir.z, 0, dir.x).normalized() if dir.length() > 0.05 else Vector3.RIGHT
+	for off in [0.0, 0.65, -0.65, 1.1, -1.1]:
+		var p: Vector3 = target + side * off
+		var taken := false
+		for o in main.customers:
+			if o == self or not is_instance_valid(o):
+				continue
+			var spot: Vector3 = o._path.back() if not o._path.is_empty() else o.position
+			if Vector2(spot.x - p.x, spot.z - p.z).length() < 0.6 or Vector2(o.position.x - p.x, o.position.z - p.z).length() < 0.6:
+				taken = true
+				break
+		if not taken:
+			return p
+	return target
 
 
 func _build_body() -> void:
@@ -1128,12 +1150,12 @@ func set_queue_slot(index: int) -> void:
 		return
 	if index == 0:
 		state = State.REGISTER
-		_go(shop.counter.register_point())
+		_go(shop.counter.register_point(), true)
 		if wait_time < wait_max * 0.6:
 			wait_time = wait_max * 0.6
 	else:
 		state = State.QUEUE
-		_go(shop.counter.queue_point(index - 1))
+		_go(shop.counter.queue_point(index - 1), true)
 
 
 func basket_value() -> int:
@@ -1286,7 +1308,8 @@ func _follow_path(delta: float) -> bool:
 		if bv.dot(dir) > 0.3 * _speed:
 			# aynı yöne yürüyor: geçmeye çalışma, arkasından mesafeyi koruyarak takip et
 			step = minf(step, maxf(0.0, dist - 0.62))
-		elif bv.length() < 0.05 or block.get_instance_id() < get_instance_id():
+		elif bv.dot(dir) < -0.3 * _speed or bv.length() < 0.05 or block.get_instance_id() < get_instance_id():
+			# karşıdan geliyorsa ikisi de sağa kayar; duran birine de yol verir
 			# duran birine ya da önceliği olan karşıdakine yol ver: yavaşla, sağından dolaş
 			var right := Vector3(-dir.z, 0, dir.x)
 			var slide := (right * 0.7 + away.normalized() * 0.3).normalized()
@@ -1294,19 +1317,50 @@ func _follow_path(delta: float) -> bool:
 			step *= 0.3
 	walk_vel = dir * (step / maxf(delta, 0.0001))
 	position += dir * step
+	_keep_apart()
 	var want := Basis.looking_at(dir, Vector3.UP)
 	transform.basis = transform.basis.orthonormalized().slerp(want, clamp(delta * 8.0, 0.0, 1.0))
 	return true
+
+
+## Kesin sınır: başka bir müşteriye ya da köpeğe 0,45 m'den fazla yaklaşma; yaklaştıysan geri çekil.
+## Geri çekilirken gezilebilir alanda kal (eşyanın içine itilme).
+func _keep_apart() -> void:
+	if main == null:
+		return
+	var push := Vector3.ZERO
+	var others: Array = main.customers.duplicate()
+	if shop and is_instance_valid(shop.dog):
+		others.append(shop.dog)
+	for o in others:
+		if o == self or not is_instance_valid(o):
+			continue
+		var v: Vector3 = global_position - o.global_position
+		v.y = 0
+		var d := v.length()
+		if d < 0.45:
+			push += (v / d if d > 0.001 else Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized()) * (0.45 - d)
+	if push == Vector3.ZERO:
+		return
+	var p := global_position + push * 0.6
+	var map: RID = get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) > 0:
+		var cp: Vector3 = NavigationServer3D.map_get_closest_point(map, p)
+		p = Vector3(cp.x, global_position.y, cp.z)
+	global_position = p
 
 
 ## Yürüme yönünde 0,8 m içinde, önümüzde duran ya da yürüyen bir müşteri
 func _blocker(dir: Vector3) -> Node3D:
 	if main == null:
 		return null
-	for o in main.customers:
+	var others: Array = main.customers.duplicate()
+	if shop and is_instance_valid(shop.dog):
+		others.append(shop.dog)
+	for o in others:
 		if o == self or not is_instance_valid(o):
 			continue
-		var v: Vector3 = o.position - position
+		var v: Vector3 = o.global_position - global_position
 		v.y = 0
 		var dist := v.length()
 		if dist > 0.01 and dist < 0.8 and v.dot(dir) / dist > 0.45:
