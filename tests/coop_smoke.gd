@@ -1,0 +1,90 @@
+extends SceneTree
+## Co-op duman testi: iki ayrı Godot kopyası.
+##   timeout 60 godot --headless --path . -s res://tests/coop_smoke.gd -- --host > host.log &
+##   timeout 50 godot --headless --path . -s res://tests/coop_smoke.gd -- --join 127.0.0.1 > client.log
+## Client sonunda "COOP_OK" ya da "COOP_FAIL <neden>" yazar.
+
+var _f := 0
+var _role := ""
+var _g: Node
+var _net: Node
+var _main: Node
+var _feed_sent := false
+var _food_before := -1.0
+var _t0 := 0
+var _last_print := 0
+
+
+func _initialize() -> void:
+	_g = root.get_node("Game")
+	_net = root.get_node("Net")
+	var args := OS.get_cmdline_user_args()
+	if "--host" in args:
+		_role = "host"
+		_g.new_game()
+		_main = load("res://scenes/main.tscn").instantiate()
+		root.add_child(_main)
+		current_scene = _main
+	elif "--join" in args:
+		_role = "client"
+
+
+func _process(_d: float) -> bool:
+	_f += 1
+	if _f == 1:
+		_t0 = Time.get_ticks_msec()
+	var ms := Time.get_ticks_msec() - _t0
+	var tick := ms - _last_print >= 1000
+	if tick:
+		_last_print = ms
+	if _role == "host":
+		if _f == 3:
+			_g.money = 12345
+			_g.add_furniture("kasa", 5.6, 3.3, -90.0)
+			var a: Dictionary = _g.add_furniture("akvaryum_kabin", -6.79, 0.16, 90.0)
+			var ids: Array = a.tanks if a.has("tanks") else [a.tank]
+			for id in ids:
+				var t: Dictionary = _g.tanks[int(id)]
+				t.food = 10.0
+				for n in 4:
+					t.fish.append(TankSim.new_fish("neon", 0.9))
+			_g.add_stock("yem", 10)
+			_g.employees = {"kasiyer": true, "bakimci": false}
+			_g.furniture_changed.emit()
+			_g.open_shop()
+			_main.sync_employees()
+			for n in 3:
+				_main.spawn_customer(false)
+			print("host: ", _net.host())
+		if tick and ms % 5000 < 1000:
+			print("host: para=", _g.money, " tank0_yem=", snappedf(float(_g.tanks[0].food), 0.1), " isimler=", _net.names)
+		return ms > 50000
+	# client
+	if _f == 2:
+		var args := OS.get_cmdline_user_args()
+		var i := args.find("--join")
+		_net.my_name = "Test"
+		print("join: ", _net.join(args[i + 1] if i + 1 < args.size() else "127.0.0.1"))
+	if tick:
+		var pup: Node = _net.get_node_or_null("Kuklalar")
+		var n: int = pup.get_child_count() if pup else 0
+		var cs := current_scene
+		print("client: sahne=", cs.scene_file_path if cs else "-", " kukla=", n, " para=", _g.money, " tank=", _g.tanks.size())
+		if cs and cs.scene_file_path == "res://scenes/main.tscn" and n >= 2 and not _feed_sent and _g.tanks.size() > 0:
+			_food_before = float(_g.tanks[0].food)
+			_net.request("feed", {"tank": 0, "pid": _feed_pid()})
+			_feed_sent = true
+		elif _feed_sent and float(_g.tanks[0].food) > _food_before + 1.0:
+			print("COOP_OK kukla=", n, " para=", _g.money, " yem ", snappedf(_food_before, 0.1), "->", snappedf(float(_g.tanks[0].food), 0.1))
+			return true
+	if ms > 40000:
+		print("COOP_FAIL zaman aşımı")
+		return true
+	return false
+
+
+func _feed_pid() -> String:
+	for pid in ProductDB.ids():
+		if str(ProductDB.get_product(pid).get("food", "")) != "" and int(_g.stock.get(pid, 0)) > 0:
+			return pid
+	return "yem"

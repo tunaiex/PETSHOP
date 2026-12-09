@@ -151,6 +151,7 @@ func _build_menu() -> void:
 	if has_save:
 		_menu_button("Devam Et", "Gün %d  ·  %s ₺" % [Game.day, _fmt(Game.money)], _continue, true)
 	_menu_button("Yeni Oyun", "", _new_game, not has_save)
+	_menu_button("Arkadaşa Katıl", "Co-op: aynı dükkânı birlikte işletin", _join_friend)
 	_menu_button("Ayarlar", "", _settings)
 	_menu_button("Emeği Geçenler", "", _credits)
 	if not OS.has_feature("mobile") and not OS.has_feature("web"):
@@ -186,6 +187,36 @@ func _go() -> void:
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.8)
 	tw.tween_callback(func(): get_tree().change_scene_to_file(GAME_SCENE))
+
+
+## Co-op: arkadaşının açtığı dükkâna bağlan (aynı ağda; adres arkadaşının oyun menüsünde yazar)
+func _join_friend() -> void:
+	var body := _open_panel("Arkadaşa Katıl")
+	body.add_child(_lbl("Arkadaşın oyun menüsünden 'Arkadaşla oyna' desin; orada yazan adresi gir.", 20, Color(0.85, 0.9, 0.93)))
+	var nm := LineEdit.new()
+	nm.placeholder_text = "Adın"
+	nm.text = Net.my_name
+	nm.custom_minimum_size = Vector2(420, 48)
+	body.add_child(nm)
+	var ip := LineEdit.new()
+	ip.placeholder_text = "Adres (ör. 192.168.1.23)"
+	ip.custom_minimum_size = Vector2(420, 48)
+	body.add_child(ip)
+	var info := _lbl("", 18, Color(0.95, 0.8, 0.5))
+	body.add_child(info)
+	Net.status_changed.connect(func(t: String): if is_instance_valid(info): info.text = t)
+	var go := Button.new()
+	go.text = "Bağlan"
+	go.custom_minimum_size = Vector2(200, 52)
+	go.pressed.connect(func():
+		if ip.text.strip_edges() == "":
+			info.text = "Adres yaz."
+			return
+		Net.my_name = nm.text.strip_edges() if nm.text.strip_edges() != "" else "Arkadaş"
+		var err := Net.join(ip.text)
+		if err != "":
+			info.text = err)
+	body.add_child(go)
 
 
 func _continue() -> void:

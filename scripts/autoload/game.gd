@@ -1330,6 +1330,8 @@ func _process(delta: float) -> void:
 			save_game()
 	if phase != "open" and phase != "closing":
 		return
+	if Net.is_client():
+		return   # co-op: zamanı ev sahibi yürütür
 	_accum += delta * time_scale
 	while _accum >= SECONDS_PER_MINUTE:
 		_accum -= SECONDS_PER_MINUTE
@@ -1762,6 +1764,8 @@ var _autosave_t := 0.0
 
 
 func save_game() -> bool:
+	if Net.is_client():
+		return false   # co-op: arkadaşın dükkânı, kendi kaydının üstüne yazılmaz
 	var text := JSON.stringify(to_dict())
 	var f := FileAccess.open(SAVE_TMP, FileAccess.WRITE)
 	if f == null:

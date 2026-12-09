@@ -145,6 +145,8 @@ func _update_checkout() -> void:
 
 
 func _process(delta: float) -> void:
+	if Net.is_client():
+		return   # co-op: müşteri, kasa ve gün sonu ev sahibinde
 	_update_checkout()
 	_spawn_viewers(delta)
 	if Game.phase == "open" and not _inspector_spawned and Game.events_today.has("inspector_at") and Game.minute >= int(Game.events_today.inspector_at):
@@ -214,6 +216,8 @@ func _morning_news() -> void:
 
 ## Çalışanları işe alım durumuna göre sahneye koyar ya da çıkarır.
 func sync_employees() -> void:
+	if Net.is_client():
+		return
 	for role in ["kasiyer", "bakimci"]:
 		var want: bool = Game.employees.get(role, false) and (role != "kasiyer" or shop.counter != null)
 		var have: bool = employees.has(role) and is_instance_valid(employees[role])

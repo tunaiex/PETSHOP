@@ -1267,6 +1267,13 @@ func _remove_rack_tank(aq: Aquarium) -> void:
 
 
 func _feed(body: VBoxContainer, aq: Aquarium, pid: String) -> void:
+	if Net.is_client():
+		Net.request("feed", {"tank": aq.tank_id, "pid": pid})
+		aq.play_feed()
+		if player:
+			player.hands.hold_food(pid)
+		close_panel()
+		return
 	var t: Dictionary = Game.tanks[aq.tank_id]
 	if Game.use_stock(pid):
 		var food: String = ProductDB.get_product(pid).food
@@ -1285,6 +1292,10 @@ func _feed(body: VBoxContainer, aq: Aquarium, pid: String) -> void:
 
 
 func _water_change(body: VBoxContainer, aq: Aquarium) -> void:
+	if Net.is_client():
+		Net.request("water", {"tank": aq.tank_id})
+		close_panel()
+		return
 	var t: Dictionary = Game.tanks[aq.tank_id]
 	if Game.use_stock("su_duzenleyici"):
 		TankSim.water_change(t)
@@ -2399,6 +2410,16 @@ func open_menu() -> void:
 	_btn(body, "Devam et", close_panel)
 	_btn(body, "Fiyat listesi (satış fiyatları)", open_prices)
 	_btn(body, "Nasıl oynanır?", show_help)
+	if not Net.is_online():
+		_btn(body, "Arkadaşla oyna (dükkânı aç)", func():
+			var err := Net.host()
+			if err != "":
+				toast(err, "bad")
+			else:
+				toast("Dükkân arkadaşlara açık. Arkadaşın başlık ekranında 'Arkadaşa Katıl' deyip şu adresi yazsın: %s" % ", ".join(Net.local_addresses()), "good")
+			close_panel())
+	elif Net.is_host():
+		body.add_child(_lbl("Co-op açık · Adres: %s · %d kişi" % [", ".join(Net.local_addresses()), Net.names.size()], 18, C_GOOD))
 	_btn(body, "Ayarlar (ses, grafik, kontrol)", open_settings)
 	_btn(body, "Yayıncı modu (Twitch)", open_streamer)
 	_btn(body, "Kaydet", func(): Game.save_game(); toast("Kaydedildi.", "good"))
