@@ -178,6 +178,12 @@ const ITEMS := {
 		"shelf": {"levels": [0.55], "width": 1.3, "depth": 0.5, "z": 0.0, "sides": 1, "cold": true},
 		"desc": "Üstten açılan dondurucu.",
 	},
+	"radyo": {
+		"name": "Dükkân radyosu", "price": 180, "cat": "dekor", "appeal": 1,
+		"glb": "res://assets/models/props/radyo.glb",
+		"size": Vector2(0.4, 0.3), "height": 0.32,
+		"desc": "Retro radyo: dokununca kanal değişir (Kapalı, Akustik, Lo-fi). Müzik dükkânın havasını değiştirir.",
+	},
 	"bakim_masasi": {
 		"name": "Bakım masası", "price": 650, "cat": "dekor", "appeal": 2,
 		"glb": "res://assets/models/bakim/bakim_masasi.glb",

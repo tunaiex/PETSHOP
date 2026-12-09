@@ -261,6 +261,55 @@ func queue_point(i: int) -> Vector3:
 	return to_global(Vector3(0.45 - 0.95 * (i + 1), 0, 0.85 + 0.12 * (i % 2)))
 
 
+# ------------------------------------------------------------------ Radyo
+## Kanal mobilya kaydında (entry.channel) tutulur: kayıtla saklanır, co-op'ta arkadaşa da gider.
+const RADIO := ["", "res://assets/sesler/radyo/kanal1_akustik.ogg", "res://assets/sesler/radyo/kanal2_lofi.ogg"]
+const RADIO_NAMES := ["Kapalı", "Kanal 1 · Akustik", "Kanal 2 · Lo-fi"]
+var _radio: AudioStreamPlayer3D
+var _radio_ch := -1
+var _radio_t := 0.0
+
+
+func _radio_entry() -> Dictionary:
+	return Game.furniture_by_uid(furniture_uid)
+
+
+func _radio_tick(delta: float) -> void:
+	_radio_t -= delta
+	if _radio_t > 0.0:
+		return
+	_radio_t = 0.5
+	var ch: int = int(_radio_entry().get("channel", 0)) % RADIO.size()
+	if ch == _radio_ch:
+		return
+	_radio_ch = ch
+	if _radio == null:
+		_radio = AudioStreamPlayer3D.new()
+		_radio.bus = "Muzik"
+		_radio.unit_size = 3.0
+		_radio.max_distance = 18.0
+		_radio.volume_db = -6.0
+		_radio.position = Vector3(0, 0.15, 0.05)
+		add_child(_radio)
+	if ch == 0 or not ResourceLoader.exists(RADIO[ch]):
+		_radio.stop()
+		return
+	var st: AudioStream = load(RADIO[ch])
+	if st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = true
+	_radio.stream = st
+	_radio.play()
+
+
+func radio_next() -> void:
+	var e := _radio_entry()
+	if e.is_empty():
+		return
+	e.channel = (int(e.get("channel", 0)) + 1) % RADIO.size()
+	_radio_t = 0.0
+	Sfx.play("click", -10.0)
+
+
 # ------------------------------------------------------------------ Bakım masası
 var groom_client: Node = null      ## masada bekleyen bakım müşterisi
 var _groom_dog: Node3D
@@ -313,7 +362,14 @@ func hide_groom_dog() -> void:
 	_groom_dog = null
 
 
+func _process(delta: float) -> void:
+	if type == "radyo":
+		_radio_tick(delta)
+
+
 func get_prompt() -> String:
+	if type == "radyo":
+		return "Radyo: %s · kanalı değiştir" % RADIO_NAMES[int(_radio_entry().get("channel", 0)) % RADIO.size()]
 	if type == "bakim_masasi" and Net.is_client():
 		if Net.remote_groom.has(furniture_uid):
 			return "Tırnak kes (%s bekliyor)" % String(TirnakOyunu.DOGS[Net.remote_groom[furniture_uid]].ad).get_slice(" (", 0)
@@ -339,6 +395,10 @@ func get_prompt() -> String:
 
 
 func interact(player: Node) -> void:
+	if type == "radyo":
+		radio_next()
+		player.hud.toast("Radyo: %s" % RADIO_NAMES[int(_radio_entry().get("channel", 0)) % RADIO.size()], "info")
+		return
 	if type == "market_arabasi" and not cart_available():
 		return
 	if Net.is_client() and type == "kasa":

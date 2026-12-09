@@ -12,9 +12,10 @@ static var fps_cap: int = 60
 static var vol_sfx: float = 1.0         ## efektler (kasa, kapı, hayvan sesleri)
 static var vol_amb: float = 0.8         ## ortam (sokak, akvaryum fokurtusu, yağmur, kalabalık)
 static var vol_voice: float = 1.0       ## müşteri konuşmaları
+static var vol_music: float = 0.7       ## dükkân radyosu
 static var show_goals: bool = true      ## sol üstteki görev listesi
 static var _loaded := false
-const BUSES := ["Efekt", "Ortam", "Konusma"]
+const BUSES := ["Efekt", "Ortam", "Konusma", "Muzik"]
 
 
 static func load_settings() -> void:
@@ -30,6 +31,7 @@ static func load_settings() -> void:
 		vol_sfx = float(cf.get_value("ses", "efekt", vol_sfx))
 		vol_amb = float(cf.get_value("ses", "ortam", vol_amb))
 		vol_voice = float(cf.get_value("ses", "konusma", vol_voice))
+		vol_music = float(cf.get_value("ses", "muzik", vol_music))
 		show_goals = bool(cf.get_value("arayuz", "gorevler", show_goals))
 	elif OS.has_feature("mobile"):
 		quality = 0
@@ -44,6 +46,7 @@ static func save_settings() -> void:
 	cf.set_value("ses", "efekt", vol_sfx)
 	cf.set_value("ses", "ortam", vol_amb)
 	cf.set_value("ses", "konusma", vol_voice)
+	cf.set_value("ses", "muzik", vol_music)
 	cf.set_value("arayuz", "gorevler", show_goals)
 	cf.save(PATH)
 
@@ -98,6 +101,7 @@ static func build_ui(body: VBoxContainer, tree: SceneTree, lbl: Callable, rebuil
 	slider.call("Efektler", 0.0, 1.0, vol_sfx, 0.05, func(v): vol_sfx = v)
 	slider.call("Ortam sesleri", 0.0, 1.0, vol_amb, 0.05, func(v): vol_amb = v)
 	slider.call("Müşteri konuşmaları", 0.0, 1.0, vol_voice, 0.05, func(v): vol_voice = v)
+	slider.call("Radyo (müzik)", 0.0, 1.0, vol_music, 0.05, func(v): vol_music = v)
 	body.add_child(lbl.call("KONTROL", 16, Color(1.0, 0.75, 0.25)))
 	slider.call("Bakış hassasiyeti", 0.4, 2.0, sensitivity, 0.05, func(v): sensitivity = v)
 	body.add_child(lbl.call("GRAFİK", 16, Color(1.0, 0.75, 0.25)))
@@ -134,6 +138,7 @@ static func apply(tree: SceneTree) -> void:
 	_set_bus("Efekt", vol_sfx)
 	_set_bus("Ortam", vol_amb)
 	_set_bus("Konusma", vol_voice)
+	_set_bus("Muzik", vol_music)
 	Engine.max_fps = fps_cap
 	var vp := tree.root.get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][clampi(quality, 0, 3)]
