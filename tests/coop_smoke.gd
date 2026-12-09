@@ -53,6 +53,7 @@ func _process(_d: float) -> bool:
 				for n in 4:
 					t.fish.append(TankSim.new_fish("neon", 0.9))
 			_g.add_stock("yem", 10)
+			_g.receive_boxes([{"uid": 4242, "pid": "yem", "n": 6}])
 			var r: Dictionary = _g.add_furniture("reyon", 2.6, 1.2, 0.0)
 			for pid in ProductDB.ids():
 				_g.add_stock(pid, 30)
@@ -103,9 +104,14 @@ func _process(_d: float) -> bool:
 			_g.use_stock(_feed_pid())
 			_g.money -= 500
 			_g.add_furniture("reyon", 0.6, -0.2, 0.0)
+			# arkadaş kapıdaki koliyi kucağına alır: ev sahibi artık o koliyi görmemeli (ikilenme yok)
+			for b in _g.boxes.duplicate():
+				if int(b.uid) == 4242:
+					_g.boxes.erase(b)
+					_g.carrying = b
 			_feed_sent = true
 		elif _feed_sent and _sell_stage == 0 and "--talk" not in OS.get_cmdline_user_args() and _g.furniture.size() >= 3 and _host_seen():
-			print("COOP_OK kukla=", n, " para=", _g.money, " yem ", snappedf(_food_before, 0.1), "->", snappedf(float(_g.tanks[0].food), 0.1))
+			print("COOP_OK koli ev sahibinden düştü; kukla=", n, " para=", _g.money, " yem ", snappedf(_food_before, 0.1), "->", snappedf(float(_g.tanks[0].food), 0.1))
 			if "--sell" not in OS.get_cmdline_user_args():
 				return true
 			_sell_stage = 1
@@ -146,7 +152,8 @@ func _host_seen() -> bool:
 	for f in b.get("furniture", []):
 		if str(f.get("type", "")) == "reyon":
 			has_reyon = true
-	return has_reyon and float(b.tanks[0].food) > _food_before + 1.0
+	var box_gone := (b.get("boxes", []) as Array).all(func(x): return int(x.get("uid", 0)) != 4242)
+	return has_reyon and box_gone and float(b.tanks[0].food) > _food_before + 1.0
 
 
 func _feed_pid() -> String:

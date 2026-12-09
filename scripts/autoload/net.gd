@@ -116,7 +116,7 @@ func _on_peer_connected(id: int) -> void:
 	print("net: peer_connected ", id)
 	_long_timeout(id)
 	if is_host():
-		_receive_snapshot.rpc_id(id, Game.to_dict(), _extra())
+		_receive_snapshot.rpc_id(id, _shared_dict(), _extra())
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -192,7 +192,7 @@ func _receive_snapshot(d: Dictionary, extra: Dictionary) -> void:
 	var target := d
 	if not first:
 		# Henüz gönderilmemiş yerel değişiklik varsa kaybolmasın: gelen kaydın üstüne birleştir
-		var cur := Game.to_dict()
+		var cur := _shared_dict()
 		if cur != _base:
 			target = merge(_base, cur, d) as Dictionary
 	_base = d.duplicate(true)
@@ -221,14 +221,14 @@ func _receive_time(minute: float, ph: String, ts: float, nm: Dictionary) -> void
 func _push_changes(base: Dictionary, mine: Dictionary) -> void:
 	if not is_host():
 		return
-	var merged: Dictionary = merge(base, mine, Game.to_dict())
+	var merged: Dictionary = merge(base, mine, _shared_dict())
 	_apply_full(merged, {})
 	_last_hash = 0   # bir sonraki adımda herkese yeni durum gitsin
 	_send_state()
 
 
 func _send_state() -> void:
-	var d := Game.to_dict()
+	var d := _shared_dict()
 	var h := var_to_str(d).hash()
 	if h != _last_hash:
 		_last_hash = h
@@ -240,10 +240,20 @@ func _send_state() -> void:
 func _push_if_changed() -> void:
 	if _base.is_empty():
 		return
-	var cur := Game.to_dict()
+	var cur := _shared_dict()
 	if cur != _base:
 		_push_changes.rpc_id(1, _base, cur)
 		_base = cur.duplicate(true)
+
+
+## Paylaşılan kayıt: bu oyuncunun kucağındaki koli "kapıdaki koliler"den çıkarılır; böylece
+## öbür oyuncu aynı koliyi alamaz (ikilenmez). Koli bırakılınca ya da depoya konunca normal akar.
+func _shared_dict() -> Dictionary:
+	var d := Game.to_dict()
+	if not Game.carrying.is_empty():
+		var uid = Game.carrying.get("uid", null)
+		d.boxes = (d.boxes as Array).filter(func(b): return b.get("uid", -1) != uid)
+	return d
 
 
 ## Kaydı oyuna uygula; yalnızca değişen kısımlar için sinyal yay (akvaryumlar boşuna yeniden kurulmasın).
@@ -440,7 +450,9 @@ func _npc_payload(main: Node) -> Array:
 	var out: Array = []
 	for c in main.customers:
 		if is_instance_valid(c) and c.is_inside_tree():
-			out.append(["m_%d" % c.get_instance_id(), str(c.appearance_path), c.global_position, c.rotation.y, _anim_of(c), _prop_xf(c.carry.crate), _prop_xf(c.carry.paper)])
+			var chat_tag = c.get("_chat_tag")
+			var chat: String = str(chat_tag.text) if chat_tag is Label3D and chat_tag.visible else ""
+			out.append(["m_%d" % c.get_instance_id(), str(c.appearance_path), c.global_position, c.rotation.y, _anim_of(c), _prop_xf(c.carry.crate), _prop_xf(c.carry.paper), null, str(c.profile.title) if str(c.twitch_user) != "" else "", chat])
 	for b in _buyers(main):
 		if is_instance_valid(b) and str(b.model_path) != "":
 			out.append(["a_%d" % b.get_instance_id(), str(b.model_path), b.global_position, b.rotation.y, _anim_of_ap(b.get("_ap"))])
@@ -478,6 +490,9 @@ func _talk_payload(main: Node) -> Dictionary:
 	for c in main.customers:
 		if is_instance_valid(c) and not (c.question as Dictionary).is_empty():
 			out["m_%d" % c.get_instance_id()] = {"kind": "question", "title": str(c.profile.title), "text": str(c.question.text), "options": c.question.options}
+	for c in main.customers:
+		if is_instance_valid(c) and c.kind == "child" and float(c.get("_tapping")) > 0.0:
+			out["m_%d" % c.get_instance_id()] = {"kind": "child", "title": "Çocuk"}
 	for b in _buyers(main):
 		if b.talk_ready():
 			out["a_%d" % b.get_instance_id()] = {"kind": "adoption", "title": str(b.applicant.get("name", "Aile")), "applicant": b.applicant}
@@ -530,6 +545,8 @@ func _receive_puppets(players: Array, npcs: Array) -> void:
 		var p := _show_puppet(n[0], n[1], n[2], n[3], n[4], "")
 		if p and n.size() > 6:
 			p.props(n[5], n[6], n[7] if n.size() > 7 else null)
+		if p and n.size() > 9:
+			p.tags(str(n[8]), str(n[9]))
 	var root := get_node_or_null("Kuklalar")
 	if root:
 		for c in root.get_children():
@@ -596,6 +613,11 @@ func _request(action: String, args: Dictionary) -> void:
 			var q: Dictionary = c.question
 			var ok: bool = c.answer_question(int(args.get("idx", -1)))
 			_talk_result.rpc_id(multiplayer.get_remote_sender_id(), {"toast": ("Doğru! " if ok else "Yanlış. ") + str(q.get("explain", "")), "ok": ok})
+		"child":
+			var ch = instance_from_id(int(str(args.get("key", "m_0")).substr(2)))
+			if ch != null and is_instance_valid(ch) and ch.kind == "child":
+				ch.interact(main.player if main else null)
+				Game.notify.emit("%s çocuğu uyardı." % who, "info")
 		"adopt":
 			var b = instance_from_id(int(str(args.get("key", "a_0")).substr(2)))
 			if b == null or not is_instance_valid(b) or not b.talk_ready():
@@ -659,6 +681,9 @@ func open_talk(key: String) -> void:
 		main.hud.open_remote_question(key, t)
 	elif str(t.kind) == "adoption":
 		main.hud.open_remote_adoption(key, t)
+	elif str(t.kind) == "child":
+		request("child", {"key": key})
+		main.hud.toast("Çocuğu uyardın.", "info")
 
 
 @rpc("authority", "call_remote", "reliable")

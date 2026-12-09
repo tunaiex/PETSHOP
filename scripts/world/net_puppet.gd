@@ -25,7 +25,12 @@ func setup(model: String, label: String) -> void:
 			var t: Dictionary = Net.remote_talk.get(key, {})
 			if t.is_empty():
 				return ""
-			return ("%s: Soruyu cevapla" if str(t.kind) == "question" else "%s: başvurusuna bak") % str(t.title),
+			match str(t.kind):
+				"question":
+					return "%s: Soruyu cevapla" % str(t.title)
+				"child":
+					return "Çocuğu uyar"
+			return "%s: başvurusuna bak" % str(t.title),
 		func(_p): Net.open_talk(key))
 	if label != "":
 		var l := Label3D.new()
@@ -47,6 +52,36 @@ var _paper_to = null
 
 
 var _box: Node3D
+var _name_l: Label3D
+var _chat_l: Label3D
+
+
+## Twitch izleyici müşterinin adı ve sohbet yazısı (ev sahibinde görünenin aynısı)
+func tags(nm: String, chat: String) -> void:
+	if nm != "" and _name_l == null:
+		_name_l = Label3D.new()
+		_name_l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_name_l.font_size = 30
+		_name_l.pixel_size = 0.0026
+		_name_l.outline_size = 8
+		_name_l.position = Vector3(0, 2.0, 0)
+		add_child(_name_l)
+	if _name_l:
+		_name_l.text = nm
+		_name_l.visible = nm != ""
+	if chat != "" and _chat_l == null:
+		_chat_l = Label3D.new()
+		_chat_l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_chat_l.font_size = 26
+		_chat_l.pixel_size = 0.0024
+		_chat_l.outline_size = 8
+		_chat_l.width = 600
+		_chat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_chat_l.position = Vector3(0, 2.15, 0)
+		add_child(_chat_l)
+	if _chat_l:
+		_chat_l.text = chat
+		_chat_l.visible = chat != ""
 
 
 func props(crate_xf, paper_xf, box_xf = null) -> void:
