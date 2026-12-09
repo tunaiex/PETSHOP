@@ -19,6 +19,14 @@ func setup(model: String, label: String) -> void:
 		add_child(inst)
 		_anim = RocketboxAnim.setup(inst, RandomNumberGenerator.new())
 	MeshKit.person_shadow(self)
+	var key := str(name)
+	Interactable.create(self, Vector3(0.7, 1.7, 0.7), Vector3(0, 0.85, 0),
+		func():
+			var t: Dictionary = Net.remote_talk.get(key, {})
+			if t.is_empty():
+				return ""
+			return ("%s: Soruyu cevapla" if str(t.kind) == "question" else "%s: başvurusuna bak") % str(t.title),
+		func(_p): Net.open_talk(key))
 	if label != "":
 		var l := Label3D.new()
 		l.text = label

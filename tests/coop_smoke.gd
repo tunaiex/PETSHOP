@@ -13,6 +13,7 @@ var _feed_sent := false
 var _food_before := -1.0
 var _t0 := 0
 var _sell_stage := 0
+var _talk_key := ""
 var _money_before := 0
 var _shot_wait := 0
 var _last_print := 0
@@ -63,6 +64,8 @@ func _process(_d: float) -> bool:
 			_main.sync_employees()
 			for n in 3:
 				_main.spawn_customer(false)
+			if "--talk" in OS.get_cmdline_user_args():
+				_main.customers[0].question = {"text": "Neon balığı kaç derecede yaşar?", "options": ["18", "26"], "answer": 1, "explain": "Tropikal: 24-27 °C."}
 			print("host: ", _net.host())
 			_main.player.global_position = Vector3(3.4, 0.05, 1.6)   # ev sahibi kasanın yanında
 			_main.player.rotation.y = -PI * 0.5
@@ -101,11 +104,21 @@ func _process(_d: float) -> bool:
 			_g.money -= 500
 			_g.add_furniture("reyon", 0.6, -0.2, 0.0)
 			_feed_sent = true
-		elif _feed_sent and _sell_stage == 0 and _g.furniture.size() >= 3 and _host_seen():
+		elif _feed_sent and _sell_stage == 0 and "--talk" not in OS.get_cmdline_user_args() and _g.furniture.size() >= 3 and _host_seen():
 			print("COOP_OK kukla=", n, " para=", _g.money, " yem ", snappedf(_food_before, 0.1), "->", snappedf(float(_g.tanks[0].food), 0.1))
 			if "--sell" not in OS.get_cmdline_user_args():
 				return true
 			_sell_stage = 1
+		if "--talk" in OS.get_cmdline_user_args() and _sell_stage == 0 and cs and cs.scene_file_path == "res://scenes/main.tscn":
+			for k in _net.remote_talk:
+				if str(_net.remote_talk[k].kind) == "question":
+					print("client: soru göründü: ", _net.remote_talk[k].text)
+					_talk_key = k
+					_net.request("answer", {"key": k, "idx": 1})
+					_sell_stage = 5
+		elif _sell_stage == 5 and not _net.remote_talk.has(_talk_key):
+			print("COOP_TALK_OK soru ev sahibinde cevaplandı")
+			return true
 		if _sell_stage == 1 and _net.remote_register:
 			_money_before = int(_net._base.money)
 			_net.request("sell", {})
@@ -114,7 +127,7 @@ func _process(_d: float) -> bool:
 		elif _sell_stage == 2 and int(_net._base.money) > _money_before:
 			print("COOP_SELL_OK para ", _money_before, "->", int(_net._base.money))
 			return true
-	if ms > (160000 if "--shot" in OS.get_cmdline_user_args() or "--sell" in OS.get_cmdline_user_args() else 40000):
+	if ms > (160000 if "--shot" in OS.get_cmdline_user_args() or "--sell" in OS.get_cmdline_user_args() or "--talk" in OS.get_cmdline_user_args() else 40000):
 		print("COOP_FAIL zaman aşımı")
 		return true
 	return false

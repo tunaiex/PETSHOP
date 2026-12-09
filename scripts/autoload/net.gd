@@ -28,6 +28,8 @@ var _state_t := 0.0
 var _pending_snapshot: Dictionary = {}
 var remote_register := false     ## client: ev sahibinin kasasında satış bekleyen müşteri var
 var remote_groom := {}           ## client: bakım masası uid -> köpek anahtarı (bekleyen müşteri)
+var remote_talk := {}            ## client: kukla anahtarı -> konuşma (soru / sahiplendirme)
+var remote_complaint := {}       ## client: kasadaki şikâyetçi (varsa)
 
 
 func is_online() -> bool:
@@ -385,7 +387,7 @@ func _process(delta: float) -> void:
 			if is_host():
 				_players[1] = [me, main.player.rotation.y]
 				_receive_puppets.rpc(_players_payload(), _npc_payload(main))
-				_receive_tasks.rpc(_register_waiting(main), _groom_waiting(main))
+				_receive_tasks.rpc(_register_waiting(main), _groom_waiting(main), _talk_payload(main), _complaint_payload(main))
 			else:
 				_send_player.rpc_id(1, me, main.player.rotation.y)
 	if is_host():
@@ -426,6 +428,9 @@ func _npc_payload(main: Node) -> Array:
 	for c in main.customers:
 		if is_instance_valid(c) and c.is_inside_tree():
 			out.append(["m_%d" % c.get_instance_id(), str(c.appearance_path), c.global_position, c.rotation.y, _anim_of(c)])
+	for b in _buyers(main):
+		if is_instance_valid(b) and str(b.model_path) != "":
+			out.append(["a_%d" % b.get_instance_id(), str(b.model_path), b.global_position, b.rotation.y, _anim_of_ap(b.get("_ap"))])
 	for role_name in main.employees:
 		var e: Node3D = main.employees[role_name]
 		if is_instance_valid(e):
@@ -447,9 +452,42 @@ func _groom_waiting(main: Node) -> Dictionary:
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _receive_tasks(register: bool, groom: Dictionary) -> void:
+func _receive_tasks(register: bool, groom: Dictionary, talk: Dictionary, complaint: Dictionary) -> void:
 	remote_register = register
 	remote_groom = groom
+	remote_talk = talk
+	remote_complaint = complaint
+
+
+## Arkadaşın konuşabileceği kişiler: soru soran müşteriler ve başvurusu bekleyen aileler
+func _talk_payload(main: Node) -> Dictionary:
+	var out := {}
+	for c in main.customers:
+		if is_instance_valid(c) and not (c.question as Dictionary).is_empty():
+			out["m_%d" % c.get_instance_id()] = {"kind": "question", "title": str(c.profile.title), "text": str(c.question.text), "options": c.question.options}
+	for b in _buyers(main):
+		if b.talk_ready():
+			out["a_%d" % b.get_instance_id()] = {"kind": "adoption", "title": str(b.applicant.get("name", "Aile")), "applicant": b.applicant}
+	return out
+
+
+func _complaint_payload(main: Node) -> Dictionary:
+	var c: Node = main.customer_at_register()
+	if c == null or c.kind != "complainer":
+		return {}
+	return {"title": str(c.profile.title), "species": str(c.complaint.get("species", "")), "amount": int(c.complaint.get("amount", 0))}
+
+
+func _buyers(main: Node) -> Array:
+	var out: Array = []
+	for n in main.shop.get_children():
+		if n.has_method("talk_ready") and n.has_method("propose"):
+			out.append(n)
+	return out
+
+
+func _anim_of_ap(ap) -> String:
+	return str(ap.current_animation) if ap is AnimationPlayer else ""
 
 
 func _anim_of(n: Node) -> String:
@@ -528,6 +566,26 @@ func _request(action: String, args: Dictionary) -> void:
 			var price: int = c.basket_value()
 			main.complete_sale(c, price)
 			Game.notify.emit("%s sattı: +%d ₺" % [who, price], "good")
+		"answer":
+			var c = instance_from_id(int(str(args.get("key", "m_0")).substr(2)))
+			if c == null or not is_instance_valid(c) or (c.get("question") as Dictionary).is_empty():
+				return
+			var q: Dictionary = c.question
+			var ok: bool = c.answer_question(int(args.get("idx", -1)))
+			_talk_result.rpc_id(multiplayer.get_remote_sender_id(), {"toast": ("Doğru! " if ok else "Yanlış. ") + str(q.get("explain", "")), "ok": ok})
+		"adopt":
+			var b = instance_from_id(int(str(args.get("key", "a_0")).substr(2)))
+			if b == null or not is_instance_valid(b) or not b.talk_ready():
+				return
+			var applicant: Dictionary = b.applicant
+			var res: Dictionary = b.propose(int(args.get("slot", -1)))
+			_talk_result.rpc_id(multiplayer.get_remote_sender_id(), {"match": res, "applicant": applicant})
+		"complaint":
+			if main == null:
+				return
+			var cc: Node = main.customer_at_register()
+			if cc and cc.kind == "complainer":
+				main.resolve_complaint(cc, bool(args.get("refund", true)))
 		"groom":
 			if main == null:
 				return
@@ -553,6 +611,31 @@ func _request(action: String, args: Dictionary) -> void:
 			TankSim.water_change(Game.tanks[tid2])
 			Game.tank_changed.emit(tid2)
 			Game.notify.emit("%s Tank %d'in suyunu değiştirdi." % [who, tid2 + 1], "info")
+
+
+## Ev sahibinden konuşma sonucu (yalnız isteyen arkadaşa)
+@rpc("authority", "call_remote", "reliable")
+func _talk_result(r: Dictionary) -> void:
+	var main := _main()
+	if main == null or main.hud == null:
+		return
+	if r.has("match"):
+		if not (r.match as Dictionary).is_empty():
+			main.hud._show_match_result(r.match, r.applicant)
+	elif r.has("toast"):
+		main.hud.toast(str(r.toast), "good" if bool(r.get("ok", false)) else "bad")
+
+
+## Arkadaş bir kuklayla konuşmak isteyince (soru / başvuru) ilgili ekranı aç
+func open_talk(key: String) -> void:
+	var main := _main()
+	if main == null or not remote_talk.has(key):
+		return
+	var t: Dictionary = remote_talk[key]
+	if str(t.kind) == "question":
+		main.hud.open_remote_question(key, t)
+	elif str(t.kind) == "adoption":
+		main.hud.open_remote_adoption(key, t)
 
 
 @rpc("authority", "call_remote", "reliable")

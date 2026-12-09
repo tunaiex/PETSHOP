@@ -3043,3 +3043,54 @@ func open_grooming(dog_key: String, on_done: Callable = Callable()) -> void:
 		get_tree().create_timer(1.6).timeout.connect(func():
 			if _panel == g:
 				close_panel()))
+
+
+# ------------------------------------------------------------------ Co-op: arkadaşın konuşma ekranları
+## Müşteriler ev sahibinde yaşar; arkadaş aynı soruları ve başvuruları burada görür, kararı ev sahibine gider.
+func open_remote_question(key: String, t: Dictionary) -> void:
+	var body := _open("%s soruyor" % str(t.title), 720)
+	var l := _lbl("“%s”" % str(t.text), 23, Color(0.95, 0.9, 0.7))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 660
+	body.add_child(l)
+	for i in (t.options as Array).size():
+		_btn(body, str(t.options[i]), func():
+			Net.request("answer", {"key": key, "idx": i})
+			close_panel())
+
+
+func open_remote_adoption(key: String, t: Dictionary) -> void:
+	var body := _open("Sahiplendirme Başvurusu", 1180)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	body.add_child(row)
+	row.add_child(_applicant_card(t.applicant))
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(right)
+	right.add_child(_lbl("Bu aileye en uygun dostu öner.", 17, Color(0.8, 0.86, 0.9)))
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 470)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(sc)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	sc.add_child(grid)
+	for i in Game.KENNEL_COUNT:
+		var k: Dictionary = Game.kennels[i]
+		if k.is_empty():
+			continue
+		grid.add_child(_pet_card(k, func():
+			Net.request("adopt", {"key": key, "slot": i})
+			close_panel()))
+
+
+func open_remote_complaint(c: Dictionary) -> void:
+	var body := _open("Şikâyet: %s" % str(c.title), 720)
+	var l := _lbl("“Dün sizden aldığım %s eve varmadan öldü! Paramı geri istiyorum: %d ₺”" % [FishDB.display_name(str(c.species)), int(c.amount)], 22, Color(0.95, 0.9, 0.7))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 660
+	body.add_child(l)
+	var row := _row(body)
+	_btn(row, "Parasını iade et (-%d ₺)" % int(c.amount), func(): Net.request("complaint", {"refund": true}); close_panel())
+	_btn(row, "Reddet", func(): Net.request("complaint", {"refund": false}); close_panel())

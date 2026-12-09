@@ -196,8 +196,8 @@ func is_leashed() -> bool:
 # ------------------------------------------------------------------ Satın almaya gelen müşteri
 
 func _process(delta: float) -> void:
-	if shop == null or Game.phase != "open":
-		return
+	if shop == null or Game.phase != "open" or Net.is_client():
+		return   # co-op: sahiplendirme aileleri yalnız ev sahibinde gelir (arkadaşta kukla)
 	if _buyer and is_instance_valid(_buyer):
 		return
 	var full: Array = []
@@ -322,6 +322,7 @@ class KennelBuyer:
 	var _wait_t: float = 0.0
 	var _mark: Label3D
 	var _decided := false
+	var model_path := ""
 
 	func setup(r: PetKennels, s: int, rng: RandomNumberGenerator) -> void:
 		room = r
@@ -334,7 +335,8 @@ class KennelBuyer:
 			if ResourceLoader.exists(p):
 				pool.append(p)
 		if not pool.is_empty():
-			var m: Node3D = (load(pool[rng.randi_range(0, pool.size() - 1)]) as PackedScene).instantiate()
+			model_path = pool[rng.randi_range(0, pool.size() - 1)]
+			var m: Node3D = (load(model_path) as PackedScene).instantiate()
 			m.rotation.y = PI
 			add_child(m)
 			_ap = RocketboxAnim.setup(m, rng)
@@ -361,6 +363,9 @@ class KennelBuyer:
 		_mark.visible = false
 		add_child(_mark)
 		Interactable.create(self, Vector3(0.7, 1.7, 0.7), Vector3(0, 0.85, 0), get_prompt, interact)
+
+	func talk_ready() -> bool:
+		return _state == "look" and not _decided
 
 	func get_prompt() -> String:
 		if _state == "look" and not _decided:

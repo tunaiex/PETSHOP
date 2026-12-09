@@ -325,6 +325,8 @@ func get_prompt() -> String:
 	if type == "market_arabasi" and not cart_available():
 		return "Market arabası kullanımda"
 	if type == "kasa" and Net.is_client():
+		if not Net.remote_complaint.is_empty():
+			return "Kasa: Şikâyeti dinle"
 		return "Kasa: müşteriye sat" if Net.remote_register else "Kasa tezgâhı (bekleyen müşteri yok)"
 	if type == "kasa":
 		var wc: Customer = main.customer_at_register() if main else null
@@ -340,6 +342,9 @@ func interact(player: Node) -> void:
 	if type == "market_arabasi" and not cart_available():
 		return
 	if Net.is_client() and type == "kasa":
+		if not Net.remote_complaint.is_empty():
+			player.hud.open_remote_complaint(Net.remote_complaint)
+			return
 		if Net.remote_register:
 			Net.request("sell", {})
 			player.hud.toast("Satış yapıldı (ev sahibinin kasası)", "good")
