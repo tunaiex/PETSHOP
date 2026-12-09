@@ -1278,6 +1278,11 @@ func _leave() -> void:
 	_path.append(shop.outside + Vector3(_rng.randf_range(-6, 6), 0, 0))
 
 
+## Ödeme alınabilir mi: kasada ve yürümüyor (kısa bir jest/el hareketi ödemeyi engellemez)
+func can_pay() -> bool:
+	return state == State.REGISTER and _path.is_empty()
+
+
 func is_waiting_at_register() -> bool:
 	return state == State.REGISTER and _path.is_empty() and (not carry.crate or (carry.desk and _gesture <= 0))
 

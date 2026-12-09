@@ -225,4 +225,4 @@ func restore() -> void:
 			if is_instance_valid(prop):
 				prop.show()
 	if is_instance_valid(counter):
-		counter.set_sale_display("AEGEAN\nKasa hazır")
+		counter.set_sale_display("MY LITTLE PETSHOP\nKasa hazır")

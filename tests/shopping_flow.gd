@@ -85,7 +85,7 @@ func _process(_dt: float) -> bool:
 		checkout_actions += 1
 		if checkout_actions == steps.size():
 			if not shopper.carry.paid or game.money <= before:
-				return fail_test("Ödeme")
+				return fail_test("Ödeme (ödendi=%s para %d->%d kasada=%s sepet=%d)" % [shopper.carry.paid, before, game.money, shopper.is_waiting_at_register(), shopper.basket.size()] + " durum=%d yol=%d sepet_var=%s tezgah=%s jest=%.2f" % [shopper.state, shopper._path.size(), shopper.carry.crate != null, shopper.carry.desk, shopper._gesture])
 			var paid_once: int = game.money
 			main.complete_sale(shopper,100)
 			if game.money != paid_once:

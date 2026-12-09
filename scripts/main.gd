@@ -380,7 +380,7 @@ func find_fish(tank: int, uid: int) -> Dictionary:
 
 ## Satışı tamamlar: balıkları tanktan çıkarır, ürünleri stoktan düşer, parayı ekler.
 func complete_sale(c: Customer, price: int) -> void:
-	if not is_instance_valid(c) or c.carry.paid or not c.is_waiting_at_register():
+	if not is_instance_valid(c) or c.carry.paid or not c.can_pay():
 		return
 	c.validate_basket()
 	if c.twitch_user != "":

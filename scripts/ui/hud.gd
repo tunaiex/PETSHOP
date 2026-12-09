@@ -2140,7 +2140,7 @@ func _counter_action(line: String) -> void:
 		return
 	var session := _counter_sale
 	var c: Customer = session.customer
-	if session.busy or not is_instance_valid(c) or not c.is_waiting_at_register():
+	if session.busy or not is_instance_valid(c) or not c.can_pay():
 		return
 	if session.step != COUNTER_SALE.Step.PAY:
 		session.advance()
@@ -2166,7 +2166,7 @@ func _close_counter_sale() -> void:
 
 
 func _finish_sale(c: Customer, price: int, line: String) -> void:
-	if not is_instance_valid(c) or not c.is_waiting_at_register() or c.carry.paid:
+	if not is_instance_valid(c) or not c.can_pay() or c.carry.paid:
 		close_panel()
 		return
 	var previous := c.basket.size()

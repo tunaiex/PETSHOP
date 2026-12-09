@@ -26,7 +26,7 @@ func setup(model: Node3D) -> void:
 	var badge := MeshKit.cylinder(self,.064,.005,Vector3(0,1.263,-.167),MeshKit.mat(Color("21647b"),.85),32)
 	badge.rotation.x = PI/2
 	var emblem := Label3D.new()
-	emblem.text = "● ● ●\nAEGEAN\nPET SHOP"
+	emblem.text = "● ● ●\nMY LITTLE\nPETSHOP"
 	emblem.pixel_size = .00051
 	emblem.font_size = 20
 	emblem.line_spacing = -4
