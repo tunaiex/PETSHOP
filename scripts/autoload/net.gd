@@ -97,6 +97,7 @@ func _connect_signals() -> void:
 
 func _on_peer_connected(id: int) -> void:
 	print("net: peer_connected ", id)
+	_long_timeout(id)
 	if is_host():
 		_receive_snapshot.rpc_id(id, Game.to_dict(), _extra())
 		_struct_sig = ""
@@ -115,7 +116,19 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected() -> void:
 	print("net: connected_to_server")
+	_long_timeout(1)
 	_hello.rpc_id(1, my_name)
+
+
+## Dükkân sahnesi yüklenirken oyun birkaç saniye (zayıf telefonda daha uzun) donabilir; bu sırada
+## bağlantı düşmesin diye zaman aşımını uzat (en fazla 90 sn).
+func _long_timeout(id: int) -> void:
+	var mp := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if mp == null:
+		return
+	var pp := mp.get_peer(id)
+	if pp:
+		pp.set_timeout(64, 30000, 90000)
 
 
 func _on_failed() -> void:

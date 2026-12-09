@@ -12,6 +12,7 @@ var _main: Node
 var _feed_sent := false
 var _food_before := -1.0
 var _t0 := 0
+var _shot_wait := 0
 var _last_print := 0
 
 
@@ -56,9 +57,11 @@ func _process(_d: float) -> bool:
 			for n in 3:
 				_main.spawn_customer(false)
 			print("host: ", _net.host())
+			_main.player.global_position = Vector3(3.4, 0.05, 1.6)   # ev sahibi kasanın yanında
+			_main.player.rotation.y = -PI * 0.5
 		if tick and ms % 5000 < 1000:
 			print("host: para=", _g.money, " tank0_yem=", snappedf(float(_g.tanks[0].food), 0.1), " isimler=", _net.names)
-		return ms > 50000
+		return ms > (170000 if "--long" in OS.get_cmdline_user_args() else 50000)
 	# client
 	if _f == 2:
 		var args := OS.get_cmdline_user_args()
@@ -70,14 +73,26 @@ func _process(_d: float) -> bool:
 		var n: int = pup.get_child_count() if pup else 0
 		var cs := current_scene
 		print("client: sahne=", cs.scene_file_path if cs else "-", " kukla=", n, " para=", _g.money, " tank=", _g.tanks.size())
-		if cs and cs.scene_file_path == "res://scenes/main.tscn" and n >= 2 and not _feed_sent and _g.tanks.size() > 0:
+		if "--shot" in OS.get_cmdline_user_args() and cs and cs.scene_file_path == "res://scenes/main.tscn" and n >= 2:
+			_shot_wait += 1
+			if _shot_wait == 1:
+				cs.hud.visible = false
+				cs.player.global_position = Vector3(1.0, 0.05, 3.6)
+				var to: Vector3 = Vector3(3.4, 0.05, 1.6) - cs.player.global_position
+				cs.player.rotation = Vector3(0, atan2(-to.x, -to.z), 0)
+			elif _shot_wait >= 4:
+				var a := OS.get_cmdline_user_args()
+				root.get_texture().get_image().save_png(a[a.find("--shot") + 1])
+				print("COOP_SHOT")
+				return true
+		elif cs and cs.scene_file_path == "res://scenes/main.tscn" and n >= 2 and not _feed_sent and _g.tanks.size() > 0:
 			_food_before = float(_g.tanks[0].food)
 			_net.request("feed", {"tank": 0, "pid": _feed_pid()})
 			_feed_sent = true
 		elif _feed_sent and float(_g.tanks[0].food) > _food_before + 1.0:
 			print("COOP_OK kukla=", n, " para=", _g.money, " yem ", snappedf(_food_before, 0.1), "->", snappedf(float(_g.tanks[0].food), 0.1))
 			return true
-	if ms > 40000:
+	if ms > (160000 if "--shot" in OS.get_cmdline_user_args() else 40000):
 		print("COOP_FAIL zaman aşımı")
 		return true
 	return false
