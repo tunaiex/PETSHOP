@@ -314,12 +314,18 @@ func hide_groom_dog() -> void:
 
 
 func get_prompt() -> String:
+	if type == "bakim_masasi" and Net.is_client():
+		if Net.remote_groom.has(furniture_uid):
+			return "Tırnak kes (%s bekliyor)" % String(TirnakOyunu.DOGS[Net.remote_groom[furniture_uid]].ad).get_slice(" (", 0)
+		return "Bakım masası: randevu bekleniyor"
 	if type == "bakim_masasi":
 		if is_instance_valid(groom_client) and groom_client.groom_ready():
 			return "Tırnak kes (%s bekliyor)" % String(TirnakOyunu.DOGS[groom_client.groom_dog].ad).get_slice(" (", 0)
 		return "Bakım masası: randevu bekleniyor"
 	if type == "market_arabasi" and not cart_available():
 		return "Market arabası kullanımda"
+	if type == "kasa" and Net.is_client():
+		return "Kasa: müşteriye sat" if Net.remote_register else "Kasa tezgâhı (bekleyen müşteri yok)"
 	if type == "kasa":
 		var wc: Customer = main.customer_at_register() if main else null
 		if wc and wc.kind == "complainer":
@@ -332,6 +338,16 @@ func get_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if type == "market_arabasi" and not cart_available():
+		return
+	if Net.is_client() and type == "kasa":
+		if Net.remote_register:
+			Net.request("sell", {})
+			player.hud.toast("Satış yapıldı (ev sahibinin kasası)", "good")
+		return
+	if Net.is_client() and type == "bakim_masasi":
+		if Net.remote_groom.has(furniture_uid):
+			var uid: int = furniture_uid
+			player.hud.open_grooming(Net.remote_groom[uid], func(r: Dictionary): Net.request("groom", {"uid": uid, "result": r}))
 		return
 	if type == "bakim_masasi":
 		if is_instance_valid(groom_client) and groom_client.groom_ready():

@@ -26,6 +26,8 @@ var _players := {}             ## peer id -> [konum, yön] (host'ta toplanır)
 var _puppet_t := 0.0
 var _state_t := 0.0
 var _pending_snapshot: Dictionary = {}
+var remote_register := false     ## client: ev sahibinin kasasında satış bekleyen müşteri var
+var remote_groom := {}           ## client: bakım masası uid -> köpek anahtarı (bekleyen müşteri)
 
 
 func is_online() -> bool:
@@ -383,6 +385,7 @@ func _process(delta: float) -> void:
 			if is_host():
 				_players[1] = [me, main.player.rotation.y]
 				_receive_puppets.rpc(_players_payload(), _npc_payload(main))
+				_receive_tasks.rpc(_register_waiting(main), _groom_waiting(main))
 			else:
 				_send_player.rpc_id(1, me, main.player.rotation.y)
 	if is_host():
@@ -428,6 +431,25 @@ func _npc_payload(main: Node) -> Array:
 		if is_instance_valid(e):
 			out.append(["c_%s" % role_name, "res://assets/models/characters/%s.glb" % ("kasiyer_kadin_onluk" if role_name == "kasiyer" else "bakimci_erkek_onluk"), e.global_position, e.rotation.y, _anim_of(e)])
 	return out
+
+
+func _register_waiting(main: Node) -> bool:
+	var c: Node = main.customer_at_register()
+	return c != null and c.kind != "complainer" and not c.carry.paid
+
+
+func _groom_waiting(main: Node) -> Dictionary:
+	var out := {}
+	for node in main.shop.nodes.values():
+		if is_instance_valid(node) and node.get("groom_client") != null and is_instance_valid(node.groom_client) and node.groom_client.groom_ready():
+			out[int(node.furniture_uid)] = str(node.groom_client.groom_dog)
+	return out
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _receive_tasks(register: bool, groom: Dictionary) -> void:
+	remote_register = register
+	remote_groom = groom
 
 
 func _anim_of(n: Node) -> String:
@@ -491,7 +513,30 @@ func _request(action: String, args: Dictionary) -> void:
 	if not is_host():
 		return
 	var who: String = str(names.get(multiplayer.get_remote_sender_id(), "Arkadaşın"))
+	var main := _main()
 	match action:
+		"sell":
+			if main == null:
+				return
+			var c: Node = main.customer_at_register()
+			if c == null or c.kind == "complainer" or c.carry.paid:
+				return
+			c.validate_basket()
+			if c.basket.is_empty():
+				c.walk_out_angry()
+				return
+			var price: int = c.basket_value()
+			main.complete_sale(c, price)
+			Game.notify.emit("%s sattı: +%d ₺" % [who, price], "good")
+		"groom":
+			if main == null:
+				return
+			for node in main.shop.nodes.values():
+				if is_instance_valid(node) and int(node.get("furniture_uid")) == int(args.get("uid", -1)):
+					var gc = node.get("groom_client")
+					if gc != null and is_instance_valid(gc) and gc.groom_ready():
+						gc.groom_finished(args.get("result", {}))
+						Game.notify.emit("%s tırnak kesimini bitirdi." % who, "info")
 		"feed":
 			var tid: int = int(args.get("tank", -1))
 			var pid: String = str(args.get("pid", ""))

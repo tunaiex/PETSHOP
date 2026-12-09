@@ -12,6 +12,8 @@ var _main: Node
 var _feed_sent := false
 var _food_before := -1.0
 var _t0 := 0
+var _sell_stage := 0
+var _money_before := 0
 var _shot_wait := 0
 var _last_print := 0
 
@@ -50,7 +52,12 @@ func _process(_d: float) -> bool:
 				for n in 4:
 					t.fish.append(TankSim.new_fish("neon", 0.9))
 			_g.add_stock("yem", 10)
-			_g.employees = {"kasiyer": true, "bakimci": false}
+			var r: Dictionary = _g.add_furniture("reyon", 2.6, 1.2, 0.0)
+			for pid in ProductDB.ids():
+				_g.add_stock(pid, 30)
+				_g.stock_shelf(int(r.uid), pid, 4)
+			_g.time_scale = 4.0
+			_g.employees = {"kasiyer": "--sell" not in OS.get_cmdline_user_args(), "bakimci": false}
 			_g.furniture_changed.emit()
 			_g.open_shop()
 			_main.sync_employees()
@@ -94,10 +101,20 @@ func _process(_d: float) -> bool:
 			_g.money -= 500
 			_g.add_furniture("reyon", 0.6, -0.2, 0.0)
 			_feed_sent = true
-		elif _feed_sent and _g.furniture.size() >= 3 and _host_seen():
+		elif _feed_sent and _sell_stage == 0 and _g.furniture.size() >= 3 and _host_seen():
 			print("COOP_OK kukla=", n, " para=", _g.money, " yem ", snappedf(_food_before, 0.1), "->", snappedf(float(_g.tanks[0].food), 0.1))
+			if "--sell" not in OS.get_cmdline_user_args():
+				return true
+			_sell_stage = 1
+		if _sell_stage == 1 and _net.remote_register:
+			_money_before = int(_net._base.money)
+			_net.request("sell", {})
+			_sell_stage = 2
+			print("client: kasada müşteri var, satış isteği gönderildi")
+		elif _sell_stage == 2 and int(_net._base.money) > _money_before:
+			print("COOP_SELL_OK para ", _money_before, "->", int(_net._base.money))
 			return true
-	if ms > (160000 if "--shot" in OS.get_cmdline_user_args() else 40000):
+	if ms > (160000 if "--shot" in OS.get_cmdline_user_args() or "--sell" in OS.get_cmdline_user_args() else 40000):
 		print("COOP_FAIL zaman aşımı")
 		return true
 	return false
