@@ -385,16 +385,25 @@ func _carry_box(b: Dictionary) -> void:
 	add_child(_carried)
 
 
-## Depo kapısının dükkân tarafındaki önü (mağaza modelindeki stockroom_door), yoksa kasa arkası
+## Depo (arka oda) kapısının dükkân tarafındaki önü: mağaza modelindeki arka duvar kapısı
+## (wall_swing_door_120); dükkânın içine en yakın olanı. Bulunamazsa arka duvar.
 func _depot_point() -> Array:
-	var door: Node3D = shop._magaza.find_child("stockroom_door*", true, false) if shop._magaza else null
-	if door == null:
+	var best: Node3D = null
+	var bd := 1e9
+	if shop:
+		for n in shop.find_children("wall_swing_door*", "Node3D", true, false):
+			var p: Vector3 = (n as Node3D).global_position
+			var d := Vector2(p.x - 1.0, p.z - 0.5).length()
+			if d < bd:
+				bd = d
+				best = n
+	if best == null:
 		return [Vector3(3.0, 0, -2.6), Vector3(3.0, 1.0, -3.4)]
-	var d := door.global_position
-	var inward := Vector3(0, 0, 2.0) - d
+	var dp := best.global_position
+	var inward := Vector3(1.0, 0, 0.5) - dp
 	inward.y = 0
 	inward = inward.normalized()
-	return [Vector3(d.x, 0, d.z) + inward * 0.7, Vector3(d.x, 0.8, d.z)]
+	return [Vector3(dp.x, 0, dp.z) + inward * 0.75, Vector3(dp.x, 1.0, dp.z)]
 
 
 ## Sağ elde küçük eşya: "yem" (balık yemi kutusu) ya da "okuyucu" (barkod okuyucu)
