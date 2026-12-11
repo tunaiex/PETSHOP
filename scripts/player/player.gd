@@ -180,6 +180,26 @@ func _try_cart_transform() -> bool:
 	return true
 
 
+var _repeat_t := 0.0
+
+
+## Açık koliyle rafa bakarken ETKİLEŞ basılı tutulursa ürünler art arda dizilir.
+func _process(delta: float) -> void:
+	if Game.carrying.is_empty() or not bool(Game.carrying.get("open", false)) or not (focus is Shelf) or (hud and hud.is_blocking()):
+		_repeat_t = 0.0
+		return
+	var held: bool = Input.is_action_pressed("interact") \
+		or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) \
+		or (hud != null and hud.interact_held())
+	if not held:
+		_repeat_t = 0.0
+		return
+	_repeat_t += delta
+	if _repeat_t >= 0.55:
+		_repeat_t -= 0.17
+		try_interact()
+
+
 func _physics_process(delta: float) -> void:
 	var previous_position := global_position
 	var previous_yaw := rotation.y

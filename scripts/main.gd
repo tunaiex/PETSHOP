@@ -105,7 +105,7 @@ func _spawn_viewers(delta: float) -> void:
 	_viewer_t -= delta
 	if _viewer_t > 0.0 or customers.size() >= max_customers():
 		return
-	_viewer_t = Game.rng.randf_range(8.0, 14.0)
+	_viewer_t = Game.rng.randf_range(14.0, 24.0)
 	var v: Dictionary = twitch.take_viewer()
 	var c := spawn_customer()
 	c.make_viewer(str(v.user), str(v.display), v.color)
@@ -183,6 +183,11 @@ func _next_spawn_delay() -> float:
 	# Gün içi yoğunluk: sabah sakin, öğlen (12-15) kalabalık
 	var noon: float = 1.0 - clamp(abs(Game.minute - 13.5 * 60.0) / 150.0, 0.0, 1.0)
 	minutes *= lerp(1.25, 0.7, noon)
+	# Dengeli akış: kampanya/takipçi/etkinlik çarpanları üst üste binince müşteri yağmasın.
+	# Kasada sıra varsa yeni gelen biraz daha gecikir; içerisi kalabalıksa da öyle.
+	var floor_min: float = 16.0 if Game.mode != "kaos" else 10.0
+	minutes = maxf(minutes, floor_min * Game.rng.randf_range(0.9, 1.25))
+	minutes *= 1.0 + 0.45 * float(queue.size()) + 0.12 * float(customers.size())
 	return minutes * Game.SECONDS_PER_MINUTE
 
 
@@ -235,10 +240,10 @@ func _spawn_varied() -> void:
 			return
 	var c := spawn_customer()
 	# Bazen çift, anne-çocuk ya da arkadaş grubu gelir: biri hemen arkasından girer
-	if Game.rng.randf() < 0.28 and customers.size() < max_customers() - 1:
-		var n: int = 1 if Game.rng.randf() < 0.75 else 2
+	if Game.rng.randf() < 0.14 and customers.size() < max_customers() - 2 and queue.size() < 2:
+		var n: int = 1 if Game.rng.randf() < 0.85 else 2
 		for i in n:
-			get_tree().create_timer(1.2 + i * 1.1).timeout.connect(func():
+			get_tree().create_timer(1.6 + i * 1.8).timeout.connect(func():
 				if Game.phase == "open" and customers.size() < max_customers():
 					spawn_customer(false))
 	var r: float = Game.rng.randf()

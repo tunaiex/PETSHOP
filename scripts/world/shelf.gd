@@ -15,6 +15,8 @@ var _width: float = 2.0
 var _sides: int = 1          ## 2: reyon gibi iki yüzlü (arka yüz -Z)
 var _depth_z: float = 0.02   ## ürün sırasının raf merkezine uzaklığı (ön yüz)
 var _shelf_depth: float = 0.4
+var _nodes_of: Dictionary = {}  ## ürün -> rafta o ürünün örnekleri (diziliş sırasıyla)
+var _inflight: Dictionary = {}  ## ürün -> koliden rafa uçmakta olan adet (rafta henüz gizli)
 
 
 func setup(uid: int, type: String) -> void:
@@ -47,6 +49,7 @@ func setup(uid: int, type: String) -> void:
 	add_child(_items)
 	refresh()
 	Game.stock_changed.connect(refresh)
+	Game.carry_item_placed.connect(_on_item_placed)
 
 
 func entry() -> Dictionary:
@@ -112,6 +115,7 @@ func refresh() -> void:
 	var rows: Array = all_rows.filter(func(r): return not (r[0] == 0 and e.get("shelf_tanks", {}).has(str(r[1]))))
 	var per_row: int = int(ceil(float(cap) / max(1, all_rows.size())))
 	var slot := 0
+	_nodes_of.clear()
 	var ids: Array = ProductDB.ids()
 	for pid in ids:
 		var n: int = int(e.shelf.get(pid, 0))
@@ -133,7 +137,57 @@ func refresh() -> void:
 				mesh_parent.rotation.y = PI
 			_items.add_child(mesh_parent)
 			_product_mesh(mesh_parent, p, Vector3.ZERO, pid)
+			if not _nodes_of.has(pid):
+				_nodes_of[pid] = []
+			_nodes_of[pid].append(mesh_parent)
 			slot += 1
+	# Uçuşu bitmemiş ürünler rafta henüz görünmesin
+	for pid in _inflight:
+		var arr: Array = _nodes_of.get(pid, [])
+		for i in mini(int(_inflight[pid]), arr.size()):
+			(arr[arr.size() - 1 - i] as Node3D).visible = false
+
+
+## Koliden alınan ürün eldeki koliden rafa kavisle uçar; rafta yerine oturunca görünür.
+func _on_item_placed(uid: int, pid: String) -> void:
+	if uid != furniture_uid:
+		return
+	var arr: Array = _nodes_of.get(pid, [])
+	if arr.is_empty():
+		return
+	var index: int = arr.size() - 1
+	var src: Variant = Hands.current.take_from_box() if is_instance_valid(Hands.current) else null
+	Sfx.play("urun_koy", -10.0)
+	if src == null:
+		return
+	var p: Dictionary = ProductDB.get_product(pid)
+	var fly := Node3D.new()
+	_product_mesh(fly, p, Vector3.ZERO, pid)
+	add_child(fly)
+	fly.top_level = true
+	var from: Transform3D = src
+	fly.global_transform = from
+	_inflight[pid] = int(_inflight.get(pid, 0)) + 1
+	(arr[index] as Node3D).visible = false
+	var tw := fly.create_tween()
+	tw.tween_method(func(t: float):
+		var cur: Array = _nodes_of.get(pid, [])
+		if index >= cur.size() or not is_instance_valid(cur[index]):
+			return
+		var to: Transform3D = (cur[index] as Node3D).global_transform
+		var e: float = 1.0 - pow(1.0 - t, 2.2)
+		var pos: Vector3 = from.origin.lerp(to.origin, e) + Vector3.UP * sin(t * PI) * 0.12
+		var q: Quaternion = from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), e)
+		var sc: Vector3 = from.basis.get_scale().lerp(Vector3.ONE, e)
+		fly.global_transform = Transform3D(Basis(q).scaled(sc), pos), 0.0, 1.0, 0.26)
+	tw.tween_callback(func():
+		_inflight[pid] = maxi(0, int(_inflight.get(pid, 1)) - 1)
+		if int(_inflight[pid]) == 0:
+			_inflight.erase(pid)
+		var cur: Array = _nodes_of.get(pid, [])
+		if index < cur.size() and is_instance_valid(cur[index]):
+			(cur[index] as Node3D).visible = true
+		fly.queue_free())
 
 
 func _product_mesh(parent: Node3D, p: Dictionary, pos: Vector3, pid: String = "") -> void:
@@ -229,16 +283,21 @@ func look_target() -> Vector3:
 func get_prompt() -> String:
 	var e := entry()
 	var cap: int = Game.shelf_capacity(e)
-	if not Game.carrying.is_empty():
-		return "Koliden rafa diz (%d/%d)" % [Game.shelf_total(e), cap]
+	if not Game.carrying.is_empty() and not Game.is_animal_box(Game.carrying):
+		if not bool(Game.carrying.get("open", false)):
+			return "Koliyi aç"
+		return "Rafa diz — basılı tut (%d/%d)" % [Game.shelf_total(e), cap]
 	return "%s: Ürün diz (%d/%d)" % [FurnitureDB.item(kind).name, Game.shelf_total(e), cap]
 
 
 func interact(player: Node) -> void:
 	if not Game.carrying.is_empty():
-		var pid: String = Game.carrying.pid
-		var n: int = Game.carry_to_shelf(furniture_uid)
-		if n > 0:
-			Game.notify.emit("%d %s rafa dizildi." % [n, ProductDB.get_product(pid).name], "good")
+		if Game.is_animal_box(Game.carrying):
+			Game.carry_to_shelf(furniture_uid)   # uyarıyı verir
+			return
+		# Önce bant kesilip kapak açılır; sonra her dokunuşta (ya da basılı tutunca) bir ürün
+		if Game.open_carry():
+			return
+		Game.carry_one_to_shelf(furniture_uid)
 		return
 	player.hud.open_shelf(self)

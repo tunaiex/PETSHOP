@@ -911,10 +911,63 @@ func _bake() -> void:
 	_bake_pending = false
 	if is_inside_tree():
 		_geo.bake_navigation_mesh(false)
+		_bake_wide()
 
 
-## Müşteri için iki nokta arası yürüme yolu (bulunamazsa düz çizgi)
-func path(from: Vector3, to: Vector3) -> Array:
+## Sepetli/arabalı müşteriler için ikinci, daha geniş paylı yol haritası (ayrı navigasyon haritası).
+const WIDE_RADIUS := 0.5
+var _wide_map: RID
+var _wide_region: RID
+var _wide_nm: NavigationMesh
+var _wide_busy := false
+
+
+func _bake_wide() -> void:
+	if _wide_busy:
+		return
+	if not _wide_map.is_valid():
+		_wide_map = NavigationServer3D.map_create()
+		NavigationServer3D.map_set_cell_size(_wide_map, _geo.navigation_mesh.cell_size)
+		NavigationServer3D.map_set_cell_height(_wide_map, _geo.navigation_mesh.cell_height)
+		NavigationServer3D.map_set_active(_wide_map, true)
+		_wide_region = NavigationServer3D.region_create()
+		NavigationServer3D.region_set_map(_wide_region, _wide_map)
+	NavigationServer3D.region_set_transform(_wide_region, _geo.global_transform)
+	var nm: NavigationMesh = _geo.navigation_mesh.duplicate()
+	nm.agent_radius = WIDE_RADIUS
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, _geo)
+	_wide_busy = true
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, func():
+		_wide_busy = false
+		if _wide_region.is_valid():
+			_wide_nm = nm
+			NavigationServer3D.region_set_navigation_mesh(_wide_region, nm))
+
+
+func _exit_tree() -> void:
+	if _wide_region.is_valid():
+		NavigationServer3D.free_rid(_wide_region)
+		_wide_region = RID()
+	if _wide_map.is_valid():
+		NavigationServer3D.free_rid(_wide_map)
+		_wide_map = RID()
+
+
+## Müşteri için iki nokta arası yürüme yolu (bulunamazsa düz çizgi).
+## wide: önce geniş haritada eşyalardan uzak yol dener; hedefe yetişmiyorsa normal yola döner.
+func path(from: Vector3, to: Vector3, wide: bool = false) -> Array:
+	if wide and _wide_nm != null and _wide_map.is_valid():
+		var a: Vector3 = NavigationServer3D.map_get_closest_point(_wide_map, from)
+		var wp: PackedVector3Array = NavigationServer3D.map_get_path(_wide_map, a, to, true)
+		if wp.size() >= 2:
+			var end: Vector3 = wp[wp.size() - 1]
+			if Vector2(end.x - to.x, end.z - to.z).length() < 1.1 and Vector2(a.x - from.x, a.z - from.z).length() < 1.1:
+				var wout: Array = []
+				for i in range(0 if Vector2(a.x - from.x, a.z - from.z).length() > 0.1 else 1, wp.size()):
+					wout.append(Vector3(wp[i].x, 0, wp[i].z))
+				wout.append(Vector3(to.x, 0, to.z))
+				return wout
 	var map: RID = get_world_3d().navigation_map
 	var pts: PackedVector3Array = NavigationServer3D.map_get_path(map, from, to, true)
 	if pts.size() < 2:

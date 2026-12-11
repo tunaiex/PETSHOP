@@ -7,9 +7,15 @@ var _item: Node3D
 var _t: float = 0.0
 var _anim: float = 0.0   ## kısa hareket (yem atma, fotoğraf) için
 var _kind: String = ""
+var _carton: Carton
+var _box_uid := -1
+var _tilt := 0.0           ## açık koli oyuncuya doğru eğilir (içi görünsün)
+static var current: Hands
 
 
 func _ready() -> void:
+	current = self
+	Game.carry_opened.connect(_on_opened)
 	position = Vector3(0, 0, 0)
 	_arms = Node3D.new()
 	add_child(_arms)
@@ -55,15 +61,48 @@ func _ready() -> void:
 func _clear_item() -> void:
 	_arms.visible = true
 	if _item:
-		_item.queue_free()
+		if _kind == "box" and is_instance_valid(_carton) and _carton.is_open() and Game.carrying.is_empty():
+			# Boşalan koli: aşağı inip kaybolur (katlanıp atılmış gibi)
+			var it := _item
+			var tw := it.create_tween()
+			tw.tween_property(it, "global_position", it.global_position + Vector3.DOWN * 0.5, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+			tw.parallel().tween_property(it, "scale", it.scale * Vector3(0.2, 0.05, 0.9), 0.35)
+			tw.tween_callback(it.queue_free)
+		else:
+			_item.queue_free()
 		_item = null
+		_carton = null
+		_box_uid = -1
+
+
+func _on_opened() -> void:
+	if _kind == "box" and is_instance_valid(_carton):
+		_carton.open()
+		Sfx.play("koli_ac", -8.0)
+
+
+## Rafa uçacak ürün: koliden en üsttekini alır, dünya dönüşümünü verir (yoksa null).
+func take_from_box() -> Variant:
+	if _kind == "box" and is_instance_valid(_carton):
+		return _carton.take_one()
+	return null
 
 
 func hold_box(d: Dictionary) -> void:
+	# Aynı koli (açılmış, sayısı değişmiş) ise yeniden kurma: animasyon kesilmesin
+	if _kind == "box" and is_instance_valid(_item) and _box_uid == int(d.get("uid", -2)) and is_instance_valid(_carton):
+		_carton.set_count(int(d.get("n", 0)))
+		return
 	_clear_item()
 	_kind = "box"
+	_box_uid = int(d.get("uid", -1))
 	_item = Node3D.new()
 	DeliveryBox.build_mesh(_item, d)
+	_carton = null
+	for c in _item.get_children():
+		if c is Carton:
+			_carton = c
+	_tilt = 1.0 if bool(d.get("open", false)) else 0.0
 	_item.position = Vector3(0.05, -0.52, -0.62)
 	_item.scale = Vector3.ONE * 0.72
 	add_child(_item)
@@ -175,8 +214,12 @@ func _process(delta: float) -> void:
 		return
 	if _kind == "box" and is_instance_valid(_item):
 		var goal := (get_parent() as Camera3D).global_transform
-		_item.global_position = _item.global_position.lerp(goal*Vector3(.06,-.43,-.76),1-exp(-delta*14))
+		_item.global_position = _item.global_position.lerp(goal*Vector3(.06,-.43 + .05 * _tilt,-.76 + .06 * _tilt),1-exp(-delta*14))
 		var facing := goal.basis.orthonormalized()
+		var want_tilt := 1.0 if is_instance_valid(_carton) and _carton.is_open() else 0.0
+		_tilt = move_toward(_tilt, want_tilt, delta * 2.2)
+		# Açık koli: üstü oyuncuya dönük (ürünler sıra sıra görünür), biraz da yakına gelir
+		facing = facing * Basis(Vector3.RIGHT, deg_to_rad(34.0) * smoothstep(0.0, 1.0, _tilt))
 		_item.global_basis = _item.global_basis.orthonormalized().slerp(facing,1-exp(-delta*12)).scaled(Vector3.ONE*.72)
 		return
 	_t += delta

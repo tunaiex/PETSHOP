@@ -11,6 +11,8 @@ signal day_ended(report: Dictionary)
 signal furniture_changed()
 signal boxes_changed()
 signal carry_changed()
+signal carry_opened()              ## eldeki kolinin kapağı açıldı
+signal carry_item_placed(shelf_uid: int, pid: String)   ## koliden rafa bir ürün kondu
 signal settings_changed()
 signal power_changed(on: bool)
 signal adoption_changed()
@@ -1279,6 +1281,45 @@ func carry_to_shelf(shelf_uid: int) -> int:
 	carry_changed.emit()
 	stock_changed.emit()
 	return move
+
+
+## Eldeki kolinin bandını kesip kapaklarını açar (raf başında ilk dokunuş).
+func open_carry() -> bool:
+	if carrying.is_empty() or is_animal_box(carrying) or bool(carrying.get("open", false)):
+		return false
+	carrying["open"] = true
+	carry_opened.emit()
+	return true
+
+
+## Açık koliden rafa TEK ürün dizer (basılı tutunca art arda). Dizilen adet (0/1).
+func carry_one_to_shelf(shelf_uid: int) -> int:
+	if carrying.is_empty():
+		return 0
+	if is_animal_box(carrying):
+		notify.emit("Canlılar rafa dizilmez, bir tanka/kafese koy.", "bad")
+		return 0
+	var e := furniture_by_uid(shelf_uid)
+	if e.is_empty():
+		return 0
+	if not FurnitureDB.shelf_accepts(e.type, carrying.pid):
+		notify.emit("Bu ürün buraya konmaz (%s)." % ("soğutucuya sadece donuk/soğuk ürün" if FurnitureDB.item(e.type).get("shelf", {}).get("cold", false) else "soğuk ürün soğutucuda durmalı"), "bad")
+		return 0
+	for item in furniture:
+		if int(item.get("support", -1)) == shelf_uid:
+			return 0
+	if shelf_total(e) >= shelf_capacity(e):
+		notify.emit("Raf dolu.", "bad")
+		return 0
+	var pid: String = carrying.pid
+	e.shelf[pid] = int(e.shelf.get(pid, 0)) + 1
+	carrying.n = int(carrying.n) - 1
+	stock_changed.emit()
+	carry_item_placed.emit(shelf_uid, pid)
+	if carrying.n <= 0:
+		carrying = {}
+		carry_changed.emit()
+	return 1
 
 
 ## Elindeki koliyi/poşeti olduğun yere, yere bırakır (sonra tekrar alınabilir).

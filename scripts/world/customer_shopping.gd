@@ -8,6 +8,7 @@ const CRATE = preload("res://assets/models/props/kirmizi_sepet.glb")
 const CartGrip := preload("res://scripts/world/cart_grip.gd")
 var _cart_grip: SkeletonModifier3D
 var cart_mode := false       ## çok alışveriş yapan müşteri arabayı önünde iter
+var tote := false            ## dükkânda sepet standı yok: müşteri evden getirdiği bez çantayı kullanır
 var parked := false          ## müşteri durdu (raf/akvaryum önü): araba yanına, rafa paralel çekilir
 var _park_on := false
 var _park_side := Vector3.RIGHT
@@ -87,10 +88,21 @@ func hand(index: int, fallback: Vector3) -> Vector3:
 
 
 ## Sepeti 'at' noktasında oluşturur; el ona ulaşınca (delay sn sonra) eline alır.
-func pickup(at: Vector3, delay: float = STAND_AT, cart: bool = false) -> void:
+func pickup(at: Vector3, delay: float = STAND_AT, cart: bool = false, own_bag: bool = false) -> void:
 	if crate:
 		return
 	cart_mode = cart
+	tote = own_bag and not cart
+	if tote:
+		crate = Node3D.new()
+		build_tote(crate, _rng_tint())
+		add_child(crate)
+		crate.top_level = true
+		crate.global_position = at
+		crate.add_child(contents)
+		_crate_wait = delay
+		_crate_blend = 0.0
+		return
 	if cart:
 		# Ölçekli modeli bir sarmalayıcıya koy: içindeki ürünler ölçekten etkilenmesin
 		crate = Node3D.new()
@@ -112,6 +124,46 @@ func pickup(at: Vector3, delay: float = STAND_AT, cart: bool = false) -> void:
 	crate.add_child(contents)
 	_crate_wait = delay
 	_crate_blend = 0.0
+
+
+var _tint := -1
+
+
+func _rng_tint() -> int:
+	if _tint < 0:
+		_tint = randi() % TOTE_COLORS.size()
+	return _tint
+
+
+const TOTE_COLORS := [Color(0.86, 0.8, 0.68), Color(0.2, 0.32, 0.45), Color(0.55, 0.2, 0.18), Color(0.3, 0.42, 0.3), Color(0.12, 0.12, 0.13)]
+
+
+## Bez alışveriş çantası (kanvas): ağzı açık, iki uzun sap. Yerel X boyunca uzun, taban y=0.
+static func build_tote(parent: Node3D, tint: int) -> void:
+	var col: Color = TOTE_COLORS[tint % TOTE_COLORS.size()]
+	var cloth := MeshKit.mat(col, 0.95)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var inner := MeshKit.mat(col.darkened(0.35), 0.97)
+	var w := 0.36
+	var h := 0.27
+	var d := 0.11
+	for side in [-1.0, 1.0]:
+		var panel := MeshKit.box(parent, Vector3(w, h, 0.006), Vector3(0, h * 0.5, side * d * 0.5), cloth)
+		panel.rotation_degrees.x = side * 2.5   # kumaş hafif açılır
+		MeshKit.box(parent, Vector3(0.006, h * 0.96, d), Vector3(side * w * 0.5, h * 0.48, 0), cloth)
+		# Saplar: iki kayış, üstte birleşir
+		for x in [-0.085, 0.085]:
+			var strap := MeshKit.box(parent, Vector3(0.025, 0.2, 0.004), Vector3(x * 0.72, h + 0.085, side * d * 0.42), cloth)
+			strap.rotation_degrees.z = -signf(x) * 24.0
+	MeshKit.box(parent, Vector3(w, 0.006, d), Vector3(0, 0.004, 0), inner)
+	# Önde basit baskı (pati)
+	var ink := MeshKit.mat(col.darkened(0.55) if col.get_luminance() > 0.4 else col.lightened(0.6), 0.9)
+	MeshKit.cylinder(parent, 0.032, 0.002, Vector3(0, h * 0.45, d * 0.5 + 0.004), ink, 14).rotation_degrees.x = 90
+	for i in 4:
+		var a := deg_to_rad(-60.0 + i * 40.0)
+		MeshKit.cylinder(parent, 0.012, 0.002, Vector3(sin(a) * 0.05, h * 0.45 + cos(a) * 0.05, d * 0.5 + 0.004), ink, 10).rotation_degrees.x = 90
+	for c in parent.find_children("*", "MeshInstance3D", true, false):
+		(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Seçilen ürünler: her biri sırayla raftan sağ elle alınıp sepete konur.
@@ -315,6 +367,17 @@ func pack_to_go(counter: Node3D = null) -> void:
 	paper = Node3D.new()
 	add_child(paper)
 	paper.top_level = true
+	if tote:
+		# Kendi bez çantası: ürünler yine ona girer, tezgâhtan geri alır
+		build_tote(paper, _rng_tint())
+		contents.reparent(paper, false)
+		contents.position = Vector3.ZERO
+		contents.rotation = Vector3.ZERO
+		_paper_at = crate.global_position if is_instance_valid(crate) else hand(right, Vector3(.3,1,-.15)) - Vector3.UP * BAG_HANDLE
+		paper.global_position = _paper_at
+		paper.global_rotation.y = crate.global_rotation.y if is_instance_valid(crate) else 0.0
+		_paper_wait = BAG_AT
+		return
 	var kraft := MeshKit.mat(Color(.61,.43,.24),.93)
 	for side in [-1,1]:
 		MeshKit.box(paper,Vector3(.34,.20,.008),Vector3(0,.10,side*.10),kraft)

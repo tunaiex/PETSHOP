@@ -669,6 +669,7 @@ func _build_touch() -> void:
 	_interact_btn.offset_top = -150
 	_interact_btn.offset_right = -40
 	_interact_btn.offset_bottom = -50
+	_interact_btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_interact_btn.pressed.connect(func(): if player: player.try_interact())
 	_interact_btn.visible = _touch
 	_root.add_child(_interact_btn)
@@ -932,6 +933,11 @@ func toast(text: String, kind: String = "info") -> void:
 	tw.chain().tween_property(card, "position:x", sz.x + 30, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(card, "modulate:a", 0.0, 0.3)
 	tw.chain().tween_callback(holder.queue_free)
+
+
+## Dokunmatik ETKİLEŞ düğmesi basılı mı (koliden rafa art arda dizme)
+func interact_held() -> bool:
+	return _interact_btn != null and _interact_btn.visible and _interact_btn.is_pressed()
 
 
 func is_blocking() -> bool:

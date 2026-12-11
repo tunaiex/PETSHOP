@@ -675,6 +675,16 @@ func _test_shop_systems(game: Node) -> void:
 	game.pick_box(int(game.boxes[0].uid))
 	game.carry_to_depot()
 	check(int(game.stock.get("yem", 0)) == 10, "Koli depoya konur")
+	# Koli önce açılır, sonra tek tek dizilir
+	game.add_delivery("yem", 3)
+	var sh2: Dictionary = game.add_furniture("duvar_rafi", 6.5, 2.0, -90.0)
+	game.pick_box(int(game.boxes[-1].uid))
+	check(game.open_carry() and bool(game.carrying.open) and not game.open_carry(), "Koli bir kez açılır")
+	var before: int = int(sh2.shelf.get("yem", 0))
+	check(game.carry_one_to_shelf(int(sh2.uid)) == 1 and int(sh2.shelf.get("yem", 0)) == before + 1 and int(game.carrying.n) == 2, "Açık koliden rafa tek ürün dizilir")
+	game.carry_one_to_shelf(int(sh2.uid))
+	game.carry_one_to_shelf(int(sh2.uid))
+	check(game.carrying.is_empty(), "Son ürün dizilince koli biter")
 	# Koli yere bırakılır ve geri alınır
 	game.pick_box(int(game.boxes[0].uid))
 	var nb: int = game.boxes.size()

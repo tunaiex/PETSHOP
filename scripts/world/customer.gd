@@ -96,7 +96,8 @@ func _collect(items: Array) -> void:
 	if items.is_empty():
 		return
 	if not carry.crate:
-		carry.pickup(position + Vector3.UP*.55, 0.0)
+		# Sepet almadan gezen müşteri (çocuk, şikâyetçi...): kendi bez çantasını çıkarır
+		carry.pickup(position + Vector3.UP*.55, 0.0, false, true)
 	carry.collect(items)
 	_fish_visibility(items,false)
 
@@ -387,7 +388,9 @@ func _inspection_result() -> void:
 
 
 func _go(target: Vector3) -> void:
-	_path = shop.path(position, target)
+	# Sepet/araba taşıyan müşteri eşyalardan daha uzak geçer (sepet rafa, araba köşeye girmesin)
+	var wide: bool = carry != null and is_instance_valid(carry.crate) and carry.crate.visible and not carry.desk
+	_path = shop.path(position, target, wide or (_cart and state != State.ENTER))
 
 
 func _build_body() -> void:
@@ -663,8 +666,14 @@ func _process(delta: float) -> void:
 						if fixture is FurnitureItem and fixture.type == "sepet_standi":
 							_stand = fixture
 							break
-					_go(_stand_front())
-					state = State.PICKUP
+					if is_instance_valid(_stand):
+						_go(_stand_front())
+						state = State.PICKUP
+					else:
+						# Dükkânda sepet standı yok: sepet yoktan var olmasın, evden getirdiği bez çantayla gezer
+						_cart = false
+						carry.pickup(position + Vector3.UP * .55, 0.0, false, true)
+						_next_browse()
 		State.PICKUP:
 			if not moving:
 				_face(_stand_base())
@@ -1155,7 +1164,11 @@ func _leave() -> void:
 		_bagging = true
 		return
 	carry.desk = false
-	if carry.crate:
+	if carry.crate and carry.tote:
+		# Bez çanta onun: geri bırakmaz, (ödenmemiş ürünler rafa döndü) çıkar
+		carry.empty_unpaid()
+		carry.crate.visible = true
+	elif carry.crate:
 		_returning = true
 		_go(_stand_front())
 		return
