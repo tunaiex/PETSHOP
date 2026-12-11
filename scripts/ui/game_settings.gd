@@ -141,6 +141,13 @@ static func apply(tree: SceneTree) -> void:
 	# Sinema son işlemesi düşük kalitede kapalı (pil)
 	for n in tree.get_nodes_in_group("sinema"):
 		(n as CanvasLayer).visible = quality >= 1
+		# Normal: keskinleştirme + renk; Yüksek/Ultra: ışık taşması (halasyon) ve lens renk sapması da
+		for cr in (n as CanvasLayer).get_children():
+			if cr is CanvasItem and (cr as CanvasItem).material is ShaderMaterial:
+				var sm: ShaderMaterial = (cr as CanvasItem).material
+				sm.set_shader_parameter("halation", 0.14 if quality >= 2 else 0.0)
+				sm.set_shader_parameter("aberration", 0.0012 if quality >= 2 else 0.0)
+				sm.set_shader_parameter("sharpen", 0.38 if quality >= 2 else 0.3)
 	# Ultra (yalnız bilgisayar, Forward+): canlı dolaylı ışık, hacimsel sis, daha iyi gölge ve yansıma
 	var ultra := quality >= 3
 	for we in tree.root.find_children("*", "WorldEnvironment", true, false):

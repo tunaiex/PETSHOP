@@ -150,6 +150,13 @@ func _build_counter() -> void:
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.albedo_texture = pos.get_texture()
 		scr.material_override = sm
+	# Tezgâh detayları (yaşanmışlık): satış noktalarına (sepet, poşet, okuyucu, para çekmecesi) değmez
+	add_child(CounterDecor.new().build({
+		"plant": Vector3(-1.48, CounterDecor.TOP, 0.16), "jar": Vector3(-1.22, CounterDecor.TOP, 0.2),
+		"chews": Vector3(-1.03, CounterDecor.TOP, 0.27), "terminal": Vector3(0.22, CounterDecor.TOP, 0.24),
+		"bell": Vector3(1.04, CounterDecor.TOP, 0.27), "cards": Vector3(1.27, CounterDecor.TOP, 0.28),
+		"donation": Vector3(1.52, CounterDecor.TOP, 0.2), "lamps": Vector3(0, 0, 0.02),
+		"sign": Vector3(0, 2.5, 0.02), "mat": Vector3(0, 0, -0.85), "queue": Vector3(0, 0, 1.45)}))
 	Interactable.create(self,Vector3(.50,.36,.40),Vector3(1.3,1.10,-.67),
 		func(): return "Laptop · AkvaPazar",
 		func(player): player.hud.open_laptop_market())
