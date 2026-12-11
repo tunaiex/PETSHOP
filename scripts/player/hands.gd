@@ -214,13 +214,13 @@ func _process(delta: float) -> void:
 		return
 	if _kind == "box" and is_instance_valid(_item):
 		var goal := (get_parent() as Camera3D).global_transform
-		_item.global_position = _item.global_position.lerp(goal*Vector3(.06,-.43 - .07 * _tilt,-.76 - .1 * _tilt),1-exp(-delta*14))
+		_item.global_position = _item.global_position.lerp(goal*Vector3(.06,-.43 + .1 * _tilt,-.76 + .02 * _tilt),1-exp(-delta*14))
 		var facing := goal.basis.orthonormalized()
 		var want_tilt := 1.0 if is_instance_valid(_carton) and _carton.is_open() else 0.0
 		_tilt = move_toward(_tilt, want_tilt, delta * 2.2)
 		# Açık koli: üstü oyuncuya dönük (ürünler sıra sıra görünür), biraz da yakına gelir
-		facing = facing * Basis(Vector3.RIGHT, deg_to_rad(52.0) * smoothstep(0.0, 1.0, _tilt))
-		_item.global_basis = _item.global_basis.orthonormalized().slerp(facing,1-exp(-delta*12)).scaled(Vector3.ONE*(.72 - .1 * _tilt))
+		facing = facing * Basis(Vector3.RIGHT, deg_to_rad(60.0) * smoothstep(0.0, 1.0, _tilt))
+		_item.global_basis = _item.global_basis.orthonormalized().slerp(facing,1-exp(-delta*12)).scaled(Vector3.ONE*(.72 - .14 * _tilt))
 		return
 	_t += delta
 	var sp: float = 0.0

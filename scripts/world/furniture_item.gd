@@ -156,7 +156,8 @@ func _build_counter() -> void:
 		"chews": Vector3(-1.03, CounterDecor.TOP, 0.27), "terminal": Vector3(0.22, CounterDecor.TOP, 0.24),
 		"bell": Vector3(1.04, CounterDecor.TOP, 0.27), "cards": Vector3(1.27, CounterDecor.TOP, 0.28),
 		"donation": Vector3(1.52, CounterDecor.TOP, 0.2), "lamps": Vector3(0, 0, 0.02),
-		"sign": Vector3(0, 2.5, 0.02), "mat": Vector3(0, 0, -0.85), "queue": Vector3(0, 0, 1.45)}))
+		"sign": Vector3(0, 2.5, 0.02), "mat": Vector3(0, 0, -0.85), "queue": Vector3(0, 0, 1.45),
+		"front": Vector4(-1.685, 1.685, 0.375, 0.86), "side_z": Vector2(-1.3, 0.375), "side_x": 1.685}))
 	Interactable.create(self,Vector3(.50,.36,.40),Vector3(1.3,1.10,-.67),
 		func(): return "Laptop · AkvaPazar",
 		func(player): player.hud.open_laptop_market())

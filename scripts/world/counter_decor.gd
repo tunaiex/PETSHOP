@@ -31,6 +31,8 @@ func build(cfg: Dictionary = {}) -> CounterDecor:
 	_sign(at.call("sign", Vector3(0, 2.45, 0.05)))
 	_mat(at.call("mat", Vector3(0, 0, -0.85)))
 	_queue_line(at.call("queue", Vector3(0, 0, 1.35)))
+	if cfg.has("front"):
+		_cladding(cfg.front, cfg.get("side_z", Vector2.ZERO), cfg.get("side_x", 0.0))
 	for c in find_children("*", "GeometryInstance3D", true, false):
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return self
@@ -283,6 +285,40 @@ func _sign(pos: Vector3) -> void:
 			l.rotation.y = PI
 		_label(n, "🐾", Vector3(-0.25, 0.0, side * 0.017), 70, Color(0.98, 0.86, 0.55), 0.0011).rotation.y = 0.0 if side > 0 else PI
 		_label(n, "🐾", Vector3(0.25, 0.0, side * 0.017), 70, Color(0.98, 0.86, 0.55), 0.0011).rotation.y = 0.0 if side > 0 else PI
+
+
+## Tezgâh ön ve yan yüzüne ahşap çıta kaplama, altta koyu süpürgelik, önde pirinç logo plakası.
+## front: Vector4(x0, x1, z, üst y); side_z: yan yüzün z aralığı; side_x: yan yüzlerin x'i (±)
+func _cladding(front: Vector4, side_z: Vector2, side_x: float) -> void:
+	var top: float = front.w
+	var kick := 0.09
+	var h: float = top - kick
+	var plank := func(vertical_z: bool) -> ShaderMaterial:
+		return MeshKit.shader_mat("res://shaders/slats.gdshader", {"along_z": vertical_z})
+	var dark := MeshKit.mat(Color(0.07, 0.07, 0.075), 0.6)
+	var w: float = front.y - front.x
+	var cx: float = (front.x + front.y) * 0.5
+	MeshKit.box(self, Vector3(w, h, 0.016), Vector3(cx, kick + h * 0.5, front.z + 0.008), plank.call(false))
+	MeshKit.box(self, Vector3(w, kick, 0.012), Vector3(cx, kick * 0.5, front.z + 0.002), dark)
+	if side_x > 0.0:
+		var dz: float = side_z.y - side_z.x
+		var cz: float = (side_z.x + side_z.y) * 0.5
+		for s in [-1.0, 1.0]:
+			MeshKit.box(self, Vector3(0.016, h, dz + 0.016), Vector3(s * (side_x + 0.008), kick + h * 0.5, cz + 0.008), plank.call(true))
+			MeshKit.box(self, Vector3(0.012, kick, dz), Vector3(s * (side_x + 0.002), kick * 0.5, cz), dark)
+	# Logo plakası: koyu yeşil zemin, pirinç çerçeve, iki yanında pati
+	var plate := _node(Vector3(cx, kick + h * 0.56, front.z + 0.018))
+	MeshKit.box(plate, Vector3(0.9, 0.2, 0.012), Vector3.ZERO, MeshKit.mat(Color(0.78, 0.6, 0.32), 0.3, 1.0))
+	MeshKit.box(plate, Vector3(0.87, 0.17, 0.014), Vector3.ZERO, MeshKit.mat(Color(0.1, 0.24, 0.23), 0.55))
+	_label(plate, "AEGEAN PET SHOP", Vector3(0, 0.012, 0.0085), 64, Color(0.95, 0.82, 0.52), 0.0011)
+	_label(plate, "balık · kuş · kedi · köpek · mama", Vector3(0, -0.048, 0.0085), 34, Color(0.85, 0.78, 0.62), 0.0009)
+	# Ön yüz alt kenarında sıcak LED şerit (tezgâh "havada" durur gibi)
+	var led := StandardMaterial3D.new()
+	led.albedo_color = Color(1.0, 0.8, 0.5)
+	led.emission_enabled = true
+	led.emission = Color(1.0, 0.72, 0.4)
+	led.emission_energy_multiplier = 2.5
+	MeshKit.box(self, Vector3(w - 0.04, 0.008, 0.008), Vector3(cx, kick + 0.004, front.z + 0.02), led)
 
 
 ## Kasiyerin durduğu yerde yorgunluk önleyici kauçuk paspas

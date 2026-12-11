@@ -121,6 +121,7 @@ func build() -> void:
 	# Kaldırımlarda yürüyen, komşu dükkânlara girip çıkan insanlar
 	var peds := Pedestrians.new()
 	peds.name = "Yayalar"
+	peds.traffic = traffic
 	_geo.add_child(peds)
 	var mis := Mishaps.new()
 	mis.name = "Olaylar"
