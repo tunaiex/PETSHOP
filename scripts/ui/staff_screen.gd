@@ -4,7 +4,7 @@ extends Control
 ## Kartın köşesindeki "i" yetenekleri gösterir. Kasiyer ya da Görevli olarak işe alınır.
 ## Adaylar her sabah yenilenir (Game.refresh_applicants).
 
-const C_BG := Color(0.33, 0.36, 0.4, 0.97)
+const C_BG := Color(0.33, 0.36, 0.4, 1.0)
 const C_CARD := Color(0.78, 0.8, 0.83)
 const C_CARD_HI := Color(0.86, 0.88, 0.9)
 const C_INK := Color(0.12, 0.14, 0.18)
@@ -22,10 +22,10 @@ var _flipped := {}     ## aday id -> yetenek yüzü açık mı
 
 func setup(h: Node) -> void:
 	hud = h
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := PanelContainer.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.add_theme_stylebox_override("panel", _box(C_BG, 0, Color(0, 0, 0, 0), 0, 14))
 	add_child(bg)
 	var v := VBoxContainer.new()
@@ -192,35 +192,16 @@ func _card(a: Dictionary) -> Control:
 	card.custom_minimum_size = Vector2(228, 0)
 	card.add_theme_stylebox_override("panel", _box(C_CARD, 10, Color(1, 1, 1, 0.5), 1, 7))
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
+	v.add_theme_constant_override("separation", 3)
 	card.add_child(v)
 	var top := Control.new()
-	top.custom_minimum_size = Vector2(214, 196)
+	top.custom_minimum_size = Vector2(214, 140)
+	top.clip_contents = true
 	v.add_child(top)
-	if _flipped.get(id, false):
-		var sk := _skills_face(a)
-		top.add_child(sk)
-		sk.set_anchors_preset(Control.PRESET_FULL_RECT)
-	else:
-		var por := _portrait(str(a.model), Vector2(214, 196))
-		top.add_child(por)
-		por.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# "i" düğmesi: yetenekler
-	var ib := Button.new()
-	ib.text = "✕" if _flipped.get(id, false) else "i"
-	ib.focus_mode = Control.FOCUS_NONE
-	ib.add_theme_font_size_override("font_size", 17)
-	ib.add_theme_color_override("font_color", Color.WHITE)
-	ib.add_theme_stylebox_override("normal", _box(Color(0.1, 0.12, 0.16, 0.75), 14, Color(1, 1, 1, 0.5), 1, 2))
-	ib.add_theme_stylebox_override("hover", _box(Color(0.2, 0.3, 0.45, 0.9), 14, Color(1, 1, 1, 0.7), 1, 2))
-	ib.add_theme_stylebox_override("pressed", _box(Color(0.2, 0.3, 0.45, 1), 14, Color(1, 1, 1, 0.7), 1, 2))
-	ib.custom_minimum_size = Vector2(30, 30)
-	top.add_child(ib)
-	ib.position = Vector2(180, 4)
-	ib.pressed.connect(func():
-		Sfx.play("click", -10.0)
-		_flipped[id] = not _flipped.get(id, false)
-		_refresh())
+	var por := _portrait(str(a.model), Vector2(214, 140))
+	top.add_child(por)
+	por.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	top.add_child(_info_btn(id, "i"))
 	# İsim, yaş
 	var nr := HBoxContainer.new()
 	var nm := _lbl(str(a.name), 17, C_INK, true)
@@ -232,8 +213,7 @@ func _card(a: Dictionary) -> Control:
 	v.add_child(nr)
 	var wr := HBoxContainer.new()
 	wr.add_child(_lbl("Günlük ücret:", 14, C_MUTED))
-	var w := _lbl(" %d ₺" % int(a.wage), 15, C_INK, true)
-	wr.add_child(w)
+	wr.add_child(_lbl(" %d ₺" % int(a.wage), 15, C_INK, true))
 	v.add_child(wr)
 	# Uygunluk yıldızları
 	var best: String = StaffDB.best_role(a)
@@ -244,35 +224,71 @@ func _card(a: Dictionary) -> Control:
 		fr.add_child(rn)
 		fr.add_child(_lbl(_stars(StaffDB.fit(a, role)), 15, Color(0.85, 0.55, 0.05) if role == best else Color(0.45, 0.48, 0.52)))
 		v.add_child(fr)
-	# Görev düğmeleri
+	v.add_child(_hire_row(id))
+	# "i": yetenekler kartın tamamını kaplar
+	if _flipped.get(id, false):
+		card.add_child(_skills_face(a))
+	return card
+
+
+func _info_btn(id: int, t: String) -> Button:
+	var ib := Button.new()
+	ib.text = t
+	ib.focus_mode = Control.FOCUS_NONE
+	ib.add_theme_font_size_override("font_size", 17)
+	ib.add_theme_color_override("font_color", Color.WHITE)
+	ib.add_theme_stylebox_override("normal", _box(Color(0.1, 0.12, 0.16, 0.75), 14, Color(1, 1, 1, 0.5), 1, 2))
+	ib.add_theme_stylebox_override("hover", _box(Color(0.2, 0.3, 0.45, 0.9), 14, Color(1, 1, 1, 0.7), 1, 2))
+	ib.add_theme_stylebox_override("pressed", _box(Color(0.2, 0.3, 0.45, 1), 14, Color(1, 1, 1, 0.7), 1, 2))
+	ib.custom_minimum_size = Vector2(30, 30)
+	ib.position = Vector2(180, 4)
+	ib.pressed.connect(func():
+		Sfx.play("click", -10.0)
+		_flipped[id] = not _flipped.get(id, false)
+		_refresh())
+	return ib
+
+
+func _hire_row(id: int) -> HBoxContainer:
 	var br := HBoxContainer.new()
 	br.add_theme_constant_override("separation", 6)
 	br.add_child(_btn("Kasiyer", C_BLUE, _hire.bind(id, "kasiyer")))
 	br.add_child(_btn("Görevli", C_GREEN, _hire.bind(id, "bakimci")))
-	v.add_child(br)
-	return card
+	return br
 
 
 ## Kartın arka yüzü: yetenek çemberleri (1-10), deneyim ve kısa özgeçmiş
 func _skills_face(a: Dictionary) -> Control:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _box(C_DARK, 8, Color(0, 0, 0, 0), 0, 8))
+	pc.add_theme_stylebox_override("panel", _box(Color(C_DARK, 1.0), 8, Color(0, 0, 0, 0), 0, 8))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	pc.add_child(v)
-	v.add_child(_lbl("Çalışan Bilgileri", 14, C_GOLD, true))
+	var hr := HBoxContainer.new()
+	var t := _lbl("Çalışan Bilgileri", 15, C_GOLD, true)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hr.add_child(t)
+	var x := _info_btn(int(a.id), "✕")
+	hr.add_child(x)
+	v.add_child(hr)
+	v.add_child(_lbl("%s • %d yaş" % [a.name, int(a.age)], 13, Color.WHITE))
 	for s in StaffDB.SKILLS:
 		var val: int = int(a.skills.get(s[0], 5))
 		var row := HBoxContainer.new()
-		var n := _lbl(str(s[1]) + ":", 13, Color(0.9, 0.93, 0.97))
+		row.tooltip_text = str(s[2])
+		var n := _lbl(str(s[1]) + ":", 14, Color(0.9, 0.93, 0.97))
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(n)
 		row.add_child(_ring(val))
 		v.add_child(row)
-	var bio := _lbl(("%d yıl deneyim. " % int(a.years) if int(a.years) > 0 else "Deneyimsiz. ") + str(a.get("bio", "")), 11, Color(0.75, 0.8, 0.86))
+	var bio := _lbl(("%d yıl deneyim. " % int(a.years) if int(a.years) > 0 else "Deneyimsiz. ") + str(a.get("bio", "")), 12, Color(0.75, 0.8, 0.86))
 	bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bio.custom_minimum_size.x = 196
 	v.add_child(bio)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sp)
+	v.add_child(_hire_row(int(a.id)))
 	return pc
 
 

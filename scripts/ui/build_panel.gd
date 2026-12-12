@@ -42,7 +42,7 @@ func setup(h: Node, m: BuildMode, b: Builder, is_touch: bool) -> void:
 	mode = m
 	builder = b
 	touch = is_touch
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_top()
 	_build_bar()
@@ -222,15 +222,15 @@ func _build_bar() -> void:
 	hb.add_child(VSeparator.new())
 	# 2) Kategoriler
 	var cats := VBoxContainer.new()
-	cats.add_theme_constant_override("separation", 3)
+	cats.add_theme_constant_override("separation", 2)
 	var list: Array = [["all", "Hepsi"]] + FurnitureDB.CATEGORIES
 	for c in list:
 		var b := Button.new()
 		b.text = c[1]
 		b.focus_mode = Control.FOCUS_NONE
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(124, 26)
-		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(124, 24)
+		b.add_theme_font_size_override("font_size", 14)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for st in ["normal", "hover"]:
 			b.add_theme_stylebox_override(st, _box(Color(1, 1, 1, 0.04 if st == "normal" else 0.1), 8, Color(0, 0, 0, 0), 0, 4))

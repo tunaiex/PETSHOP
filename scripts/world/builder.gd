@@ -212,7 +212,7 @@ func _validate() -> void:
 			return
 	# Oyuncunun içine koyma
 	var pp := Vector2(player.global_position.x, player.global_position.z)
-	if not info.get("walkable", false) and FurnitureDB.polys_overlap(mine, _player_square(pp)):
+	if aim_cam == null and not info.get("walkable", false) and FurnitureDB.polys_overlap(mine, _player_square(pp)):
 		reason = "Üstünde duruyorsun"
 		return
 	reason = ""
