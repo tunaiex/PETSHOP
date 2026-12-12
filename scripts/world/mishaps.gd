@@ -382,7 +382,7 @@ func _tick_messes(delta: float) -> void:
 	var cleaner: bool = bool(Game.employees.get("bakimci", false))
 	for m in _messes.duplicate():
 		m.age = float(m.age) + delta
-		if cleaner and float(m.age) > (18.0 if _has_cart() else 45.0):
+		if cleaner and float(m.age) > (18.0 if _has_cart() else 45.0) * (1.5 - Game.skill("bakimci", "temizlik")):
 			_messes.erase(m)
 			if is_instance_valid(m.node):
 				m.node.queue_free()

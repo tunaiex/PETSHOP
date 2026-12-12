@@ -71,6 +71,7 @@ func _ready() -> void:
 	builder.state_changed.connect(hud.on_build_state)
 	Game.furniture_changed.connect(func(): _update_queue.call_deferred())
 	Game.furniture_changed.connect(sync_employees)
+	Game.staff_changed.connect(sync_employees)
 	sync_employees()
 	Game.phase_changed.connect(_on_phase)
 	if Game.day == 1 and Game.phase == "prep":
@@ -214,6 +215,11 @@ func sync_employees() -> void:
 	for role in ["kasiyer", "bakimci"]:
 		var want: bool = Game.employees.get(role, false) and (role != "kasiyer" or shop.counter != null)
 		var have: bool = employees.has(role) and is_instance_valid(employees[role])
+		# İşe yeni biri alındıysa eskisini kaldır, yenisini koy
+		if want and have and int(employees[role].profile.get("id", 0)) != int(Game.staff_profile(role).get("id", 0)):
+			employees[role].queue_free()
+			employees.erase(role)
+			have = false
 		if want and not have:
 			var e := Employee.new()
 			add_child(e)

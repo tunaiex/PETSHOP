@@ -32,6 +32,9 @@ var _ghost_mat: StandardMaterial3D
 var _foot_mat: StandardMaterial3D
 var _orig: Dictionary = {}
 var _wall_found := false
+## Kurulum modunda (yukarıdan kamera) eşya, ekrandaki parmağın/farenin altına gelir.
+var aim_cam: Camera3D = null
+var aim_screen := Vector2(-1, -1)
 
 
 func start_new(t: String) -> void:
@@ -100,10 +103,15 @@ func _process(_delta: float) -> void:
 	var cam: Camera3D = player.camera
 	var origin: Vector3 = cam.global_position
 	var dir: Vector3 = -cam.global_transform.basis.z
+	var reach := 6.0
+	if aim_cam and is_instance_valid(aim_cam):
+		origin = aim_cam.project_ray_origin(aim_screen)
+		dir = aim_cam.project_ray_normal(aim_screen)
+		reach = 80.0
 	var hit := Vector3.ZERO
 	if dir.y < -0.05:
 		var t: float = -origin.y / dir.y
-		t = clamp(t, 1.0, 6.0)
+		t = clamp(t, 0.0 if reach > 6.0 else 1.0, reach)
 		hit = origin + dir * t
 	else:
 		hit = origin + Vector3(dir.x, 0, dir.z).normalized() * 3.0
@@ -111,7 +119,7 @@ func _process(_delta: float) -> void:
 	support_uid = -1
 	_wall_found = false
 	if FurnitureDB.item(type).get("wall_sign", false):
-		var mount := _wall_mount(origin, dir)
+		var mount := _wall_mount(origin, dir, reach)
 		if not mount.is_empty():
 			hit = mount.position
 			height = hit.y
@@ -123,7 +131,7 @@ func _process(_delta: float) -> void:
 				continue
 			var top := float(e.get("y",0))+float(FurnitureDB.item(e.type).height)
 			var distance := (top-origin.y)/dir.y
-			if distance < .18 or distance > 6.0 or top < height:
+			if distance < .18 or distance > reach or top < height:
 				continue
 			var surface_hit := origin + dir*distance
 			if Geometry2D.is_point_in_polygon(Vector2(surface_hit.x,surface_hit.z),FurnitureDB.corners(e.type,Vector2(e.x,e.z),float(e.rot))):
@@ -140,14 +148,14 @@ func _process(_delta: float) -> void:
 
 
 ## The back and side walls can accept signs; the shopfront is glass.
-func _wall_mount(origin: Vector3, direction: Vector3) -> Dictionary:
+func _wall_mount(origin: Vector3, direction: Vector3, reach: float = 6.0) -> Dictionary:
 	var room := Shop.ROOM
 	var walls := [
 		[Vector3(room.position.x, 0, 0), Vector3.RIGHT, 90.0],
 		[Vector3(room.end.x, 0, 0), Vector3.LEFT, -90.0],
 		[Vector3(0, 0, room.position.y), Vector3.BACK, 0.0],
 	]
-	var nearest := 6.0
+	var nearest := reach
 	var result := {}
 	for wall in walls:
 		var normal: Vector3 = wall[1]

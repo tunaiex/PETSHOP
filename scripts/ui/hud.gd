@@ -24,6 +24,9 @@ var _prompt: Label
 var _cross: Control
 var _toasts: VBoxContainer
 var _panel: Control
+var build_mode: BuildMode         ## Sims tarzı kurulum modu (açıkken oyun durur)
+var _build_panel: BuildPanel
+var _hidden_ui: Array = []
 var _panel_refresh: Callable
 var _refresh_timer: float = 0.0
 var _touch := false
@@ -569,6 +572,7 @@ func _build_topbar() -> void:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(sp)
+	_icon_button(bar, "build", func(): open_build_mode())
 	_icon_button(bar, "cctv", open_cctv)
 	_phone_btn = _icon_button(bar, "phone", func(): open_phone("shop"))
 	_speed_btn = _icon_button(bar, "fast", _cycle_speed, "×1")
@@ -713,6 +717,9 @@ func _build_build_bar() -> void:
 
 ## Builder durumu değişince çağrılır.
 func on_build_state() -> void:
+	if in_build_mode():
+		_build_bar.visible = false
+		return
 	var on: bool = builder != null and builder.active
 	_build_bar.visible = on
 	_interact_btn.visible = _touch and not on
@@ -945,6 +952,9 @@ func is_blocking() -> bool:
 
 
 func close_panel() -> void:
+	if in_build_mode():
+		close_build_mode()
+		return
 	_close_counter_sale()
 	if main and main.shop and main.shop.cctv:
 		main.shop.cctv.set_active(false)
@@ -962,6 +972,8 @@ func close_panel() -> void:
 
 
 func _open(title: String, width: float = 760) -> VBoxContainer:
+	if in_build_mode():
+		close_build_mode()
 	_close_counter_sale()
 	if is_blocking():
 		_root.remove_child(_panel)
@@ -1770,6 +1782,8 @@ func open_laptop_market() -> void:
 
 
 func open_phone(tab: String = "shop", laptop: bool = false) -> void:
+	if in_build_mode():
+		close_build_mode()
 	_close_counter_sale()
 	if not laptop and tab in ["fish","products","furniture",""]:
 		tab = "shop"
@@ -1805,8 +1819,69 @@ func _buy_furniture(type: String) -> void:
 		toast("Yeterli paran yok.", "bad")
 		return
 	close_panel()
-	builder.start_new(type)
-	toast("Yerleştir: bak, R/⟲⟳ ile döndür, E/tık ya da YERLEŞTİR.", "info")
+	open_build_mode(type)
+
+
+# ------------------------------------------------------------------ Kurulum modu
+
+func in_build_mode() -> bool:
+	return build_mode != null and is_instance_valid(build_mode)
+
+
+## Kurulum modunu açar (isteğe bağlı bir eşya seçili gelir). Oyun durur, kamera yukarı çıkar.
+func open_build_mode(item: String = "") -> void:
+	if in_build_mode():
+		if item != "":
+			builder.start_new(item)
+		return
+	if is_blocking():
+		close_panel()
+	if main == null or main.shop == null or builder == null:
+		return
+	builder.cancel()
+	if player:
+		player.stop_pushing_cart()
+	build_mode = BuildMode.new()
+	build_mode.hud = self
+	main.add_child(build_mode)
+	build_mode.enter(main.shop, builder, player, _touch)
+	_hidden_ui.clear()
+	for c in _root.get_children():
+		if c is CanvasItem and (c as CanvasItem).visible and c != _toasts:
+			_hidden_ui.append(c)
+			(c as CanvasItem).visible = false
+	_joy_vec = Vector2.ZERO
+	_joy_index = -1
+	_look_index = -1
+	_build_panel = BuildPanel.new()
+	_root.add_child(_build_panel)
+	_build_panel.setup(self, build_mode, builder, _touch)
+	_panel = _build_panel
+	if item != "":
+		builder.start_new(item)
+		builder.aim_screen = _root.get_viewport_rect().size * Vector2(0.5, 0.42)
+	Sfx.play("click", -6.0)
+
+
+func close_build_mode() -> void:
+	if not in_build_mode():
+		return
+	var bm := build_mode
+	build_mode = null
+	bm.exit()
+	if is_instance_valid(_build_panel):
+		_build_panel.queue_free()
+	if _panel == _build_panel:
+		_panel = null
+	_build_panel = null
+	for c in _hidden_ui:
+		if is_instance_valid(c):
+			(c as CanvasItem).visible = true
+	_hidden_ui.clear()
+	on_build_state()
+	set_prompt("")
+	if not _touch:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _fill_catalog(body: VBoxContainer) -> void:
@@ -1873,26 +1948,53 @@ func _fill_shop_settings(body: VBoxContainer) -> void:
 
 
 func _toggle_staff(body: VBoxContainer, role: String) -> void:
-	Game.employees[role] = not Game.employees.get(role, false)
+	if Game.employees.get(role, false):
+		Game.fire(role)
+	else:
+		open_staff()
+		return
 	if main:
 		main.sync_employees()
-	toast(("%s işe alındı." if Game.employees[role] else "%s işten çıkarıldı.") % ("Kasiyer" if role == "kasiyer" else "Görevli"), "info")
 	_fill_phone(body, "staff", -1)
+
+
+## İş başvuruları ekranı (Sims tarzı aday kartları)
+func open_staff() -> void:
+	close_panel()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_joy_vec = Vector2.ZERO
+	_joy_index = -1
+	_look_index = -1
+	var scr := StaffScreen.new()
+	_panel = scr
+	_root.add_child(scr)
+	scr.setup(self)
+	Sfx.play("click", -10.0)
 
 
 func _fill_staff(body: VBoxContainer) -> void:
 	var roles := [
-		["kasiyer", "Kasiyer", "Kasada bekleyen müşterinin ürünlerini sen 6 saniye içinde okutmazsan kendisi okutur, parayı alır, para üstünü verir. Kasa tezgâhı gerekir."],
-		["bakimci", "Dükkân Görevlisi", "Tanklara bakar (yem, ölü balık, su değişimi), bölmedeki kedi-köpekleri besleyip sever, kapıdaki kolileri depoya taşır, rafları depodan doldurur, biten ürünleri günlük bütçe içinde sipariş eder."],
+		["kasiyer", "Kasiyer", "Kasada bekleyen müşterinin ürünlerini sen okutmazsan kendisi okutur, parayı alır, para üstünü verir. Kasiyerlik yeteneği bekleme süresini kısaltır. Kasa tezgâhı gerekir."],
+		["bakimci", "Dükkân Görevlisi", "Tanklara bakar (yem, ölü balık, su değişimi), bölmedeki kedi-köpekleri besleyip sever, kapıdaki kolileri depoya taşır, rafları depodan doldurur, yerleri temizler, biten ürünleri günlük bütçe içinde sipariş eder."],
 	]
+	_btn(body, "İŞ BAŞVURULARINI GÖR (%d aday)" % Game.applicants.size(), open_staff)
 	for r in roles:
-		_section(body, "%s — günlük maaş %d ₺" % [r[1], Game.SALARY[r[0]]])
+		var prof: Dictionary = Game.staff_profile(r[0])
+		_section(body, "%s — %s" % [r[1], ("%s • günlük %d ₺" % [prof.name, int(prof.wage)]) if not prof.is_empty() else "boş"])
 		var d := _lbl(r[2], 18, Color(0.8, 0.85, 0.87))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size.x = 840
 		body.add_child(d)
+		if not prof.is_empty():
+			var parts: Array = []
+			for sk in StaffDB.SKILLS:
+				parts.append("%s %d" % [sk[1], int(prof.skills.get(sk[0], 5))])
+			var sl := _lbl(" • ".join(parts), 16, Color(0.95, 0.85, 0.55))
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.custom_minimum_size.x = 840
+			body.add_child(sl)
 		var hired: bool = Game.employees.get(r[0], false)
-		_btn(body, "İşten çıkar" if hired else "İşe al", _toggle_staff.bind(body, r[0]))
+		_btn(body, "İşten çıkar" if hired else "Aday seç", _toggle_staff.bind(body, r[0]))
 		if r[0] == "bakimci":
 			var auto: bool = bool(Game.settings.get("auto_order", true))
 			var bud: int = int(Game.settings.get("staff_budget", 600))

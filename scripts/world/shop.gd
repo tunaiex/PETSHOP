@@ -897,6 +897,10 @@ func sync_boxes() -> void:
 		_boxes_root.add_child(box)
 
 
+func furniture_root() -> Node3D:
+	return _furn_root
+
+
 func node_for(uid: int) -> Node3D:
 	return nodes.get(uid)
 

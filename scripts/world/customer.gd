@@ -60,6 +60,10 @@ func _appearance(pool: Array) -> String:
 	for other in main.customers:
 		if is_instance_valid(other):
 			choices.erase(other.appearance_path)
+	for e in main.employees.values():
+		if is_instance_valid(e):
+			choices.erase(e.appearance_path.get_file().get_basename())
+			choices.erase(e.appearance_path)
 	if choices.is_empty():
 		choices = pool
 	return choices[_rng.randi_range(0, choices.size()-1)]

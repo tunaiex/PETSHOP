@@ -7,7 +7,11 @@ extends Node3D
 ## Önlük Blender'da karakterin gövdesinden üretildi, iskelete bağlı (tools/blender/personel_onluk.py)
 const CHARACTERS := ["res://assets/models/characters/kasiyer_kadin_onluk.glb", "res://assets/models/characters/bakimci_erkek_onluk.glb"]
 
+const StaffApron = preload("res://scripts/world/staff_apron.gd")
+
 var role: String = "kasiyer"
+var profile: Dictionary = {}
+var appearance_path := ""   ## müşteriler aynı kişiyi giymesin
 var main: Node
 var shop: Shop
 var _anim: AnimationPlayer
@@ -24,22 +28,34 @@ func setup(r: String, m: Node, s: Shop) -> void:
 	role = r
 	main = m
 	shop = s
-	var path: String = CHARACTERS[0 if role == "kasiyer" else 1]
+	profile = Game.staff_profile(role)
+	if profile.is_empty():
+		profile = StaffDB.default_profile(role)
+	var model: String = str(profile.get("model", "kasiyer_kadin"))
+	appearance_path = "res://assets/models/characters/%s.glb" % model
+	var path: String = StaffDB.model_path(model)
+	if not ResourceLoader.exists(path):
+		path = CHARACTERS[0 if role == "kasiyer" else 1]
 	if ResourceLoader.exists(path):
 		var inst: Node3D = (load(path) as PackedScene).instantiate()
 		inst.rotation.y = PI
 		add_child(inst)
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 11 if role == "kasiyer" else 23
+		rng.seed = 11 + int(profile.get("id", 0))
 		_anim = RocketboxAnim.setup(inst, rng)
-		_apron_physics(inst)
+		if StaffDB.has_baked_apron(model):
+			_apron_physics(inst)
+		else:
+			var apron := StaffApron.new()
+			add_child(apron)
+			apron.setup(inst)
 		if _anim:
 			_walk = "walk"
 			_idle = "idle"
 	MeshKit.person_shadow(self)
 	_label = Label3D.new()
 	_label.visible = false
-	_label.text = "Kasiyer" if role == "kasiyer" else "Görevli"
+	_label.text = "%s\n%s" % [str(profile.get("name", "")), "Kasiyer" if role == "kasiyer" else "Görevli"]
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 30
 	_label.pixel_size = 0.0028
@@ -64,7 +80,7 @@ func _process(delta: float) -> void:
 			want = "bak_orta"  # bakımcı tanka bakıyor
 		if want != "" and _anim.current_animation != want:
 			_anim.play(want, 0.25)
-		_anim.speed_scale = Game.time_scale * (1.3 / RocketboxAnim.WALK_SPEED if moving else 1.0)
+		_anim.speed_scale = Game.time_scale * (1.3 * speed_mult() / RocketboxAnim.WALK_SPEED if moving else 1.0)
 	if role == "kasiyer":
 		_cashier(dt, moving)
 	else:
@@ -83,15 +99,16 @@ func _cashier(dt: float, moving: bool) -> void:
 	if c == null or (main.hud and main.hud.is_blocking()):
 		_wait = 0.0
 		return
-	# Oyuncuya önce bir şans tanır, sonra kendisi satar.
+	# Oyuncuya önce bir şans tanır, sonra kendisi satar (kasiyerlik yeteneği bekleme süresini kısaltır).
 	_wait += dt
-	if _wait > 6.0:
+	if _wait > cashier_delay():
 		_wait = 0.0
 		if c.kind == "complainer":
 			main.resolve_complaint(c, true)
 			Game.notify.emit("Kasiyer şikâyetçi müşteriye para iadesi yaptı.", "info")
 			return
 		# Tezgâhtaki satışı kasiyer kendisi okutur, parayı alır, para üstünü verir
+		_sale_effects()
 		if is_instance_valid(main.checkout):
 			main.checkout.autoplay = true
 			return
@@ -102,6 +119,32 @@ func _cashier(dt: float, moving: bool) -> void:
 		var price: int = c.basket_value()
 		main.complete_sale(c, price)
 		Game.notify.emit("Kasiyer sattı: +%d ₺" % price, "good")
+
+
+## Kasiyerlik 10 → 3 sn, 5 → 6 sn, 1 → 8,4 sn
+func _who() -> String:
+	return str(profile.get("name", "Görevli")).get_slice(" ", 0)
+
+
+func cashier_delay() -> float:
+	return 9.0 - 6.0 * Game.skill(role, "kasa")
+
+
+## Güler yüz itibarı artırır; dikkat düşükse arada para üstü yanlış verilir.
+func _sale_effects() -> void:
+	var smile: float = Game.skill(role, "guler")
+	if absf(smile - 0.5) > 0.05:
+		Game.change_reputation((smile - 0.5) * 0.6)
+	var care: float = Game.skill(role, "dikkat")
+	if care < 0.5 and randf() < (0.5 - care) * 0.5:
+		var lost: int = randi_range(5, 25)
+		Game.add_money(-lost)
+		Game.notify.emit("%s para üstünü yanlış verdi: -%d ₺" % [str(profile.get("name", "Kasiyer")), lost], "warn")
+
+
+## Hız yeteneği: 1 → ×0,76, 5 → ×1, 10 → ×1,3
+func speed_mult() -> float:
+	return 0.7 + 0.6 * Game.skill(role, "hiz")
 
 
 ## Dükkân görevlisi (eski bakımcı): sırayla iş seçer ve yerine yürüyüp yapar:
@@ -140,7 +183,7 @@ func _keeper(dt: float, moving: bool) -> void:
 		var t: Dictionary = Game.tanks[aq.tank_id]
 		if TankSim.dead_count(t) > 0 or (not TankSim.living(t).is_empty() and t.food < 35.0) or t.dirt > 60.0:
 			_target = aq
-			_wait = 2.5
+			_wait = 2.5 / speed_mult()
 			var vp: Vector3 = aq.view_point()
 			_path = shop.path(global_position, Vector3(vp.x, 0, vp.z))
 			return
@@ -176,7 +219,7 @@ var _order_hour := -1
 
 func _start_job(job: Dictionary, at: Vector3, secs: float) -> void:
 	_job = job
-	_wait = secs
+	_wait = secs / speed_mult()
 	_path = shop.path(global_position, Vector3(at.x, 0, at.z))
 
 
@@ -186,9 +229,11 @@ func _do_job(job: Dictionary) -> void:
 			var i: int = int(job.slot)
 			if Game.care_kennel(i):
 				var k: Dictionary = Game.kennels[i]
+				# Hayvan bakımı yeteneği: iyi bakıcı daha çok sever
+				k.care = clampf(float(k.care) + (Game.skill(role, "bakim") - 0.5) * 24.0, 0.0, 100.0)
 				var dog: bool = Game.KENNEL_KINDS[k.kind].dog
 				Sfx.play3d("kopek_mama" if dog else "kedi_mirlama", shop.kennels.slot_center(i), -8.0)
-				Game.notify.emit("Görevli %s'i besledi ve sevdi." % k.name, "info")
+				Game.notify.emit("%s, %s'i besledi ve sevdi." % [_who(), k.name], "info")
 		"box":
 			for b in Game.boxes:
 				if int(b.uid) == int(job.uid):
@@ -196,15 +241,15 @@ func _do_job(job: Dictionary) -> void:
 					Game.add_stock(str(b.pid), int(b.n))
 					Game.boxes_changed.emit()
 					Sfx.play3d("koli", global_position + Vector3(0, 1, 0), -10.0)
-					Game.notify.emit("Görevli koliyi depoya taşıdı: %d %s." % [int(b.n), ProductDB.get_product(b.pid).name], "info")
+					Game.notify.emit("%s koliyi depoya taşıdı: %d %s." % [_who(), int(b.n), ProductDB.get_product(b.pid).name], "info")
 					break
 		"shelf":
 			var e: Dictionary = Game.furniture_by_uid(int(job.uid))
 			var moved := 0
 			for pid in _restock_list(e):
-				moved += Game.stock_shelf(int(job.uid), pid, 6)
+				moved += Game.stock_shelf(int(job.uid), pid, int(round(3.0 + 7.0 * Game.skill(role, "duzen"))))
 			if moved > 0:
-				Game.notify.emit("Görevli rafa %d ürün dizdi." % moved, "info")
+				Game.notify.emit("%s rafa %d ürün dizdi." % [_who(), moved], "info")
 
 
 ## Rafa konabilecek, depoda olan ürünler (rafta az olandan başlayarak)
@@ -283,7 +328,7 @@ func _follow(dt: float) -> bool:
 	if d < 0.05:
 		_path.pop_front()
 		return not _path.is_empty()
-	global_position += to / d * min(d, 1.3 * dt)
+	global_position += to / d * min(d, 1.3 * speed_mult() * dt)
 	transform.basis = transform.basis.orthonormalized().slerp(Basis.looking_at(to / d, Vector3.UP), clamp(dt * 8.0, 0.0, 1.0))
 	return true
 

@@ -162,6 +162,38 @@ func _draw() -> void:
 			draw_circle(P.call(0.5, 0.31), 0.04 * s, color)
 		"bolt":
 			draw_colored_polygon(PackedVector2Array([P.call(0.56, 0.08), P.call(0.24, 0.56), P.call(0.48, 0.56), P.call(0.42, 0.92), P.call(0.76, 0.42), P.call(0.52, 0.42)]), color)
+		"build":  # çekiç
+			draw_line(P.call(0.3, 0.86), P.call(0.62, 0.42), color, w * 1.4, true)
+			draw_colored_polygon(PackedVector2Array([P.call(0.42, 0.3), P.call(0.66, 0.12), P.call(0.9, 0.36), P.call(0.78, 0.46), P.call(0.66, 0.36), P.call(0.54, 0.46)]), color)
+		"rot_l", "rot_r":
+			var flip: float = -1.0 if kind == "rot_r" else 1.0
+			draw_arc(P.call(0.5, 0.54), 0.3 * s, PI * (1.15 if flip > 0 else -0.15), PI * (2.35 if flip > 0 else 0.85), 28, color, w, true)
+			var tip: Vector2 = P.call(0.5 - 0.3 * flip * 0.94, 0.54 - 0.3 * 0.36)
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-0.13 * flip, -0.06) * s, tip + Vector2(0.1 * flip, -0.12) * s, tip + Vector2(0.03 * flip, 0.12) * s]), color)
+		"zoom_in", "zoom_out":
+			draw_arc(P.call(0.42, 0.42), 0.26 * s, 0, TAU, 28, color, w, true)
+			draw_line(P.call(0.61, 0.61), P.call(0.86, 0.86), color, w * 1.4, true)
+			draw_line(P.call(0.3, 0.42), P.call(0.54, 0.42), color, w, true)
+			if kind == "zoom_in":
+				draw_line(P.call(0.42, 0.3), P.call(0.42, 0.54), color, w, true)
+		"back":
+			draw_polyline(PackedVector2Array([P.call(0.8, 0.2), P.call(0.8, 0.62), P.call(0.22, 0.62)]), color, w * 1.2, true)
+			draw_colored_polygon(PackedVector2Array([P.call(0.1, 0.62), P.call(0.34, 0.44), P.call(0.34, 0.8)]), color)
+		"trash":
+			draw_line(P.call(0.2, 0.26), P.call(0.8, 0.26), color, w, true)
+			draw_line(P.call(0.4, 0.26), P.call(0.42, 0.14), color, w, true)
+			draw_line(P.call(0.42, 0.14), P.call(0.58, 0.14), color, w, true)
+			draw_line(P.call(0.58, 0.14), P.call(0.6, 0.26), color, w, true)
+			draw_polyline(PackedVector2Array([P.call(0.26, 0.32), P.call(0.32, 0.88), P.call(0.68, 0.88), P.call(0.74, 0.32)]), color, w, true)
+			for x in [0.42, 0.58]:
+				draw_line(P.call(x, 0.42), P.call(x, 0.78), color, w * 0.8, true)
+		"move":
+			draw_line(P.call(0.5, 0.12), P.call(0.5, 0.88), color, w, true)
+			draw_line(P.call(0.12, 0.5), P.call(0.88, 0.5), color, w, true)
+			for d in [Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)]:
+				var t2: Vector2 = P.call(0.5 + d.x * 0.4, 0.5 + d.y * 0.4)
+				var side := Vector2(-d.y, d.x)
+				draw_colored_polygon(PackedVector2Array([t2 + d * 0.06 * s, t2 - d * 0.1 * s + side * 0.1 * s, t2 - d * 0.1 * s - side * 0.1 * s]), color)
 		_:  # box
 			_round_rect(Rect2(P.call(0.16, 0.24), Vector2(0.68, 0.6) * s), 0.06 * s, color, true)
 			draw_line(P.call(0.16, 0.42), P.call(0.84, 0.42), color.darkened(0.3), w, true)

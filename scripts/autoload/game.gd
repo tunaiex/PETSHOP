@@ -74,6 +74,10 @@ var settings: Dictionary = {"wall": 0, "floor": 0, "name": "AEGEAN PET SHOP", "c
 var shop_level: int = 0
 var employees: Dictionary = {"kasiyer": false, "bakimci": false}
 var staff_spent: Dictionary = {}   ## gün -> görevlinin otomatik siparişe harcadığı para
+var staff: Dictionary = {}         ## rol -> işe alınan kişinin profili (StaffDB.make)
+var applicants: Array = []         ## bugünkü iş başvuruları
+var _cand_id := 1
+signal staff_changed()
 var boxes: Array = []        ## Kapıya gelen koliler {"uid","pid","n"}
 var carrying: Dictionary = {}## Oyuncunun elindeki koli
 var _buid: int = 1
@@ -564,6 +568,9 @@ func new_game(new_mode: String = "", ruined: bool = false) -> void:
 	settings = {"wall": 0, "floor": 0, "name": "AEGEAN PET SHOP", "catch_game": true}
 	shop_level = 0
 	employees = {"kasiyer": false, "bakimci": false}
+	staff = {}
+	_cand_id = 1
+	refresh_applicants()
 	boxes = []
 	incoming = []
 	carrying = {}
@@ -1515,9 +1522,82 @@ func daily_expenses() -> Dictionary:
 	var salary := 0
 	for k in employees:
 		if employees[k]:
-			salary += int(SALARY[k])
+			salary += int(staff_profile(k).get("wage", SALARY[k]))
 	var loan_pay: int = int(loan.get("daily", 0)) if not loan.is_empty() else 0
 	return {"rent": rent, "electric": elec, "salary": salary, "loan": loan_pay, "total": rent + elec + salary + loan_pay}
+
+
+# ---------------------------------------------------------------- Personel
+
+## İşe alınan kişinin profili (yoksa varsayılan). İşe alınmamışsa boş.
+func staff_profile(role: String) -> Dictionary:
+	if not employees.get(role, false):
+		return {}
+	var p: Dictionary = staff.get(role, {})
+	return p if not p.is_empty() else StaffDB.default_profile(role)
+
+
+## Çalışanın yeteneği 0..1 (seviye/10). İşe alınmamışsa 0,5.
+func skill(role: String, key: String) -> float:
+	var p: Dictionary = staff_profile(role)
+	if p.is_empty():
+		return 0.5
+	return clampf(float(p.get("skills", {}).get(key, 5)) / 10.0, 0.1, 1.0)
+
+
+## Kayıttan gelen kişi kaydı (JSON sayıları float olur)
+func _norm_person(p: Dictionary) -> Dictionary:
+	var out: Dictionary = p.duplicate(true)
+	for k in ["id", "age", "wage", "years"]:
+		out[k] = int(out.get(k, 0))
+	var sk := {}
+	for k in out.get("skills", {}):
+		sk[k] = int(out.skills[k])
+	out["skills"] = sk
+	return out
+
+
+func refresh_applicants() -> void:
+	var taken: Array = []
+	for r in staff:
+		taken.append(str(staff[r].get("model", "")))
+	applicants = StaffDB.generate(10, day * 7919 + _cand_id * 31 + mode.hash() % 1000, _cand_id, taken)
+	_cand_id += 10
+	staff_changed.emit()
+
+
+## Adayı role işe alır; o rolde biri varsa onun yerine geçer. Hata metni ya da "".
+func hire(cand_id: int, role: String) -> String:
+	if not StaffDB.ROLES.has(role):
+		return "Böyle bir görev yok"
+	var cand: Dictionary = {}
+	for a in applicants:
+		if int(a.id) == cand_id:
+			cand = a
+	if cand.is_empty():
+		return "Aday bulunamadı"
+	var other: String = "bakimci" if role == "kasiyer" else "kasiyer"
+	if employees.get(other, false) and int(staff.get(other, {}).get("id", -1)) == cand_id:
+		return "Bu kişi zaten çalışıyor"
+	applicants.erase(cand)
+	var old: Dictionary = staff.get(role, {})
+	if employees.get(role, false) and not old.is_empty():
+		applicants.append(old)   # eski çalışan yeniden başvurabilir
+	staff[role] = cand
+	employees[role] = true
+	staff_changed.emit()
+	notify.emit("%s %s olarak işe başladı (günlük %d ₺)." % [cand.name, StaffDB.ROLES[role], int(cand.wage)], "good")
+	return ""
+
+
+func fire(role: String) -> void:
+	if not employees.get(role, false):
+		return
+	var p: Dictionary = staff_profile(role)
+	employees[role] = false
+	staff.erase(role)
+	staff_changed.emit()
+	notify.emit("%s işten ayrıldı." % str(p.get("name", StaffDB.ROLES.get(role, role))), "info")
 
 
 func end_day() -> Dictionary:
@@ -1608,6 +1688,7 @@ func next_day() -> void:
 	_adoption_new_day()
 	_kennels_new_day()
 	_social_new_day()
+	refresh_applicants()
 	minute = PREP_MINUTE
 	_reset_stats()
 	roll_day()
@@ -1625,6 +1706,7 @@ func to_dict() -> Dictionary:
 		"debt_days": debt_days, "stock": stock, "tanks": tanks,
 		"furniture": furniture, "fuid": _fuid,
 		"settings": settings, "shop_level": shop_level, "employees": employees,
+		"staff": staff, "applicants": applicants, "cand_id": _cand_id,
 		"boxes": boxes + ([carrying] if not carrying.is_empty() else []), "buid": _buid, "incoming": incoming,
 		"regulars": regulars, "complaints": complaints, "special_orders": special_orders,
 		"followers": followers, "loan": loan, "branches": branches,
@@ -1681,6 +1763,16 @@ func from_dict(d: Dictionary) -> bool:
 	shop_level = int(d.get("shop_level", 0))
 	var em: Dictionary = d.get("employees", {})
 	employees = {"kasiyer": bool(em.get("kasiyer", false)), "bakimci": bool(em.get("bakimci", false))}
+	staff = {}
+	var sd: Dictionary = d.get("staff", {})
+	for r in sd:
+		staff[r] = _norm_person(sd[r])
+	_cand_id = int(d.get("cand_id", 1))
+	applicants = []
+	for a in d.get("applicants", []):
+		applicants.append(_norm_person(a))
+	if applicants.is_empty():
+		refresh_applicants()
 	boxes = []
 	for b in d.get("boxes", []):
 		if b.has("species"):

@@ -106,6 +106,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Game.carry_to_depot()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_B and not Game.carrying.is_empty():
 		drop_carrying()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B and hud:
+		hud.open_build_mode()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if hud:

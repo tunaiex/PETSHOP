@@ -56,6 +56,7 @@ func _process(_delta: float) -> bool:
 			_test_markup(game)
 			_test_vet(game)
 			_test_delivery(game)
+			_test_staff(game)
 			print("== Dükkân sistemleri ==")
 			_test_shop_systems(game)
 			print("== Balık sistemleri ==")
@@ -92,6 +93,7 @@ func _process(_delta: float) -> bool:
 			var p: Array = _main.shop.path(Vector3(0, 0, 8), _main.shop.counter.register_point())
 			print("  yol: ", p)
 			check(p.size() >= 2 and p[-1].distance_to(_main.shop.counter.register_point()) < 0.5, "Dışarıdan kasaya yol bulunur (%d nokta)" % p.size())
+			_test_build_mode(game)
 			_start_money = game.money
 			game.day_ended.connect(func(r): _report = r)
 			_test_customer_kinds(game)
@@ -140,6 +142,73 @@ func _process(_delta: float) -> bool:
 			quit(1 if failures > 0 else 0)
 			return true
 	return false
+
+
+func _test_staff(game: Node) -> void:
+	game.new_game("orta")
+	check(game.applicants.size() == 10, "Her gün 10 iş başvurusu gelir")
+	var models := {}
+	for a in game.applicants:
+		models[a.model] = true
+	check(models.size() == 10 and ResourceLoader.exists(StaffDB.portrait(game.applicants[0].model)), "Adaylar farklı kişiler, portreleri var")
+	var base: int = int(game.daily_expenses().salary)
+	var a: Dictionary = game.applicants[0]
+	check(game.hire(int(a.id), "kasiyer") == "", "Aday kasiyer olarak işe alınır")
+	check(game.employees.kasiyer and game.staff_profile("kasiyer").name == a.name and game.applicants.size() == 9, "İşe alınan aday listeden çıkar")
+	check(int(game.daily_expenses().salary) == base + int(a.wage), "Maaş adayın kendi günlük ücreti kadar (%d ₺)" % int(a.wage))
+	check(game.hire(int(a.id), "bakimci") != "", "Aynı kişi iki işe birden alınamaz")
+	a.skills.kasa = 10
+	var e = load("res://scripts/world/employee.gd").new()
+	e.role = "kasiyer"
+	check(absf(e.cashier_delay() - 3.0) < 0.01, "Kasiyerlik 10 olan kasiyer 3 sn'de okutur")
+	a.skills.kasa = 1
+	check(e.cashier_delay() > 8.0, "Kasiyerlik 1 olan kasiyer yavaştır")
+	a.skills.hiz = 10
+	check(e.speed_mult() > 1.25, "Hızlı çalışan daha hızlı yürür")
+	e.free()
+	var b: Dictionary = game.applicants[0]
+	game.hire(int(b.id), "kasiyer")
+	check(game.staff_profile("kasiyer").name == b.name and game.applicants.has(a), "Yerine biri alınca eski kasiyer adaylara döner")
+	game.save_game()
+	game.staff = {}
+	game.applicants = []
+	game.load_game()
+	var p: Dictionary = game.staff_profile("kasiyer")
+	check(p.name == b.name and typeof(p.id) == TYPE_INT and typeof(p.skills.kasa) == TYPE_INT and game.applicants.size() == 9, "Personel ve başvurular kaydedilir")
+	game.fire("kasiyer")
+	check(not game.employees.kasiyer and int(game.daily_expenses().salary) == base, "İşten çıkarılınca maaş biter")
+	var first: int = int(game.applicants[0].id)
+	game.next_day()
+	check(game.applicants.size() == 10 and int(game.applicants[0].id) != first, "Ertesi sabah yeni adaylar gelir")
+	game.delete_save()
+	game.new_game()
+
+
+func _test_build_mode(game: Node) -> void:
+	var hud = _main.hud
+	var ts: float = game.time_scale
+	hud.open_build_mode()
+	check(hud.in_build_mode() and game.time_scale == 0.0, "Kurulum modunda oyun durur")
+	var bm = hud.build_mode
+	check(bm.cam.current, "Kurulum kamerası açılır")
+	var hidden := 0
+	for it in bm._cut:
+		if (it[0] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			hidden += 1
+	check(hidden > 0, "Tavan ve öndeki duvarlar gizlenir (%d parça)" % hidden)
+	var c: Node3D = _main.shop.counter
+	var sp: Vector2 = bm.cam.unproject_position(c.global_position + Vector3(0, 0.9, 0))
+	var uid: int = bm.pick(sp)
+	check(uid == int(c.furniture_uid), "Ekranda tıklanan eşya seçilir")
+	_main.builder.start_move(uid)
+	check(_main.builder.active and _main.builder.aim_cam == bm.cam, "Seçilen eşya fareyle/parmakla taşınır")
+	hud.close_build_mode()
+	check(not hud.in_build_mode() and not _main.builder.active and game.time_scale == ts, "Kurulum modundan çıkınca oyun devam eder")
+	for it in bm._cut:
+		if is_instance_valid(it[0]) and (it[0] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and it[1] != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			check(false, "Gizlenen parçalar geri gelmeli")
+			break
+	check(_main.player.camera.current, "Oyuncu kamerasına dönülür")
 
 
 func _test_fishdb() -> void:
